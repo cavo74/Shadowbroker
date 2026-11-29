@@ -12,11 +12,11 @@ ARG BASE_IMAGE=ghcr.io/bigbodycobain/shadowbroker-backend:latest
 FROM ${BASE_IMAGE}
 
 USER root
-COPY --chown=backenduser backend/routers/data.py /app/routers/data.py
-COPY --chown=backenduser backend/services/cctv_pipeline.py /app/services/cctv_pipeline.py
-COPY --chown=backenduser backend/services/data_fetcher.py /app/services/data_fetcher.py
-COPY --chown=backenduser backend/services/layer_enable_refresh.py /app/services/layer_enable_refresh.py
-COPY --chown=backenduser backend/services/fetchers/_store.py /app/services/fetchers/_store.py
-COPY --chown=backenduser backend/services/fetchers/slovakia.py /app/services/fetchers/slovakia.py
+COPY --chown=1001:0 backend/routers/data.py /app/routers/data.py
+COPY --chown=1001:0 backend/services/cctv_pipeline.py /app/services/cctv_pipeline.py
+COPY --chown=1001:0 backend/services/data_fetcher.py /app/services/data_fetcher.py
+COPY --chown=1001:0 backend/services/layer_enable_refresh.py /app/services/layer_enable_refresh.py
+COPY --chown=1001:0 backend/services/fetchers/_store.py /app/services/fetchers/_store.py
+COPY --chown=1001:0 backend/services/fetchers/slovakia.py /app/services/fetchers/slovakia.py
 RUN python -c "import compileall, sys; sys.exit(not compileall.compile_dir('/app/services', quiet=1) or not compileall.compile_dir('/app/routers', quiet=1))"
 USER backenduser
