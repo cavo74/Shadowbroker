@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Minus, Plus, RefreshCw } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
 import { useTranslation } from '@/i18n';
@@ -17,6 +17,8 @@ interface CyberThreat {
 }
 
 interface CyberPayload {
+  /** Set by the backend once it has fetched the CISA feed; absent while the cache is still empty. */
+  timestamp?: string;
   threats: CyberThreat[];
   stats?: {
     active_cves?: number;
@@ -24,6 +26,9 @@ interface CyberPayload {
     cisa_total?: number;
   };
 }
+
+const PENDING_RETRY_MS = 10_000;
+const PENDING_RETRY_LIMIT = 12;
 
 interface Props {
   embedded?: boolean;
@@ -35,8 +40,15 @@ export default function CyberThreatPanel({ layerEnabled = false, embedded = fals
   const [isMinimized, setIsMinimized] = useState(true);
   const [data, setData] = useState<CyberPayload | null>(null);
   const [loading, setLoading] = useState(false);
+  const pendingRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAttemptsRef = useRef(0);
+  const refreshRef = useRef<() => void>(() => {});
 
   const refresh = useCallback(async () => {
+    if (pendingRetryRef.current) {
+      clearTimeout(pendingRetryRef.current);
+      pendingRetryRef.current = null;
+    }
     if (!layerEnabled) {
       setData(null);
       return;
@@ -44,7 +56,20 @@ export default function CyberThreatPanel({ layerEnabled = false, embedded = fals
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/cyber-threats`, { cache: 'no-store' });
-      if (res.ok) setData(await res.json());
+      if (res.ok) {
+        const payload: CyberPayload = await res.json();
+        setData(payload);
+        // Right after the layer is switched on, the backend has not fetched the
+        // feed yet (the layer toggle reaches it a few seconds later) and answers
+        // with an empty cache. Retry shortly instead of showing "no additions"
+        // until the next 5-minute poll.
+        if (!payload.timestamp && pendingAttemptsRef.current < PENDING_RETRY_LIMIT) {
+          pendingAttemptsRef.current += 1;
+          pendingRetryRef.current = setTimeout(() => refreshRef.current(), PENDING_RETRY_MS);
+        } else {
+          pendingAttemptsRef.current = 0;
+        }
+      }
     } catch {
       /* non-fatal */
     } finally {
@@ -53,10 +78,19 @@ export default function CyberThreatPanel({ layerEnabled = false, embedded = fals
   }, [layerEnabled]);
 
   useEffect(() => {
+    refreshRef.current = () => void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    pendingAttemptsRef.current = 0;
     refresh();
     if (!layerEnabled) return undefined;
     const id = setInterval(refresh, 5 * 60_000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      if (pendingRetryRef.current) clearTimeout(pendingRetryRef.current);
+      pendingRetryRef.current = null;
+    };
   }, [refresh, layerEnabled]);
 
   const threats = data?.threats || [];
