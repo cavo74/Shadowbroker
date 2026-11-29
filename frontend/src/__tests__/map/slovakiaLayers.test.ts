@@ -74,3 +74,16 @@ describe('buildMeshcoreGeoJSON', () => {
     expect(buildMeshcoreGeoJSON([{ ...node, lng: Number.NaN }])?.features).toHaveLength(0);
   });
 });
+
+describe('map data subscription', () => {
+  it('subscribes the map to the Slovak road and MeshCore data keys', async () => {
+    // MaplibreViewer only re-renders for the store keys listed in
+    // MAP_EXTRA_DATA_KEYS; a layer whose key is missing never reaches the map.
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const source = readFileSync(resolve(__dirname, '../../components/MaplibreViewer.tsx'), 'utf8');
+    const block = source.slice(source.indexOf('const MAP_EXTRA_DATA_KEYS = ['), source.indexOf('] as const satisfies'));
+    expect(block).toContain("'sk_roads'");
+    expect(block).toContain("'meshcore_nodes'");
+  });
+});
