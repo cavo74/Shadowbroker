@@ -192,6 +192,8 @@ import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
 import { spreadAlertItems } from '@/utils/alertSpread';
 import {
   applyTelegramAlertAvoidance,
+  meshcoreColor,
+  skRoadColor,
   telegramClusterKey,
   telegramClusterNearNewsAlert,
   telegramMapPinCoords,
@@ -1303,6 +1305,8 @@ const MaplibreViewer = ({
   const staticVolcanoes = activeLayers.volcanoes ? data?.volcanoes : undefined;
   const staticFishingActivity = activeLayers.fishing_activity ? data?.fishing_activity : undefined;
   const staticTrains = activeLayers.trains ? data?.trains : undefined;
+  const staticSkRoads = activeLayers.sk_roads ? data?.sk_roads : undefined;
+  const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
   const staticCrowdthreat = activeLayers.crowdthreat ? data?.crowdthreat : undefined;
@@ -1450,6 +1454,8 @@ const MaplibreViewer = ({
       fishingActivity: staticFishingActivity,
       ships: data?.ships,
       trains: staticTrains,
+      skRoads: staticSkRoads,
+      meshcoreNodes: staticMeshcoreNodes,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
       crowdthreat: staticCrowdthreat,
@@ -1475,6 +1481,8 @@ const MaplibreViewer = ({
       staticFishingActivity,
       data?.ships,
       staticTrains,
+      staticSkRoads,
+      staticMeshcoreNodes,
       staticUapSightings,
       staticWastewater,
       staticCrowdthreat,
@@ -1501,6 +1509,8 @@ const MaplibreViewer = ({
         volcanoes: activeLayers.volcanoes,
         fishing_activity: activeLayers.fishing_activity,
         trains: activeLayers.trains,
+        sk_roads: activeLayers.sk_roads,
+        meshcore: activeLayers.meshcore,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
         crowdthreat: activeLayers.crowdthreat,
@@ -1526,6 +1536,8 @@ const MaplibreViewer = ({
       activeLayers.volcanoes,
       activeLayers.fishing_activity,
       activeLayers.trains,
+      activeLayers.sk_roads,
+      activeLayers.meshcore,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
       activeLayers.crowdthreat,
@@ -1552,6 +1564,8 @@ const MaplibreViewer = ({
     volcanoesGeoJSON,
     fishingGeoJSON,
     trainsGeoJSON,
+    skRoadsGeoJSON,
+    meshcoreGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
     crowdthreatGeoJSON,
@@ -1866,6 +1880,9 @@ const MaplibreViewer = ({
     fishingGeoJSON && 'fishing-clusters',
     fishingGeoJSON && 'fishing-layer',
     trainsGeoJSON && 'trains-layer',
+    skRoadsGeoJSON && 'sk-roads-layer',
+    meshcoreGeoJSON && 'meshcore-clusters',
+    meshcoreGeoJSON && 'meshcore-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -1958,6 +1975,8 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'meshtastic-source', meshtasticGeoJSON, 60);
   useImperativeSource(mapForHook, 'aprs-source', aprsGeoJSON, 60);
   useImperativeSource(mapForHook, 'trains', trainsGeoJSON, 60);
+  useImperativeSource(mapForHook, 'sk-roads-source', skRoadsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'meshcore-source', meshcoreGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -4748,6 +4767,90 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Slovak roads — SSC closures/conditions/road weather + OSM speed cameras/police */}
+        <Source id="sk-roads-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="sk-roads-layer"
+            type="circle"
+            minzoom={5}
+            layout={{ 'circle-sort-key': ['get', 'sortKey'] }}
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': [
+                'interpolate', ['linear'], ['zoom'],
+                5, ['*', ['get', 'radius'], 0.6],
+                9, ['get', 'radius'],
+                13, ['*', ['get', 'radius'], 1.6],
+              ],
+              'circle-stroke-color': 'rgba(0,0,0,0.85)',
+              'circle-stroke-width': 1,
+              'circle-opacity': 0.9,
+            }}
+          />
+          <Layer
+            id="sk-roads-label"
+            type="symbol"
+            minzoom={8}
+            layout={{
+              'text-field': ['get', 'label'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+              'text-allow-overlap': false,
+            }}
+            paint={{
+              'text-color': '#67e8f9',
+              'text-halo-color': 'rgba(0,0,0,0.9)',
+              'text-halo-width': 1,
+            }}
+          />
+        </Source>
+
+        {/* MeshCore LoRa mesh nodes */}
+        <Source
+          id="meshcore-source"
+          type="geojson"
+          data={EMPTY_FC}
+          cluster={true}
+          clusterRadius={40}
+          clusterMaxZoom={9}
+        >
+          <Layer
+            id="meshcore-clusters"
+            type="circle"
+            filter={['has', 'point_count']}
+            paint={{
+              'circle-color': 'rgba(16,185,129,0.35)',
+              'circle-stroke-color': '#10b981',
+              'circle-stroke-width': 1,
+              'circle-radius': ['step', ['get', 'point_count'], 12, 20, 16, 100, 22],
+            }}
+          />
+          <Layer
+            id="meshcore-cluster-count"
+            type="symbol"
+            filter={['has', 'point_count']}
+            layout={{
+              'text-field': ['get', 'point_count_abbreviated'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+            }}
+            paint={{ 'text-color': '#d1fae5' }}
+          />
+          <Layer
+            id="meshcore-layer"
+            type="circle"
+            filter={['!', ['has', 'point_count']]}
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 5, 14, 7],
+              'circle-stroke-color': '#022c22',
+              'circle-stroke-width': 1,
+            }}
+          />
+        </Source>
+
         {/* Satellite click popup (with ISS live feed + maneuver alerts) */}
         {selectedEntity?.type === 'satellite' &&
           (() => {
@@ -4943,6 +5046,103 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">
                     Status: <span className={train.status?.toLowerCase().includes('late') || train.status?.toLowerCase().includes('delay')
                       ? 'text-red-400' : 'text-green-400'}>{train.status || 'Active'}</span>
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Slovak road item popup */}
+        {selectedEntity?.type === 'sk_road' &&
+          (() => {
+            const item = data?.sk_roads?.find((r) => sameEntityId(r.id, selectedEntity.id));
+            if (!item) return null;
+            const kindLabel: Record<string, string> = {
+              situation: item.planned ? 'Plánovaná situácia' : 'Dopravná situácia',
+              condition: 'Zjazdnosť',
+              weather: 'Cestná meteostanica',
+              speed_camera: 'Rýchlostný radar',
+              police: 'Polícia',
+            };
+            const color = skRoadColor(item);
+            return (
+              <Popup
+                longitude={item.lng}
+                latitude={item.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+                maxWidth="320px"
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {item.title}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {kindLabel[item.kind] || item.kind} — {item.source}
+                  </div>
+                  {item.temperature_c != null && (
+                    <div className="map-popup-row">
+                      Teplota: <span className="text-white">{item.temperature_c} °C</span>
+                    </div>
+                  )}
+                  {item.description && (
+                    <div className="map-popup-row whitespace-pre-line text-white/90">{item.description}</div>
+                  )}
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* MeshCore node popup */}
+        {selectedEntity?.type === 'meshcore' &&
+          (() => {
+            const node = data?.meshcore_nodes?.find((n) => sameEntityId(n.id, selectedEntity.id));
+            if (!node) return null;
+            const color = meshcoreColor(node.node_type);
+            const lastSeen = node.last_advert ? new Date(node.last_advert) : null;
+            return (
+              <Popup
+                longitude={node.lng}
+                latitude={node.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {node.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    MeshCore {node.node_type}
+                  </div>
+                  {node.freq_mhz != null && (
+                    <div className="map-popup-row">
+                      Radio: <span className="text-white">
+                        {node.freq_mhz} MHz{node.bw_khz != null ? ` / BW ${node.bw_khz} kHz` : ''}
+                        {node.sf != null ? ` / SF${node.sf}` : ''}{node.cr != null ? ` / CR${node.cr}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {lastSeen && !Number.isNaN(lastSeen.getTime()) && (
+                    <div className="map-popup-row">
+                      Last advert: <span className="text-white">{lastSeen.toLocaleString()}</span>
+                    </div>
+                  )}
+                  <div className="map-popup-row">
+                    Key: <span className="text-white font-mono">{node.public_key.slice(0, 16)}…</span>
                   </div>
                 </div>
               </Popup>

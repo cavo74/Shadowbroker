@@ -17,6 +17,8 @@ import {
   buildSatnogsStationsGeoJSON,
   buildScannerGeoJSON,
   buildTrainsGeoJSON,
+  buildSkRoadsGeoJSON,
+  buildMeshcoreGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
   buildUapSightingsGeoJSON,
@@ -42,6 +44,8 @@ import type {
   Scanner,
   Ship,
   Train,
+  SkRoadItem,
+  MeshCoreNode,
   UAPSighting,
   WastewaterPlant,
   VIIRSChangeNode,
@@ -72,6 +76,8 @@ export type StaticMapLayersDataPayload = {
   fishingActivity?: FishingEvent[];
   ships?: Ship[];
   trains?: Train[];
+  skRoads?: SkRoadItem[];
+  meshcoreNodes?: MeshCoreNode[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
   crowdthreat?: CrowdThreatItem[];
@@ -107,6 +113,8 @@ export type StaticMapLayersBuildPayload = {
     volcanoes: boolean;
     fishing_activity: boolean;
     trains: boolean;
+    sk_roads: boolean;
+    meshcore: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
     crowdthreat: boolean;
@@ -133,6 +141,8 @@ export type StaticMapLayersResult = {
   volcanoesGeoJSON: FC;
   fishingGeoJSON: FC;
   trainsGeoJSON: FC;
+  skRoadsGeoJSON: FC;
+  meshcoreGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
   crowdthreatGeoJSON: FC;
@@ -207,6 +217,8 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
       ? buildFishingActivityGeoJSON(staticData.fishingActivity, staticData.ships)
       : null,
     trainsGeoJSON: payload.activeLayers.trains ? buildTrainsGeoJSON(staticData.trains) : null,
+    skRoadsGeoJSON: payload.activeLayers.sk_roads ? buildSkRoadsGeoJSON(staticData.skRoads) : null,
+    meshcoreGeoJSON: payload.activeLayers.meshcore ? buildMeshcoreGeoJSON(staticData.meshcoreNodes) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,
     crowdthreatGeoJSON: payload.activeLayers.crowdthreat ? buildCrowdThreatGeoJSON(staticData.crowdthreat, inView) : null,

@@ -498,6 +498,39 @@ export interface Volcano {
   lng: number;
 }
 
+// ─── SLOVAKIA ROADS (SSC + OSM) ─────────────────────────────────────────
+
+export interface SkRoadItem {
+  id: string;
+  kind: 'situation' | 'condition' | 'weather' | 'speed_camera' | 'police' | string;
+  subtype?: string;
+  lat: number;
+  lng: number;
+  title: string;
+  description?: string;
+  severity: 'critical' | 'warning' | 'caution' | 'info' | 'ok' | string;
+  planned?: boolean;
+  temperature_c?: number;
+  source: string;
+}
+
+// ─── MESHCORE NODES ─────────────────────────────────────────────────────
+
+export interface MeshCoreNode {
+  id: string;
+  public_key: string;
+  name: string;
+  node_type: 'companion' | 'repeater' | 'room' | 'sensor' | string;
+  lat: number;
+  lng: number;
+  last_advert?: string | null;
+  freq_mhz?: number | null;
+  sf?: number | null;
+  bw_khz?: number | null;
+  cr?: number | null;
+  source: string;
+}
+
 // ─── UAP SIGHTINGS ─────────────────────────────────────────────────────
 
 export interface UAPSighting {
@@ -905,6 +938,8 @@ export interface DashboardData {
   air_quality?: AirQualityStation[];
   volcanoes?: Volcano[];
   fishing_activity?: FishingEvent[];
+  sk_roads?: SkRoadItem[];
+  meshcore_nodes?: MeshCoreNode[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1291,6 +1326,8 @@ export interface ActiveLayers {
   air_quality: boolean;
   volcanoes: boolean;
   fishing_activity: boolean;
+  sk_roads: boolean;
+  meshcore: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;

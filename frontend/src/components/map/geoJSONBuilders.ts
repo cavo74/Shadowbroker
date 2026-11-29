@@ -36,6 +36,8 @@ import type {
   FishingEvent,
   SigintSignal,
   Train,
+  SkRoadItem,
+  MeshCoreNode,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1324,6 +1326,93 @@ export function buildTrainsGeoJSON(trains: Train[] | undefined, inView?: InViewF
         };
       })
       .filter(Boolean) as GeoJSON.Feature[],
+  };
+}
+
+// ─── Slovak roads (SSC situations/conditions/weather + OSM points) ────────
+
+const SK_ROAD_COLORS: Record<string, string> = {
+  'situation:critical': '#ef4444',
+  'situation:info': '#f59e0b',
+  'condition:critical': '#d946ef',
+  'condition:warning': '#a78bfa',
+  'condition:caution': '#38bdf8',
+  weather: '#22d3ee',
+  speed_camera: '#facc15',
+  police: '#3b82f6',
+};
+
+const SK_ROAD_RADIUS: Record<string, number> = {
+  situation: 6,
+  condition: 5,
+  weather: 4,
+  speed_camera: 3.5,
+  police: 3.5,
+};
+
+export function skRoadColor(item: Pick<SkRoadItem, 'kind' | 'severity'>): string {
+  return (
+    SK_ROAD_COLORS[`${item.kind}:${item.severity}`] ||
+    SK_ROAD_COLORS[item.kind] ||
+    '#94a3b8'
+  );
+}
+
+export function buildSkRoadsGeoJSON(items: SkRoadItem[] | undefined): FC {
+  if (!items?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: items
+      .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng))
+      .map((r) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: r.id,
+          type: 'sk_road',
+          name: r.title,
+          kind: r.kind,
+          severity: r.severity,
+          color: skRoadColor(r),
+          radius: SK_ROAD_RADIUS[r.kind] ?? 4,
+          // Draw closures above conditions above static points.
+          sortKey: r.kind === 'situation' ? 3 : r.kind === 'condition' ? 2 : 1,
+          label: r.kind === 'weather' && r.temperature_c != null ? `${r.temperature_c}°` : '',
+        },
+        geometry: { type: 'Point' as const, coordinates: [r.lng, r.lat] },
+      })),
+  };
+}
+
+// ─── MeshCore nodes ────────────────────────────────────────────────────────
+
+const MESHCORE_COLORS: Record<string, string> = {
+  repeater: '#10b981',
+  room: '#a78bfa',
+  companion: '#f472b6',
+  sensor: '#fbbf24',
+};
+
+export function meshcoreColor(nodeType: string): string {
+  return MESHCORE_COLORS[nodeType] || '#94a3b8';
+}
+
+export function buildMeshcoreGeoJSON(nodes: MeshCoreNode[] | undefined): FC {
+  if (!nodes?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: nodes
+      .filter((n) => Number.isFinite(n.lat) && Number.isFinite(n.lng))
+      .map((n) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: n.id,
+          type: 'meshcore',
+          name: n.name,
+          node_type: n.node_type,
+          color: meshcoreColor(n.node_type),
+        },
+        geometry: { type: 'Point' as const, coordinates: [n.lng, n.lat] },
+      })),
   };
 }
 
