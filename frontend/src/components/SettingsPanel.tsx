@@ -2357,7 +2357,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 </div>
 
                 {/* API List */}
-                <div className="flex-1 overflow-y-auto styled-scrollbar p-4 space-y-3 flex flex-col">
+                <div className="flex-1 min-h-0 overflow-y-auto styled-scrollbar p-4 space-y-3 flex flex-col [&>*]:shrink-0">
                   {apis.length === 0 && (
                     <div className="mt-2 w-full rounded-2xl border border-[var(--border-primary)] bg-[rgba(3,8,18,0.5)] px-6 py-8 text-center">
                       <div className="mx-auto mb-4 w-10 h-10 rounded-xl border border-cyan-500/30 bg-cyan-500/10 flex items-center justify-center">
