@@ -89,6 +89,8 @@ function sourceLangLabel(post: TelegramOsintPost): string {
     fr: 'French',
     de: 'German',
     pl: 'Polish',
+    sk: 'Slovak',
+    cs: 'Czech',
   };
   return labels[code] || code.toUpperCase();
 }

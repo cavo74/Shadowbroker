@@ -5,8 +5,9 @@ import en from './translations/en.json';
 import zhCN from './translations/zh-CN.json';
 import fr from './translations/fr.json';
 import fa from './translations/fa.json';
+import sk from './translations/sk.json';
 
-export type Locale = 'en' | 'zh-CN' | 'fr' | 'fa';
+export type Locale = 'en' | 'zh-CN' | 'fr' | 'fa' | 'sk';
 
 /** Locales that read right-to-left. Used to set <html dir> and lang. */
 const RTL_LOCALES: ReadonlySet<Locale> = new Set(['fa']);
@@ -39,6 +40,7 @@ export const LOCALES: ReadonlyArray<{ code: Locale; label: string }> = [
   { code: 'zh-CN', label: '中文 (简体)' },
   { code: 'fr', label: 'Français' },
   { code: 'fa', label: 'فارسی' },
+  { code: 'sk', label: 'Slovenčina' },
 ];
 
 // Values may nest deeper than two levels (e.g. voice.micAria.<phase>);
@@ -48,6 +50,7 @@ const translations: Record<Locale, Record<string, Record<string, unknown>>> = {
   'zh-CN': zhCN,
   fr,
   fa,
+  sk,
 };
 
 function isLocale(value: unknown): value is Locale {
