@@ -1269,10 +1269,10 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     disabled={nativeProtected}
                     placeholder={
                       nativeProtected
-                        ? 'Protected via native desktop bridge'
+                        ? tx('Protected via native desktop bridge')
                         : adminSessionReady
-                          ? 'Unlocked · key only to reseed'
-                          : 'Operator key…'
+                          ? tx('Unlocked · key only to reseed')
+                          : tx('Operator key…')
                     }
                     className="flex-1 min-w-0 bg-[var(--bg-primary)]/60 border border-[var(--border-primary)] px-2 py-1 text-sm font-mono text-[var(--text-secondary)] outline-none focus:border-cyan-700 placeholder:text-[var(--text-muted)]/50"
                   />
@@ -2206,8 +2206,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                         ['INFONET', 'Mesh, Wormhole and node identity'],
                       ].map(([tab, desc]) => (
                         <li key={tab} className="flex items-baseline gap-3 rounded-xl border border-[var(--border-primary)]/60 bg-[rgba(var(--sb-glass-hi),0.25)] px-3.5 py-2.5">
-                          <span className="w-[84px] shrink-0 text-[10.5px] font-mono tracking-[0.16em] text-cyan-300">{tab}</span>
-                          <span className="sb-prose text-[12.5px] text-[var(--text-muted)]">{desc}</span>
+                          <span className="w-[84px] shrink-0 text-[10.5px] font-mono tracking-[0.16em] text-cyan-300">{tx(tab)}</span>
+                          <span className="sb-prose text-[12.5px] text-[var(--text-muted)]">{tx(desc)}</span>
                         </li>
                       ))}
                     </ul>
