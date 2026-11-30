@@ -5,6 +5,7 @@ import hashlib
 import logging
 import os
 import re
+import time
 import urllib.parse
 from threading import Lock
 from typing import Any
@@ -40,16 +41,40 @@ _SOURCE_LANG_LABELS = {
     "fr": "French",
     "de": "German",
     "pl": "Polish",
+    "sk": "Slovak",
+    "cs": "Czech",
 }
 
 _CACHE: dict[str, tuple[str, str]] = {}
 _CACHE_LOCK = Lock()
 _CACHE_MAX = 512
 
+# After Google rejects or times out a request, skip translation for a while
+# and return the original text. Without this, every feed request retries every
+# post serially (8 s timeout each) and the backend stops answering.
+_BACKOFF_LOCK = Lock()
+_BACKOFF_UNTIL = 0.0
+_BACKOFF_RATE_LIMITED_S = 600.0
+_BACKOFF_ERROR_S = 60.0
+
+
+def _translation_backoff_active() -> bool:
+    with _BACKOFF_LOCK:
+        return time.monotonic() < _BACKOFF_UNTIL
+
+
+def _start_translation_backoff(exc: Exception) -> None:
+    global _BACKOFF_UNTIL
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    seconds = _BACKOFF_RATE_LIMITED_S if status == 429 else _BACKOFF_ERROR_S
+    with _BACKOFF_LOCK:
+        _BACKOFF_UNTIL = max(_BACKOFF_UNTIL, time.monotonic() + seconds)
+
 _LOCALE_TO_GOOGLE = {
     "en": "en",
     "fr": "fr",
     "fa": "fa",
+    "sk": "sk",
     "zh-cn": "zh-CN",
     "zh": "zh-CN",
 }
@@ -178,6 +203,9 @@ def translate_text(text: str, target_lang: str | None = None) -> tuple[str, str]
     if cached:
         return cached
 
+    if _translation_backoff_active():
+        return clean, guess_source_lang(clean)
+
     try:
         translated, detected = _google_translate(clean, target)
         if detected == target or (detected == "en" and target == "en"):
@@ -194,7 +222,8 @@ def translate_text(text: str, target_lang: str | None = None) -> tuple[str, str]
         _cache_put(clean, target, translated, detected)
         return result
     except Exception as exc:
-        logger.warning("Telegram translation failed: %s", exc)
+        _start_translation_backoff(exc)
+        logger.warning("Telegram translation failed, pausing translation: %s", str(exc)[:160])
         fallback_lang = guess_source_lang(clean)
         return clean, fallback_lang
 

@@ -56,3 +56,26 @@ def test_polish_translation_expands_bpla_shorthand():
 
 def test_guess_source_lang_prefers_ukrainian_markers():
     assert telegram_translate.guess_source_lang("Київ 1х БпЛА") == "uk"
+
+def test_rate_limit_pauses_translation(monkeypatch):
+    import requests
+
+    calls = []
+
+    def rate_limited(clean, target, source=None):
+        calls.append(clean)
+        resp = requests.Response()
+        resp.status_code = 429
+        raise requests.HTTPError("429 Client Error: Too Many Requests", response=resp)
+
+    monkeypatch.setattr(telegram_translate, "_google_translate", rate_limited)
+    monkeypatch.setattr(telegram_translate, "_BACKOFF_UNTIL", 0.0)
+    telegram_translate._CACHE.clear()
+
+    first = telegram_translate.translate_text("Привет мир", "sk")
+    second = telegram_translate.translate_text("Другой пост", "sk")
+
+    assert first == ("Привет мир", "ru")
+    assert second == ("Другой пост", "ru")
+    assert len(calls) == 1
+    assert telegram_translate._translation_backoff_active()
