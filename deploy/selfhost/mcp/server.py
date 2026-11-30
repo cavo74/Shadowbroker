@@ -333,9 +333,11 @@ async def sb_command(cmd: str, args: dict[str, Any]) -> Any:
     if resp.status_code != 200:
         raise RuntimeError(f"ShadowBroker returned {resp.status_code}: {resp.text[:200]}")
     payload = resp.json()
-    if not payload.get("ok", True):
-        raise RuntimeError(str(payload.get("detail") or "command failed"))
-    return payload.get("data", payload)
+    # The channel answers {"ok", "command_id", "status", "result": {"ok", "data"}}.
+    result = payload.get("result", payload)
+    if not payload.get("ok", True) or not result.get("ok", True):
+        raise RuntimeError(str(result.get("detail") or payload.get("detail") or "command failed"))
+    return result.get("data", result)
 
 
 # --------------------------------------------------------------------------- tools
