@@ -932,6 +932,22 @@
     "pause_watch_djs4be": "Pozastaviť sledovanie",
     "researcher_ra4vhl": "výskumník",
     "analyst_f1www1": "analytik",
-    "reviewer_btxnqm": "kontrolór"
+    "reviewer_btxnqm": "kontrolór",
+    "the_radio_did_not_accept_the_message_1k4jaez": "Rádio správu neprijalo.",
+    "connect_radio_1x2224e": "PRIPOJIŤ RÁDIO",
+    "connecting_vxrzo3": "Pripájam…",
+    "not_connected_ps9n55": "Nepripojené",
+    "this_browser_cannot_use_bluetooth_open_the_dashb_s63z82": "Tento prehliadač nevie používať Bluetooth. Otvorte dashboard v Chrome alebo Edge na počítači alebo telefóne s Androidom.",
+    "connection_failed_18voyms": "Pripojenie zlyhalo:",
+    "channel_or_contact_dce42z": "Kanál alebo kontakt",
+    "channels_zra73l": "Kanály",
+    "contacts_1fq9itg": "Kontakty",
+    "no_messages_yet_8bqvga": "Zatiaľ žiadne správy.",
+    "hops_ykj5dr": "skokov",
+    "message_over_meshcore_1fz8g2q": "Správa cez MeshCore…",
+    "send_yk2qlr": "Odoslať",
+    "pair_a_meshcore_radio_running_the_companion_ble__1ejfx3b": "Spárujte MeshCore rádio s firmvérom Companion BLE, napríklad Wio Tracker L1.",
+    "messages_go_only_between_this_browser_and_the_ra_omvk9j": "Správy idú iba medzi týmto prehliadačom a rádiom. Rádio ostane pripojené, kým je táto karta otvorená; história sa ukladá v tomto prehliadači.",
+    "if_the_radio_asks_for_a_pin_use_the_one_shown_on_dxapdi": "Ak si rádio vypýta PIN, použite ten, ktorý ukazuje na displeji (predvolený 123456)."
   }
 }

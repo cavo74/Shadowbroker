@@ -470,7 +470,7 @@ export function useMeshChatController({
   const activePublicMeshAddress = publicMeshAddress || storedPublicMeshAddress;
   const hasPublicLaneIdentity = meshSessionActive && Boolean(activePublicMeshAddress);
   const hasId = Boolean(identity) && (hasSovereignty() || wormholeEnabled);
-  const shouldShowIdentityWarning = activeTab !== 'meshtastic' && !hasId;
+  const shouldShowIdentityWarning = activeTab !== 'meshtastic' && activeTab !== 'meshcore' && !hasId;
   const privateInfonetReady = wormholeEnabled && wormholeReadyState;
   const publicMeshBlockedByWormhole = wormholeEnabled || wormholeReadyState;
   const dmSendQueue = useRef<(() => Promise<void>)[]>([]);

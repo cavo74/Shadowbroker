@@ -97,7 +97,7 @@ export function dmTrustPrimaryActionLabel(contact?: Partial<Contact> | null): st
 }
 
 export function buildPrivateLaneHint(opts: {
-  activeTab: 'infonet' | 'meshtastic' | 'dms';
+  activeTab: 'infonet' | 'meshtastic' | 'meshcore' | 'dms';
   recentPrivateFallback?: boolean;
   recentPrivateFallbackReason?: string;
   dmTransportMode?: PrivateLaneMode;

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AgentShellPanel from './AgentShellPanel';
 import InfonetTerminalPanel from './InfonetTerminalPanel';
+import MeshCorePanel from './MeshCorePanel';
 import {
   INFONET_FLYOUT_MIN_HEIGHT,
   INFONET_FLYOUT_WIDTH,
@@ -33,6 +34,7 @@ import {
   MapPin,
   EyeOff,
   Eye,
+  Bluetooth,
 } from 'lucide-react';
 import {
   isEncryptedGateEnvelope,
@@ -602,6 +604,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                 },
                 { key: 'infonet' as Tab, label: 'INFONET', icon: <Shield size={10} />, badge: 0 },
                 { key: 'meshtastic' as Tab, label: 'MESHTASTIC', icon: <Radio size={10} />, badge: 0 },
+                { key: 'meshcore' as Tab, label: 'MESHCORE', icon: <Bluetooth size={10} />, badge: 0 },
               ].map((tab) => (
                 <button
                   key={tab.key}
@@ -621,10 +624,10 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                   }`}
                 >
                   <span className="sb-seg-icon">{tab.icon}</span>
-                  {tab.key === 'meshtastic' ? (
+                  {tab.key === 'meshtastic' || tab.key === 'meshcore' ? (
                     <>
                       <span className="sb-label-long">{tab.label}</span>
-                      <span className="sb-label-short">MESH</span>
+                      <span className="sb-label-short">{tab.key === 'meshcore' ? 'CORE' : 'MESH'}</span>
                     </>
                   ) : (
                     <span>{tab.label}</span>
@@ -647,28 +650,28 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
               </button>
             </div>
 
-            {privacyProfile === 'high' && !wormholeEnabled && activeTab !== 'dms' && activeTab !== 'infonet' && (
+            {privacyProfile === 'high' && !wormholeEnabled && activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && (
               <div className="px-3 py-2 text-sm font-mono text-red-400/90 border-b border-red-900/30 bg-red-950/20 leading-[1.65] shrink-0">
                 High Privacy is ON but Wormhole is OFF. Private messaging is blocked until
                 Wormhole is enabled.
               </div>
             )}
 
-            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshtastic' && wormholeEnabled && !wormholeReadyState && (
+            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && activeTab !== 'meshtastic' && wormholeEnabled && !wormholeReadyState && (
               <div className="px-3 py-2 text-sm font-mono text-red-400/90 border-b border-red-900/30 bg-red-950/20 leading-[1.65] shrink-0">
                 Wormhole secure mode is enabled but the local agent is not ready. Dead Drop is
                 blocked until Wormhole is running.
               </div>
             )}
 
-            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshtastic' && wormholeEnabled && wormholeReadyState && (
+            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && activeTab !== 'meshtastic' && wormholeEnabled && wormholeReadyState && (
               <div className="px-3 py-2 text-sm font-mono text-yellow-400/80 border-b border-yellow-900/20 bg-yellow-950/10 leading-[1.65] shrink-0">
                 Wormhole secure mode is active. Experimental private-lane operations are routed
                 through the local agent and current secure transport paths.
               </div>
             )}
 
-            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshtastic' && wormholeEnabled && wormholeReadyState && !wormholeRnsReady && (
+            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && activeTab !== 'meshtastic' && wormholeEnabled && wormholeReadyState && !wormholeRnsReady && (
               <div className="px-3 py-2 text-sm font-mono text-amber-300/90 border-b border-amber-900/30 bg-amber-950/20 leading-[1.65] shrink-0">
                 TRANSITIONAL PRIVATE LANE. Wormhole is up and gate chat is available on the
                 transitional lane. Reticulum is still warming — Dead Drop / DM requires the
@@ -676,7 +679,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
               </div>
             )}
 
-            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshtastic' && anonymousModeEnabled && !anonymousModeReady && (
+            {activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && activeTab !== 'meshtastic' && anonymousModeEnabled && !anonymousModeReady && (
               <div className="px-3 py-2 text-sm font-mono text-red-400/90 border-b border-red-900/30 bg-red-950/20 leading-[1.65] shrink-0">
                 Anonymous mode is active, but hidden transport is not ready. Dead Drop is blocked
                 until Wormhole is running over Tor, I2P, or Mixnet.
@@ -684,7 +687,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
             )}
 
             {/* No identity warning */}
-            {shouldShowIdentityWarning && activeTab !== 'dms' && activeTab !== 'infonet' && (
+            {shouldShowIdentityWarning && activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && (
               <div className="px-3 py-2 text-sm font-mono text-yellow-500/80 border-b border-yellow-900/20 bg-yellow-950/10 leading-[1.65] shrink-0">
                 <Lock size={9} className="inline mr-1" />
                 Run <span className="text-cyan-400">connect</span> in MeshTerminal first, or open
@@ -700,7 +703,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
               </div>
             )}
 
-            {privateLaneHint && activeTab !== 'dms' && activeTab !== 'infonet' && (
+            {privateLaneHint && activeTab !== 'dms' && activeTab !== 'infonet' && activeTab !== 'meshcore' && (
               <div
                 className={`px-3 py-2 border-b leading-[1.65] shrink-0 ${
                   privateLaneHint.severity === 'danger'
@@ -737,6 +740,8 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                   onOpenDeadDrop={props.onOpenDeadDrop}
                 />
               )}
+
+              {activeTab === 'meshcore' && <MeshCorePanel />}
 
               {/* ─── Meshtastic Tab ─── */}
               {activeTab === 'meshtastic' && (
@@ -1093,7 +1098,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
             </div>
 
             {/* INPUT BAR */}
-            {activeTab === 'dms' || activeTab === 'infonet' ? null : (
+            {activeTab === 'dms' || activeTab === 'infonet' || activeTab === 'meshcore' ? null : (
             <div className="mx-2 mb-2 mt-1 border border-cyan-800/40 bg-black/30 shrink-0 relative">
               <span className="absolute -top-[7px] left-3 bg-[var(--bg-primary)] px-1 text-[11px] font-mono text-cyan-700/60 tracking-[0.15em] select-none">INPUT</span>
               {/* Destination indicator / error */}
