@@ -21,6 +21,7 @@ import hmac
 import html
 import json
 import logging
+import math
 import os
 import secrets
 import threading
@@ -226,7 +227,8 @@ server = MCPServer(
         "drones, earthquakes, news and Telegram OSINT. Coordinates are WGS84 decimal degrees; resolve "
         "place names to coordinates yourself (for example Nitra is about 48.31 N, 18.09 E) and call "
         "`nearby`. Use `search_aircraft` / `search_ships` for a known callsign, registration, MMSI or "
-        "name, and `entity_details` for one object's full profile and recent track."
+        "name, `entity_details` for one object's full profile and recent track, and `road_conditions` "
+        "for Slovak road closures, roadworks and conditions around a place or along a trip."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -441,6 +443,97 @@ async def search_news(query: str, limit: int = 10) -> dict[str, Any]:
 async def area_brief(lat: float, lon: float, radius_km: float = 50) -> dict[str, Any]:
     """Situation brief for an area: nearby objects plus local news and events."""
     return await sb_command("brief_area", {"lat": lat, "lng": lon, "radius_km": max(1.0, min(5000.0, float(radius_km)))})
+
+
+RoadKind = Literal["closures_and_works", "conditions", "weather", "speed_cameras", "police"]
+ROAD_KIND_TO_RECORD = {
+    "closures_and_works": "situation",
+    "conditions": "condition",
+    "weather": "weather",
+    "speed_cameras": "speed_camera",
+    "police": "police",
+}
+
+
+def _local_xy(lat: float, lon: float, lat0: float, lon0: float) -> tuple[float, float]:
+    """Equirectangular projection in km around (lat0, lon0); fine for national distances."""
+    k = 111.32
+    return (lon - lon0) * k * math.cos(math.radians(lat0)), (lat - lat0) * k
+
+
+def route_position(lat: float, lon: float, a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
+    """(km along A->B of the closest point, km off the A->B line) for a point."""
+    bx, by = _local_xy(b[0], b[1], a[0], a[1])
+    px, py = _local_xy(lat, lon, a[0], a[1])
+    length2 = bx * bx + by * by
+    t = 0.0 if length2 == 0 else max(0.0, min(1.0, (px * bx + py * by) / length2))
+    cx, cy = t * bx, t * by
+    return t * math.sqrt(length2), math.hypot(px - cx, py - cy)
+
+
+@server.tool(annotations=READ_ONLY)
+async def road_conditions(
+    lat: float,
+    lon: float,
+    to_lat: float | None = None,
+    to_lon: float | None = None,
+    corridor_km: float = 5,
+    radius_km: float = 20,
+    kinds: list[RoadKind] | None = None,
+    limit: int = 25,
+) -> dict[str, Any]:
+    """Slovak road situation from the road administration (SSC, zjazdnost.sk): closures,
+    roadworks, detours and restrictions, road surface conditions, road weather stations,
+    plus fixed speed cameras and police stations from OpenStreetMap. Slovakia only.
+
+    Around a point: give lat/lon and radius_km. Along a trip: give the start as lat/lon and
+    the destination as to_lat/to_lon; results within corridor_km of the straight line are
+    returned in driving order (km_along). Roads curve, so use 5-10 km for longer trips.
+    kinds defaults to ["closures_and_works", "conditions"].
+    """
+    wanted = {ROAD_KIND_TO_RECORD[k] for k in (kinds or ["closures_and_works", "conditions"])}
+    data = await sb_command("get_layer_slice", {"layers": ["sk_roads"]})
+    layer = (data.get("layers") or {}).get("sk_roads")
+    items = layer if isinstance(layer, list) else (layer or {}).get("items", []) if isinstance(layer, dict) else []
+    route = to_lat is not None and to_lon is not None
+    corridor = max(0.5, min(50.0, float(corridor_km)))
+    radius = max(1.0, min(400.0, float(radius_km)))
+    out: list[dict[str, Any]] = []
+    for item in items:
+        if item.get("kind") not in wanted or item.get("lat") is None or item.get("lng") is None:
+            continue
+        entry = {
+            "kind": item.get("kind"),
+            "subtype": item.get("subtype"),
+            "title": item.get("title"),
+            "description": str(item.get("description") or "")[:600],
+            "severity": item.get("severity"),
+            "planned": item.get("planned"),
+            "lat": item["lat"],
+            "lng": item["lng"],
+        }
+        if route:
+            along, off = route_position(item["lat"], item["lng"], (lat, lon), (to_lat, to_lon))
+            if off > corridor:
+                continue
+            entry["km_along"] = round(along, 1)
+            entry["km_off_route"] = round(off, 1)
+        else:
+            x, y = _local_xy(item["lat"], item["lng"], lat, lon)
+            distance = math.hypot(x, y)
+            if distance > radius:
+                continue
+            entry["distance_km"] = round(distance, 1)
+        out.append(entry)
+    out.sort(key=lambda e: e.get("km_along", e.get("distance_km", 0)))
+    limit = max(1, min(100, int(limit)))
+    return {
+        "source": "SSC zjazdnost.sk + OpenStreetMap",
+        "mode": "route" if route else "area",
+        "count": len(out),
+        "truncated": len(out) > limit,
+        "results": out[:limit],
+    }
 
 
 @server.tool(annotations=READ_ONLY)
