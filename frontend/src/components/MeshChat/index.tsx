@@ -56,6 +56,7 @@ import { timeAgo } from './utils';
 import { MSG_COLORS } from './types';
 import type { MeshChatProps, Tab } from './types';
 
+import { useTranslation } from '@/i18n';
 function describeGateCompatConsentPrompt(action: string): string {
   switch (String(action || '')) {
     case 'decrypt':
@@ -102,6 +103,7 @@ function describeGateCompatReason(reason: string, gateId: string): string {
 // NO direct trust-mutating imports — all mutations go through the hook.
 
 const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
+  const { t } = useTranslation();
   const panelBoxRef = useRef<HTMLDivElement>(null);
   const [shellExpanded, setShellExpanded] = useState(false);
   const [shellFlyout, setShellFlyout] = useState<MeshChatFlyoutRect | null>(null);
@@ -570,7 +572,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
           <div className="flex items-center gap-2">
             <Antenna size={16} className="text-cyan-400" />
             <span className="sb-title text-cyan-400">
-              COMMS
+              {t('ui.comms.title')}
             </span>
             {totalDmNotify > 0 && (
               <span className="text-[11px] font-mono px-1.5 py-0.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center gap-1">

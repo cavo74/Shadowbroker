@@ -67,17 +67,17 @@ import {
 } from '@/lib/layerPreferences';
 import { gtLeanLayerWarning, useRuntimeProfile } from '@/hooks/useRuntimeProfile';
 
-function relativeTime(iso: string | undefined): string {
+function relativeTime(iso: string | undefined, t: (key: string) => string): string {
   if (!iso) return '';
   const diff = Date.now() - new Date(iso + 'Z').getTime();
-  if (diff < 0) return 'now';
+  if (diff < 0) return t('ui.time.now');
   const sec = Math.floor(diff / 1000);
-  if (sec < 60) return `${sec}s ago`;
+  if (sec < 60) return t('ui.time.secAgo').replace('{n}', String(sec));
   const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
+  if (min < 60) return t('ui.time.minAgo').replace('{n}', String(min));
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return `${Math.floor(hr / 24)}d ago`;
+  if (hr < 24) return t('ui.time.hrAgo').replace('{n}', String(hr));
+  return t('ui.time.dayAgo').replace('{n}', String(Math.floor(hr / 24)));
 }
 
 // Map layer IDs to freshness keys from the backend source_timestamps dict
@@ -1625,7 +1625,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
       <div className="sb-panel sb-header-card relative z-[30] !overflow-visible mb-3 px-3.5 py-3 pointer-events-auto">
         <div className="flex items-center gap-1.5">
           <div className="mr-auto flex flex-col leading-none">
-            <h1 className="sb-mode-label" aria-live="polite" title="Active sensor mode">{SENSOR_CODE[sensor]}</h1>
+            <h1 className="sb-mode-label" aria-live="polite" title={t('ui.left.activeSensorMode')}>{SENSOR_CODE[sensor]}</h1>
             <span className="mt-1 text-[10px] font-mono tracking-[0.16em] text-[var(--text-muted)]">v{packageJson.version}</span>
           </div>
           <button
@@ -1637,16 +1637,16 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
             className={`sb-icon-btn shrink-0 h-8 px-2.5 border flex items-center justify-center gap-1.5 transition-all hover:bg-cyan-950/30 ${
               displayOpen ? 'border-cyan-400/60 text-cyan-200' : 'border-cyan-900/40 text-cyan-400/70 hover:text-cyan-300'
             }`}
-            title="Display: sensor mode, basemap, theme, HUD colour"
+            title={t('ui.left.displayTitle')}
           >
             <Palette size={14} />
-            <span className="text-[10px] font-mono tracking-widest font-bold">VIEW</span>
+            <span className="text-[10px] font-mono tracking-widest font-bold">{t('ui.left.view')}</span>
           </button>
           {onSettingsClick && (
             <button
               onClick={onSettingsClick}
               className="sb-icon-btn shrink-0 w-8 h-8 border border-cyan-900/40 hover:border-cyan-500/50 flex items-center justify-center text-cyan-400/70 hover:text-cyan-300 transition-all hover:bg-cyan-950/30 group"
-              title="System Settings"
+              title={t('ui.left.systemSettings')}
             >
               <Settings
                 size={14}
@@ -1658,10 +1658,10 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
             <button
               onClick={onLegendClick}
               className="sb-icon-btn shrink-0 h-8 px-2.5 border border-cyan-900/40 hover:border-cyan-500/50 flex items-center justify-center gap-1.5 text-cyan-400/70 hover:text-cyan-300 transition-all hover:bg-cyan-950/30"
-              title="Map Legend / Icon Key"
+              title={t('ui.left.legendTitle')}
             >
               <BookOpen size={12} />
-              <span className="text-[10px] font-mono tracking-widest font-bold">KEY</span>
+              <span className="text-[10px] font-mono tracking-widest font-bold">{t('ui.left.key')}</span>
             </button>
           )}
         </div>
@@ -1683,7 +1683,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
           <div className="flex items-center gap-2">
             <Layers size={16} className="text-cyan-400" />
             <span className="sb-title text-cyan-400">
-              DATA LAYERS
+              {t('nav.dataLayers')}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -1758,13 +1758,13 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                     <div className="flex items-center gap-2 mb-1.5 whitespace-nowrap min-w-0">
                       <Shield size={13} className="text-[#ff1493] shrink-0" />
                       <span className="text-[12px] font-mono font-bold tracking-[0.12em] text-[#ff1493] shrink-0">
-                        POTUS FLEET
+                        {t('ui.left.potusFleet')}
                       </span>
                       <span
                         className="text-[10.5px] font-mono tabular-nums px-1.5 rounded-md bg-[#ff1493]/15 border border-[#ff1493]/35 text-[#ff6fb8] shrink-0"
                         title={`${potusFlights.length} active`}
                       >
-                        {potusFlights.length}<span className="max-[1599px]:hidden"> ACTIVE</span>
+                        {potusFlights.length}<span className="max-[1599px]:hidden"> {t('ui.left.active')}</span>
                       </span>
                       <button
                         onClick={(e) => {
@@ -1772,9 +1772,9 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                           setPotusEnabled(false);
                         }}
                         className="ml-auto shrink-0 text-[10.5px] font-mono tracking-[0.1em] text-[var(--text-muted)] hover:text-[#ff1493] border border-[var(--border-primary)] hover:border-[#ff1493]/40 rounded-md px-1.5 transition-colors"
-                        title="Hide POTUS Fleet tracker"
+                        title={t('ui.left.hidePotus')}
                       >
-                        HIDE
+                        {t('ui.left.hide')}
                       </button>
                     </div>
                     <div className="flex flex-col gap-1">
@@ -1813,7 +1813,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                                 style={{ backgroundColor: color }}
                               />
                               <span className="text-[11px] font-mono" style={{ color }}>
-                                TRACK
+                                {t('ui.left.track')}
                               </span>
                             </div>
                           </div>
@@ -2014,17 +2014,17 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                                                       const freshness =
                                                         fKey && data?.freshness?.[fKey];
                                                       const rt = freshness
-                                                        ? relativeTime(freshness)
+                                                        ? relativeTime(freshness, t)
                                                         : '';
                                                       return rt ? (
                                                         <span className="text-cyan-500/70">
                                                           {rt}
                                                         </span>
                                                       ) : (
-                                                        'LIVE'
+                                                        t('ui.common.live')
                                                       );
                                                     })()
-                                                  : 'OFF'}
+                                                  : t('status.off')}
                                               </>
                                             )}
                                       </span>
@@ -2259,7 +2259,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                       <div className="flex items-center gap-2">
                         <Shield size={14} className="text-[var(--text-muted)]" />
                         <span className="text-[10px] text-[var(--text-muted)] font-mono tracking-widest">
-                          POTUS FLEET
+                          {t('ui.left.potusFleet')}
                         </span>
                       </div>
                       {!potusEnabled ? (
@@ -2270,11 +2270,11 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                           }}
                           className="text-[11px] font-mono text-[var(--text-muted)] hover:text-[#ff1493] border border-[var(--border-primary)] hover:border-[#ff1493]/40 px-1.5 py-0.5 transition-colors"
                         >
-                          SHOW
+                          {t('ui.left.show')}
                         </button>
                       ) : (
                         <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                          NO ACTIVE AIRCRAFT
+                          {t('ui.left.noActiveAircraft')}
                         </span>
                       )}
                     </div>

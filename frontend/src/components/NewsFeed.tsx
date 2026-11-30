@@ -16,6 +16,7 @@ import DatalinkMessagesBlock from '@/components/DatalinkMessagesBlock';
 import { lookupShodanHost } from '@/lib/shodanClient';
 import type { ShodanHost } from '@/types/shodan';
 
+import { useTranslation } from '@/i18n';
 // Format time from pubish string "Tue, 24 Feb 2026 15:30:00 GMT" to "15:30"
 function formatTime(pubDate: string) {
     try {
@@ -324,6 +325,7 @@ function EmissionsEstimateBlock({ flight }: { flight: any }) {
 }
 
 function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gtDossier, gtDossierLoading, onArticleClick, onExpandEntityGraph }: { selectedEntity?: SelectedEntity | null, regionDossier?: RegionDossier | null, regionDossierLoading?: boolean, gtDossier?: import('@/types/dashboard').GtDossier | null, gtDossierLoading?: boolean, onArticleClick?: (idx: number, lat?: number, lng?: number, title?: string) => void, onExpandEntityGraph?: () => void }) {
+  const { t } = useTranslation();
     const data = useDataKeys([
       'news', 'fimi', 'commercial_flights', 'private_flights', 'private_jets',
       'military_flights', 'tracked_flights', 'ships', 'gdelt', 'liveuamap',
@@ -861,11 +863,11 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             );
                         })()}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">CATEGORY</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.aircraft.category')}</span>
                             <span className={`text-xs font-bold ${headerColor}`}>{flight.alert_category || "N/A"}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.aircraft.aircraft')}</span>
                             {(() => {
                                 const acLabel = flight.alert_type || flight.model || "UNKNOWN";
                                 let acLink = flight.model ? AIRCRAFT_WIKI[flight.model] : undefined;
@@ -884,30 +886,30 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             })()}
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">REGISTRATION</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.registration')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{flight.registration || "N/A"}</span>
                         </div>
                         {flight.alert_tags && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">INTEL TAGS</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.aircraft.intelTags')}</span>
                                 <span className={`text-xs font-bold text-right max-w-[200px] ${headerColor}`}>{flight.alert_tags}</span>
                             </div>
                         )}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">ALTITUDE</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.altitude')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{(Math.round((flight.alt || 0) / 0.3048)).toLocaleString()} ft</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">GROUND SPEED</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.groundSpeed')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{flight.speed_knots ? `${flight.speed_knots} kts` : 'N/A'}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">HEADING</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.heading')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{Math.round(flight.heading || 0)}°</span>
                         </div>
                         {flight.squawk && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">SQUAWK</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.squawk')}</span>
                                 <span className={`text-xs font-bold ${flight.squawk === '7700' ? 'text-red-400 animate-pulse' : flight.squawk === '7600' ? 'text-yellow-400' : 'text-[var(--text-primary)]'}`}>{flight.squawk}{flight.squawk === '7700' ? ' ⚠ EMERGENCY' : flight.squawk === '7600' ? ' COMMS LOST' : ''}</span>
                             </div>
                         )}
@@ -919,9 +921,9 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         <EmissionsEstimateBlock flight={flightForEmissions} />
                         {flight.alert_link && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">REFERENCE</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.reference')}</span>
                                 <a href={flight.alert_link} target="_blank" rel="noreferrer" className={`text-xs font-bold underline ${headerColor} hover:opacity-80`}>
-                                    View Intel Source
+                                    {t('ui.aircraft.viewIntelSource')}
                                 </a>
                             </div>
                         )}
@@ -948,9 +950,9 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         )}
                         {flight.icao24 && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">FLIGHT RECORD</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.flightRecord')}</span>
                                 <a href={`https://adsb.lol/?icao=${flight.icao24}`} target="_blank" rel="noreferrer" className={`${headerColor} hover:opacity-80 text-xs font-bold underline`}>
-                                    View History Log
+                                    {t('ui.common.viewHistory')}
                                 </a>
                             </div>
                         )}
@@ -1024,7 +1026,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                     <div className="p-4 flex flex-col gap-3">
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">OPERATOR</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.operator')}</span>
                             {!isPrivateFlight && selectedEntity.type !== 'military_flight' && airline && airline !== 'COMMERCIAL FLIGHT' && airline !== 'UNKNOWN' ? (
                                 <a
                                     href={`https://en.wikipedia.org/wiki/${encodeURIComponent(airline.replace(/ /g, '_'))}`}
@@ -1050,11 +1052,11 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             </div>
                         )}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">REGISTRATION</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.registration')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{flight.registration || "N/A"}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT MODEL</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.aircraft.model')}</span>
                             {showModelWiki && aircraftModelWikiUrl ? (
                                 <a
                                     href={aircraftModelWikiUrl}
@@ -1152,20 +1154,20 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             </div>
                         )}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">ALTITUDE</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.altitude')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{(Math.round((flight.alt || 0) / 0.3048)).toLocaleString()} ft</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">GROUND SPEED</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.groundSpeed')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{flight.speed_knots ? `${flight.speed_knots} kts` : 'N/A'}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">HEADING</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.heading')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{Math.round(flight.heading || 0)}°</span>
                         </div>
                         {flight.squawk && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">SQUAWK</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.squawk')}</span>
                                 <span className={`text-xs font-bold ${flight.squawk === '7700' ? 'text-red-400 animate-pulse' : flight.squawk === '7600' ? 'text-yellow-400' : 'text-[var(--text-primary)]'}`}>{flight.squawk}{flight.squawk === '7700' ? ' ⚠ EMERGENCY' : flight.squawk === '7600' ? ' COMMS LOST' : ''}</span>
                             </div>
                         )}
@@ -1175,15 +1177,15 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             callsign={flight.callsign}
                         />
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">ROUTE</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.aircraft.route')}</span>
                             <span className="text-cyan-400 text-xs font-bold">{flight.origin_name !== "UNKNOWN" ? `[${flight.origin_name}] → [${flight.dest_name}]` : "UNKNOWN"}</span>
                         </div>
                         <EmissionsEstimateBlock flight={flightForEmissions} />
                         {flight.icao24 && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">FLIGHT RECORD</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.flightRecord')}</span>
                                 <a href={`https://adsb.lol/?icao=${flight.icao24}`} target="_blank" rel="noreferrer" className="text-cyan-400 hover:text-cyan-300 text-xs font-bold underline">
-                                    View History Log
+                                    {t('ui.common.viewHistory')}
                                 </a>
                             </div>
                         )}
@@ -1251,31 +1253,31 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                     <div className="p-4 flex flex-col gap-3">
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">VESSEL NAME</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.name')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold text-right ml-4">{ship.name || 'UNKNOWN'}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">VESSEL TYPE</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.type')}</span>
                             <span className={`text-xs font-bold ${headerColor}`}>{typeLabel}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">FLAG STATE</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.flag')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{ship.country || 'UNKNOWN'}</span>
                         </div>
                         {ship.callsign && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">CALLSIGN</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.callsign')}</span>
                                 <span className="text-[var(--text-primary)] text-xs font-bold">{ship.callsign}</span>
                             </div>
                         )}
                         {(ship.imo ?? 0) > 0 && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">IMO NUMBER</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.imo')}</span>
                                 <span className="text-[var(--text-primary)] text-xs font-bold">{ship.imo}</span>
                             </div>
                         )}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">DESTINATION</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.destination')}</span>
                             <span className={`text-xs font-bold ${ship.destination && ship.destination !== 'UNKNOWN' ? 'text-cyan-400' : 'text-orange-400'}`}>{ship.destination || 'UNKNOWN'}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
@@ -1288,9 +1290,9 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         </div>
                         {ship.mmsi && (
                             <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                                <span className="text-[var(--text-muted)] text-[10px]">VESSEL RECORD</span>
+                                <span className="text-[var(--text-muted)] text-[10px]">{t('ui.vessel.record')}</span>
                                 <a href={`https://www.marinetraffic.com/en/ais/details/ships/mmsi:${ship.mmsi}`} target="_blank" rel="noreferrer" className="text-cyan-400 hover:text-cyan-300 text-xs font-bold underline">
-                                    View on MarineTraffic
+                                    {t('ui.vessel.marineTraffic')}
                                 </a>
                             </div>
                         )}
@@ -1340,11 +1342,11 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                     <div className="p-4 flex flex-col gap-3">
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">LOCATION</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.common.location')}</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold text-right ml-4">{props.name || 'UNKNOWN REGION'}</span>
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
-                            <span className="text-[var(--text-muted)] text-[10px]">ARTICLE COUNT</span>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t('ui.news.articleCount')}</span>
                             <span className="text-orange-400 text-xs font-bold">{props.count || 1}</span>
                         </div>
                         <div className="flex flex-col gap-2 mt-2">
@@ -1353,7 +1355,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                 {(() => {
                                     const urls: string[] = props._urls_list || [];
                                     const headlines: string[] = props._headlines_list || [];
-                                    if (urls.length === 0) return <span className="text-[var(--text-muted)] text-[10px]">No articles available.</span>;
+                                    if (urls.length === 0) return <span className="text-[var(--text-muted)] text-[10px]">{t('ui.news.noArticles')}</span>;
                                     return urls.map((url: string, idx: number) => {
                                         const headline = headlines[idx] || '';
                                         let domain = '';
@@ -1587,7 +1589,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                     <div className="flex items-center gap-2">
                         <AlertTriangle size={16} className="text-cyan-400" />
                         <span className="sb-title text-cyan-400">
-                            GLOBAL THREAT INTERCEPT
+                            {t('ui.news.title')}
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1609,7 +1611,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     ? 'text-purple-400 bg-purple-900/30 border border-purple-700/40'
                                     : 'text-gray-600 hover:text-purple-400 border border-transparent hover:border-purple-700/30'
                             }`}
-                            title="AI Intelligence Brief"
+                            title={t('ui.news.aiBriefTitle')}
                         >
                             <Brain size={14} />
                         </button>
@@ -1630,7 +1632,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             className="text-[11px] text-cyan-500/80 mt-1 flex items-center justify-between font-bold relative z-10 gap-2"
                         >
                             <div className="flex items-center gap-1.5 min-w-0">
-                                <span title="SYS.STATUS: MONITORING" className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-cyan-500/35 bg-cyan-500/10 text-cyan-300 shrink-0"><span className="w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-[0_0_6px_currentColor]" aria-hidden="true" />MONITORING</span>
+                                <span title={t('ui.common.monitoringTitle')} className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-cyan-500/35 bg-cyan-500/10 text-cyan-300 shrink-0"><span className="w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-[0_0_6px_currentColor]" aria-hidden="true" />{t('ui.common.monitoring')}</span>
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -1709,13 +1711,13 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         <div className="border border-purple-500/30 bg-purple-950/10 rounded-sm">
                             <div className="flex items-center gap-2 px-2 py-1.5 border-b border-purple-500/20">
                                 <Brain size={12} className="text-purple-400" />
-                                <span className="text-[11px] font-bold tracking-wider text-purple-400">AI INTELLIGENCE BRIEF</span>
+                                <span className="text-[11px] font-bold tracking-wider text-purple-400">{t('ui.news.aiBrief')}</span>
                                 <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse ml-auto" />
                             </div>
                             {aiSummaryLoading ? (
                                 <div className="p-3 flex items-center gap-2 text-[10px] text-purple-300">
                                     <Loader2 size={12} className="animate-spin" />
-                                    COMPILING INTELLIGENCE BRIEF...
+                                    {t('ui.news.compilingBrief')}
                                 </div>
                             ) : aiSummary ? (
                                 <div className="p-2 flex flex-col gap-2 text-[10px]">
@@ -1724,7 +1726,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     </div>
                                     {aiSummary.top_stories?.length > 0 && (
                                         <div>
-                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">TOP STORIES</div>
+                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">{t('ui.news.topStories')}</div>
                                             <div className="flex flex-col gap-1">
                                                 {aiSummary.top_stories.slice(0, 5).map((s: any, i: number) => (
                                                     <a key={i} href={s.link} target="_blank" rel="noreferrer" className="text-[11px] text-purple-200/80 hover:text-white transition-colors truncate">
@@ -1741,7 +1743,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     )}
                                     {aiSummary.keywords?.length > 0 && (
                                         <div>
-                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">TRENDING KEYWORDS</div>
+                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">{t('ui.news.trendingKeywords')}</div>
                                             <div className="flex flex-wrap gap-1">
                                                 {aiSummary.keywords.slice(0, 10).map((kw: any, i: number) => (
                                                     <span key={i} className="text-[10px] px-1 py-0.5 bg-purple-950/50 border border-purple-500/20 text-purple-300 rounded-sm">
@@ -1753,7 +1755,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     )}
                                     {aiSummary.threat_distribution && (
                                         <div>
-                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">THREAT BREAKDOWN</div>
+                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">{t('ui.news.threatBreakdown')}</div>
                                             <div className="flex gap-1">
                                                 {Object.entries(aiSummary.threat_distribution).map(([level, count]) => (
                                                     <span key={level} className={`text-[10px] px-1.5 py-0.5 border rounded-sm font-bold ${
@@ -1784,7 +1786,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     </button>
                                 </div>
                             ) : (
-                                <div className="p-3 text-[10px] text-purple-300/50">No data available.</div>
+                                <div className="p-3 text-[10px] text-purple-300/50">{t('ui.common.noData')}</div>
                             )}
                         </div>
                     </motion.div>
@@ -1843,7 +1845,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     {/* Threat Actor Bar */}
                                     {Object.keys(fimi.threat_actors).length > 0 && (
                                         <div className="px-2 py-1.5 border-b border-purple-500/10">
-                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">THREAT ACTORS</div>
+                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">{t('ui.news.threatActors')}</div>
                                             <div className="flex gap-1 h-2 rounded-sm overflow-hidden">
                                                 {(() => {
                                                     const total = Object.values(fimi.threat_actors).reduce((a, b) => a + b, 0);
@@ -1879,7 +1881,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                                     {/* Top Narratives */}
                                     <div className="px-2 py-1.5 border-b border-purple-500/10">
-                                        <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">LATEST NARRATIVES</div>
+                                        <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">{t('ui.news.latestNarratives')}</div>
                                         <div className="flex flex-col gap-1 max-h-[120px] overflow-y-auto styled-scrollbar">
                                             {fimi.narratives.slice(0, 5).map((n, i) => (
                                                 <a
@@ -1919,7 +1921,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     {/* Target Countries */}
                                     {Object.keys(fimi.targets).length > 0 && (
                                         <div className="px-2 py-1.5">
-                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">TARGETS</div>
+                                            <div className="text-[11px] text-purple-400 tracking-widest font-bold mb-1">{t('ui.news.targets')}</div>
                                             <div className="flex flex-wrap gap-1">
                                                 {Object.entries(fimi.targets).slice(0, 10).map(([target, count]) => (
                                                     <span key={target} className="text-[10px] px-1 py-0.5 bg-purple-950/50 border border-purple-500/20 text-purple-300 rounded-sm">
@@ -2005,7 +2007,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                                     {marketsCorrelationEnabled && item.prediction_odds && item.prediction_odds.consensus_pct != null && (
                                         <div className="mt-1 px-1.5 py-1 bg-purple-950/30 border border-purple-500/30 rounded-sm text-[11px] font-mono flex items-center gap-1.5">
-                                            <span className="text-purple-400 font-bold">MKT</span>
+                                            <span className="text-purple-400 font-bold">{t('ui.news.mkt')}</span>
                                             <span className="text-purple-300 truncate flex-1" title={item.prediction_odds.title}>{item.prediction_odds.title}</span>
                                             <span className="text-white font-bold whitespace-nowrap">{item.prediction_odds.consensus_pct}%</span>
                                         </div>
@@ -2083,9 +2085,9 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         })}
                         {news.length === 0 && (
                             <div className="text-cyan-500/50 text-[10px] tracking-widest font-bold text-center mt-6">
-                                NO NEWS ITEMS LOADED
+                                {t('ui.news.noItems')}
                                 <div className="mt-2 text-[11px] font-normal tracking-normal text-cyan-600/80">
-                                    Feed ingest is empty or still warming up.
+                                    {t('ui.news.feedWarming')}
                                 </div>
                             </div>
                         )}

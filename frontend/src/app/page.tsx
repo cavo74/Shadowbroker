@@ -979,7 +979,7 @@ export default function Dashboard() {
                   <ErrorBoundary name="VoiceMicButton">
                     <VoiceMicButton />
                   </ErrorBoundary>
-                  <button type="button" aria-label="Open mission workspace" className="sb-chip flex items-center gap-2 px-5 py-2 text-[11px] font-mono tracking-[0.15em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}><Target size={12} aria-hidden="true" />Missions</button>
+                  <button type="button" aria-label={t('ui.missions.open')} className="sb-chip flex items-center gap-2 px-5 py-2 text-[11px] font-mono tracking-[0.15em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}><Target size={12} aria-hidden="true" />{t('ui.missions.button')}</button>
                   {voice.state.panelOpen && (
                     <ErrorBoundary name="VoiceHudPanel">
                       <VoiceHudPanel onSubmit={voice.submitText} onClose={voice.closePanel} missionWorkspace={voice.missions} />

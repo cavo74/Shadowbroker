@@ -129,6 +129,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     (key: string): string => {
       const dict = translations[locale] ?? translations.en;
       const value = resolve(dict as unknown as Record<string, unknown>, key);
+      // Locales that lack a newer key fall back to English, not the raw key.
+      if (value === key && dict !== translations.en) {
+        return resolve(translations.en as unknown as Record<string, unknown>, key);
+      }
       return value;
     },
     [locale],

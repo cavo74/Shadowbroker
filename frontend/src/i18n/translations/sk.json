@@ -366,7 +366,9 @@
       "error": "Chyba hlasového spojenia",
       "quota-capped": "Dosiahnutý limit nákladov relácie"
     },
-    "hint": { "ptt": "PODRŽTE V A HOVORTE · KLIKNUTÍM KONZOLA" },
+    "hint": {
+      "ptt": "PODRŽTE V A HOVORTE · KLIKNUTÍM KONZOLA"
+    },
     "badge": {
       "txtTitle": "Textový režim — bez poskytovateľa hlasu",
       "noAiTitle": "AI nie je pripojená — kliknite na HLAS a nastavte ju",
@@ -383,8 +385,12 @@
       "costIncomplete": "relácia ukončená uprostred odpovede — žiadne vymyslené tokeny",
       "changeModel": "Zmeniť model"
     },
-    "composer": { "placeholder": "Napíšte príkaz alebo podržte Ctrl a hovorte" },
-    "tooltip": { "optInRequired": "Kliknutím nastavíte hlas." },
+    "composer": {
+      "placeholder": "Napíšte príkaz alebo podržte Ctrl a hovorte"
+    },
+    "tooltip": {
+      "optInRequired": "Kliknutím nastavíte hlas."
+    },
     "dictation": {
       "start": "Vysloviť príkaz",
       "stop": "Dokončiť príkaz",
@@ -451,14 +457,152 @@
       "currentProvider": "Aktívny:",
       "done": "Hlas je zapnutý — podržte Ctrl a hovorte."
     },
-    "freshness": { "fresh": "živé", "stale": "starne", "offline": "zastarané", "unknown": "neznáme" },
-    "turn": { "you": "OP", "sys": "SYS", "toolOk": "OK", "toolFail": "ZLYHALO", "faultLeadIn": "Hlas narazil na problém:" },
+    "freshness": {
+      "fresh": "živé",
+      "stale": "starne",
+      "offline": "zastarané",
+      "unknown": "neznáme"
+    },
+    "turn": {
+      "you": "OP",
+      "sys": "SYS",
+      "toolOk": "OK",
+      "toolFail": "ZLYHALO",
+      "faultLeadIn": "Hlas narazil na problém:"
+    },
     "states": {
       "optInRequired": "HLAS VYP",
       "leanMode": "ÚSPORNÝ REŽIM",
       "error": "CHYBA",
       "quotaCapped": "$ LIMIT"
     },
-    "shortcut": { "desc": "Podržte a hovorte (hlasová konzola)" }
+    "shortcut": {
+      "desc": "Podržte a hovorte (hlasová konzola)"
+    }
+  },
+  "ui": {
+    "common": {
+      "live": "ŽIVO",
+      "monitoring": "MONITORUJEM",
+      "monitoringTitle": "SYS.STAV: MONITORUJEM",
+      "noData": "Žiadne dáta.",
+      "reference": "ZDROJ",
+      "operator": "PREVÁDZKOVATEĽ",
+      "registration": "REGISTRÁCIA",
+      "altitude": "VÝŠKA",
+      "groundSpeed": "RÝCHLOSŤ",
+      "heading": "KURZ",
+      "squawk": "SQUAWK",
+      "flightRecord": "ZÁZNAM LETU",
+      "viewHistory": "Zobraziť históriu",
+      "location": "POLOHA",
+      "region": "REGIÓN",
+      "source": "ZDROJ"
+    },
+    "time": {
+      "now": "teraz",
+      "secAgo": "pred {n} s",
+      "minAgo": "pred {n} min",
+      "hrAgo": "pred {n} h",
+      "dayAgo": "pred {n} d"
+    },
+    "left": {
+      "activeSensorMode": "Aktívny režim senzora",
+      "displayTitle": "Zobrazenie: režim senzora, podklad, téma, farba HUD",
+      "view": "ZOBRAZENIE",
+      "systemSettings": "Nastavenia systému",
+      "legendTitle": "Legenda mapy / význam ikon",
+      "key": "LEGENDA",
+      "potusFleet": "FLOTILA POTUS",
+      "active": "AKTÍVNYCH",
+      "hidePotus": "Skryť sledovanie flotily POTUS",
+      "hide": "SKRYŤ",
+      "show": "ZOBRAZIŤ",
+      "track": "SLEDOVAŤ",
+      "noActiveAircraft": "ŽIADNE AKTÍVNE LIETADLÁ"
+    },
+    "tools": {
+      "title": "NÁSTROJE",
+      "operatorTools": "Nástroje operátora"
+    },
+    "comms": {
+      "title": "KOMUNIKÁCIA"
+    },
+    "locate": {
+      "button": "NÁJSŤ",
+      "placeholder": "Zadajte súradnice (48.1, 17.1) alebo názov miesta..."
+    },
+    "missions": {
+      "button": "Misie",
+      "open": "Otvoriť pracovisko misií"
+    },
+    "filters": {
+      "layerOff": "VRSTVA VYPNUTÁ"
+    },
+    "voice": {
+      "noAi": "BEZ AI"
+    },
+    "timeline": {
+      "title": "STROJ ČASU",
+      "viewingSnapshot": "ZOBRAZUJEM ULOŽENÚ SNÍMKU",
+      "capture": "Uložiť aktuálny stav mapy",
+      "configure": "NASTAVIŤ",
+      "snapshots": "SNÍMKY",
+      "captureFrequency": "FREKVENCIA UKLADANIA",
+      "playbackPosition": "Pozícia prehrávania snímok",
+      "snaps": "SNÍMKY",
+      "previous": "Predchádzajúca snímka",
+      "next": "Ďalšia snímka",
+      "returnLive": "Späť na živé dáta",
+      "playback": "PREHRÁVANIE",
+      "waiting": "ČAKÁM NA PRVÚ SNÍMKU",
+      "recordingOn": "Nahrávanie je zapnuté. Ovládanie prehrávania sa zobrazí po prvej snímke.",
+      "intro": "Nahrávajte stav mapy a prehrajte si ho neskôr.",
+      "enable": "ZAPNÚŤ SNÍMKY",
+      "loadingFrame": "NAČÍTAVAM ULOŽENÚ SNÍMKU...",
+      "recordedLayers": "NAHRÁVANÉ VRSTVY",
+      "flights": "LETY",
+      "military": "VOJENSKÉ",
+      "ships": "LODE",
+      "sats": "SATELITY",
+      "news": "SPRÁVY",
+      "quakes": "ZEMETRASENIA",
+      "fires": "POŽIARE"
+    },
+    "news": {
+      "title": "GLOBÁLNY ODPOSLUCH HROZIEB",
+      "aiBriefTitle": "AI spravodajský prehľad",
+      "aiBrief": "AI SPRAVODAJSKÝ PREHĽAD",
+      "compilingBrief": "ZOSTAVUJEM SPRAVODAJSKÝ PREHĽAD...",
+      "topStories": "HLAVNÉ SPRÁVY",
+      "trendingKeywords": "TRENDOVÉ KĽÚČOVÉ SLOVÁ",
+      "threatBreakdown": "ROZDELENIE HROZIEB",
+      "threatActors": "AKTÉRI HROZIEB",
+      "latestNarratives": "NAJNOVŠIE NARATÍVY",
+      "targets": "CIELE",
+      "mkt": "TRH",
+      "noItems": "NENAČÍTALI SA ŽIADNE SPRÁVY",
+      "feedWarming": "Zdroj správ je prázdny alebo sa ešte načítava.",
+      "articleCount": "POČET ČLÁNKOV",
+      "noArticles": "Žiadne články."
+    },
+    "vessel": {
+      "name": "NÁZOV LODE",
+      "type": "TYP LODE",
+      "flag": "VLAJKA",
+      "callsign": "VOLACÍ ZNAK",
+      "imo": "ČÍSLO IMO",
+      "destination": "CIEĽ PLAVBY",
+      "record": "ZÁZNAM LODE",
+      "marineTraffic": "Zobraziť na MarineTraffic"
+    },
+    "aircraft": {
+      "category": "KATEGÓRIA",
+      "aircraft": "LIETADLO",
+      "intelTags": "SPRAVODAJSKÉ ZNAČKY",
+      "viewIntelSource": "Zobraziť zdroj",
+      "model": "MODEL LIETADLA",
+      "route": "TRASA"
+    }
   }
 }
