@@ -96,7 +96,7 @@ import {
   setPrivacyStrictPreference,
   setSessionModePreference,
 } from '@/lib/privacyBrowserStorage';
-import { useTranslation, LOCALES, type Locale } from '@/i18n';
+import { useTranslation, LOCALES, type Locale, useTx } from '@/i18n';
 
 interface ApiEntry {
   id: string;
@@ -279,6 +279,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const tx = useTx();
   const [activeTab, setActiveTab] = useState<Tab>('api-keys');
 
   // Native desktop bypass: when the native IPC bridge is present, protected
@@ -1196,9 +1197,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   <h2 className="sb-modal-title">
                     {t('settings.title').toUpperCase()}
                   </h2>
-                  <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.18em] whitespace-nowrap">
-                    SETTINGS &amp; DATA SOURCES
-                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.18em] whitespace-nowrap">{tx("SETTINGS & DATA SOURCES")}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1212,14 +1211,12 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <label
                   htmlFor="sb-locale-select"
                   className="text-[11px] tracking-[0.18em] uppercase text-[var(--text-muted)] font-mono"
-                >
-                  LANG
-                </label>
+                >{tx("LANG")}</label>
                 <select
                   id="sb-locale-select"
                   value={locale}
                   onChange={(e) => setLocale(e.target.value as Locale)}
-                  aria-label="UI language"
+                  aria-label={tx("UI language")}
                   className="h-8 px-2 border border-[var(--border-primary)] bg-[var(--bg-primary)]/60 text-[12px] font-mono text-[var(--text-secondary)] tracking-wider hover:border-cyan-500/50 focus:outline-none focus:border-cyan-500/80 transition-colors"
                 >
                   {LOCALES.map((entry) => (
@@ -1243,18 +1240,14 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <div className="flex items-center gap-2 min-w-0">
                   <Shield size={12} className="text-cyan-400" />
                   <div className="min-w-0">
-                    <div className="text-[13px] font-mono tracking-widest text-cyan-300">WORMHOLE FIRST-RUN</div>
-                    <div className="text-[12px] font-mono text-[var(--text-muted)] mt-0.5">
-                      Wormhole join below does not need operator tools. API/news tabs do.
-                    </div>
+                    <div className="text-[13px] font-mono tracking-widest text-cyan-300">{tx("WORMHOLE FIRST-RUN")}</div>
+                    <div className="text-[12px] font-mono text-[var(--text-muted)] mt-0.5">{tx("Wormhole join below does not need operator tools. API/news tabs do.")}</div>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowOperatorTools(true)}
                   className="px-2 py-1 border border-cyan-500/30 text-[12px] font-mono text-cyan-300/80 tracking-widest hover:text-cyan-200 hover:border-cyan-400/40"
-                >
-                  OPERATOR TOOLS
-                </button>
+                >{tx("OPERATOR TOOLS")}</button>
               </div>
             ) : (
               <>
@@ -1263,9 +1256,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     size={12}
                     className={adminSessionReady ? 'text-green-400' : 'text-yellow-500'}
                   />
-                  <span className="text-[13px] font-mono tracking-widest text-[var(--text-muted)] whitespace-nowrap">
-                    OPERATOR TOOLS
-                  </span>
+                  <span className="text-[13px] font-mono tracking-widest text-[var(--text-muted)] whitespace-nowrap">{tx("OPERATOR TOOLS")}</span>
                   <input
                     type="password"
                     value={adminKey}
@@ -1290,25 +1281,19 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       onClick={() => void lockAdminSession()}
                       disabled={adminSessionBusy}
                       className="px-2 py-1 border border-red-500/30 text-[12px] font-mono text-red-300/80 tracking-widest hover:text-red-200 hover:border-red-400/40 disabled:opacity-50"
-                    >
-                      LOCK
-                    </button>
+                    >{tx("LOCK")}</button>
                   ) : (
                     <button
                       onClick={() => void unlockAdminSession()}
                       disabled={adminSessionBusy || !adminKey.trim()}
                       className="px-2 py-1 border border-cyan-500/30 text-[12px] font-mono text-cyan-300/80 tracking-widest hover:text-cyan-200 hover:border-cyan-400/40 disabled:opacity-50"
-                    >
-                      UNLOCK
-                    </button>
+                    >{tx("UNLOCK")}</button>
                   )}
                   {activeTab === 'protocol' && (
                     <button
                       onClick={() => setShowOperatorTools(false)}
                       className="px-2 py-1 border border-[var(--border-primary)] text-[12px] font-mono text-[var(--text-muted)] tracking-widest hover:text-cyan-300 hover:border-cyan-500/40"
-                    >
-                      HIDE
-                    </button>
+                    >{tx("HIDE")}</button>
                   )}
                   <span
                     className={`shrink-0 px-1.5 py-0.5 rounded-md border text-[10px] font-mono tracking-widest ${
@@ -1333,10 +1318,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
             )}
             {adminSessionMsg === 'BACKEND ADMIN KEY NOT CONFIGURED' && activeTab !== 'protocol' && (
               <div className="mx-4 mt-3 border border-yellow-500/25 bg-yellow-950/10 px-3 py-3 text-sm font-mono text-yellow-200/90 leading-relaxed">
-                <div>
-                  This is not an old market/API key problem. The backend admin secret itself is
-                  not configured, so protected Settings tabs cannot load.
-                </div>
+                <div>{tx("This is not an old market/API key problem. The backend admin secret itself is not configured, so protected Settings tabs cannot load.")}</div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     onClick={() => {
@@ -1344,21 +1326,14 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       el?.focus();
                     }}
                     className="px-3 py-1.5 border border-yellow-400/40 bg-yellow-950/20 text-[13px] font-mono tracking-[0.18em] text-yellow-200 hover:bg-yellow-950/30"
-                  >
-                    PASTE ADMIN KEY
-                  </button>
+                  >{tx("PASTE ADMIN KEY")}</button>
                   <button
                     onClick={() => setActiveTab('protocol')}
                     className="px-3 py-1.5 border border-cyan-500/35 bg-cyan-950/18 text-[13px] font-mono tracking-[0.18em] text-cyan-200 hover:bg-cyan-950/28"
-                  >
-                    BACK TO WORMHOLE
-                  </button>
+                  >{tx("BACK TO WORMHOLE")}</button>
                 </div>
-                <div className="mt-3 text-[13px] text-yellow-100/70">
-                  Add <span className="text-cyan-300">ADMIN_KEY</span> to{' '}
-                  <span className="text-cyan-300">backend/.env</span>, restart the backend, then
-                  paste that same key above and unlock.
-                </div>
+                <div className="mt-3 text-[13px] text-yellow-100/70">{tx("Add")}{' '}<span className="text-cyan-300">{tx("ADMIN_KEY")}</span>{' '}{tx("to")}{' '}
+                  <span className="text-cyan-300">{tx("backend/.env")}</span>{tx(", restart the backend, then paste that same key above and unlock.")}</div>
               </div>
             )}
 
@@ -1385,7 +1360,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 className={`min-w-0 px-1.5 py-3 text-[12px] font-mono tracking-wide font-bold transition-colors flex items-center justify-center gap-1 ${activeTab === 'sentinel' ? 'text-purple-400 border-b-2 border-purple-500 bg-purple-950/10' : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'}`}
               >
                 <Satellite size={13} className="shrink-0" />
-                <span className="truncate">SENTINEL</span>
+                <span className="truncate">{tx("SENTINEL")}</span>
               </button>
               <button
                 onClick={() => setActiveTab('sar')}
@@ -1410,18 +1385,11 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <div className="mx-4 mt-4 p-3 border border-cyan-900/30 bg-cyan-950/12">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm text-cyan-300 font-mono tracking-[0.18em]">
-                        WORMHOLE KEY SETUP
-                      </div>
-                      <div className="mt-2 text-sm text-[var(--text-secondary)] font-mono leading-relaxed">
-                        One click enters Wormhole on the recommended path for gates and the obfuscated
-                        inbox. Manual transport tuning stays hidden unless you ask for it.
-                      </div>
+                      <div className="text-sm text-cyan-300 font-mono tracking-[0.18em]">{tx("WORMHOLE KEY SETUP")}</div>
+                      <div className="mt-2 text-sm text-[var(--text-secondary)] font-mono leading-relaxed">{tx("One click enters Wormhole on the recommended path for gates and the obfuscated inbox. Manual transport tuning stays hidden unless you ask for it.")}</div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[12px] text-[var(--text-muted)] font-mono tracking-[0.2em]">
-                        STATUS
-                      </div>
+                      <div className="text-[12px] text-[var(--text-muted)] font-mono tracking-[0.2em]">{tx("STATUS")}</div>
                       <div className="mt-1 text-[11px] font-mono text-cyan-200">
                         {wormholeStatus?.ready
                           ? 'ACTIVE'
@@ -1432,10 +1400,10 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     </div>
                   </div>
                   <div className="mt-3 grid gap-2 text-[13px] font-mono text-[var(--text-muted)] leading-relaxed">
-                    <div>1. Press <span className="text-green-300">GET WORMHOLE KEY</span>.</div>
-                    <div>2. We handle the recommended setup path in the background.</div>
-                    <div>3. Wait for <span className="text-green-300">ACTIVE</span>.</div>
-                    <div>4. We send you straight back into gates.</div>
+                    <div>{tx("1. Press")}{' '}<span className="text-green-300">{tx("GET WORMHOLE KEY")}</span>.</div>
+                    <div>{tx("2. We handle the recommended setup path in the background.")}</div>
+                    <div>{tx("3. Wait for")}{' '}<span className="text-green-300">{tx("ACTIVE")}</span>.</div>
+                    <div>{tx("4. We send you straight back into gates.")}</div>
                   </div>
                   {wormholeGuideNotice && (
                     <div className="mt-3 border border-fuchsia-500/25 bg-fuchsia-950/12 px-3 py-2 text-sm font-mono text-fuchsia-200/90 leading-relaxed">
@@ -1443,10 +1411,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     </div>
                   )}
                   {adminSessionMsg === 'BACKEND ADMIN KEY NOT CONFIGURED' && (
-                    <div className="mt-3 border border-cyan-500/20 bg-cyan-950/10 px-3 py-2 text-sm font-mono text-cyan-200/85 leading-relaxed">
-                      Operator key is only needed for protected Settings tabs. Wormhole join below now
-                      works without it.
-                    </div>
+                    <div className="mt-3 border border-cyan-500/20 bg-cyan-950/10 px-3 py-2 text-sm font-mono text-cyan-200/85 leading-relaxed">{tx("Operator key is only needed for protected Settings tabs. Wormhole join below now works without it.")}</div>
                   )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
@@ -1472,9 +1437,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   )}
                   {wormholeNodeId && (
                     <div className="mt-3 border border-cyan-500/20 bg-black/30 px-3 py-2">
-                      <div className="text-[13px] font-mono tracking-[0.18em] text-[var(--text-muted)] mb-1">
-                        YOUR WORMHOLE IDENTITY
-                      </div>
+                      <div className="text-[13px] font-mono tracking-[0.18em] text-[var(--text-muted)] mb-1">{tx("YOUR WORMHOLE IDENTITY")}</div>
                       <div className="flex items-center gap-2">
                         <code className="flex-1 text-[11px] font-mono text-cyan-300 break-all select-all">
                           {wormholeNodeId}
@@ -1488,7 +1451,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                             } catch { /* clipboard not available */ }
                           }}
                           className="shrink-0 px-2 py-1 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-950/30 transition-colors text-[13px] font-mono flex items-center gap-1"
-                          title="Copy identity to clipboard"
+                          title={tx("Copy identity to clipboard")}
                         >
                           {wormholeKeyCopied ? <Check size={10} /> : <Copy size={10} />}
                           {wormholeKeyCopied ? 'COPIED' : 'COPY'}
@@ -1501,11 +1464,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <div className={`mx-4 mt-4 p-3 border ${dmRootCardTone}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-sm font-mono tracking-[0.18em]">DM ROOT HEALTH</div>
-                      <div className="mt-2 text-sm font-mono leading-relaxed text-[var(--text-secondary)]">
-                        External witness freshness, transparency readback, and the next operator
-                        action for strong DM trust.
-                      </div>
+                      <div className="text-sm font-mono tracking-[0.18em]">{tx("DM ROOT HEALTH")}</div>
+                      <div className="mt-2 text-sm font-mono leading-relaxed text-[var(--text-secondary)]">{tx("External witness freshness, transparency readback, and the next operator action for strong DM trust.")}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span
@@ -1528,43 +1488,29 @@ const SettingsPanel = React.memo(function SettingsPanel({
                           className="px-2 py-1 border border-cyan-500/30 text-[12px] font-mono tracking-[0.18em] text-cyan-200 hover:bg-cyan-950/20 disabled:opacity-50"
                         >
                           <span className="inline-flex items-center gap-1">
-                            <RotateCcw size={11} />
-                            REFRESH
-                          </span>
+                            <RotateCcw size={11} />{tx("REFRESH")}</span>
                         </button>
                       )}
                     </div>
                   </div>
 
                   {!showOperatorTools ? (
-                    <div className="mt-3 border border-cyan-500/20 bg-black/20 px-3 py-3 text-sm font-mono text-[var(--text-muted)] leading-relaxed">
-                      Wormhole join stays visible without operator tools. Open operator tools to see
-                      external witness freshness, transparency readback, and remediation guidance.
-                      <div className="mt-3">
+                    <div className="mt-3 border border-cyan-500/20 bg-black/20 px-3 py-3 text-sm font-mono text-[var(--text-muted)] leading-relaxed">{tx("Wormhole join stays visible without operator tools. Open operator tools to see external witness freshness, transparency readback, and remediation guidance.")}<div className="mt-3">
                         <button
                           onClick={() => setShowOperatorTools(true)}
                           className="px-3 py-1.5 border border-cyan-500/35 bg-cyan-950/18 text-[13px] font-mono tracking-[0.18em] text-cyan-200 hover:bg-cyan-950/28"
-                        >
-                          SHOW TOOLS
-                        </button>
+                        >{tx("SHOW TOOLS")}</button>
                       </div>
                     </div>
                   ) : !nativeProtected && !adminSessionReady ? (
-                    <div className="mt-3 border border-yellow-500/25 bg-yellow-950/12 px-3 py-3 text-sm font-mono text-yellow-200/90 leading-relaxed">
-                      Unlock operator tools above to load live DM root health, external witness
-                      freshness, and transparency monitoring status.
-                    </div>
+                    <div className="mt-3 border border-yellow-500/25 bg-yellow-950/12 px-3 py-3 text-sm font-mono text-yellow-200/90 leading-relaxed">{tx("Unlock operator tools above to load live DM root health, external witness freshness, and transparency monitoring status.")}</div>
                   ) : dmRootHealthBusy && !dmRootHealth ? (
-                    <div className="mt-3 border border-cyan-500/20 bg-black/20 px-3 py-3 text-sm font-mono text-cyan-200/80">
-                      Loading current DM root health...
-                    </div>
+                    <div className="mt-3 border border-cyan-500/20 bg-black/20 px-3 py-3 text-sm font-mono text-cyan-200/80">{tx("Loading current DM root health...")}</div>
                   ) : dmRootHealth ? (
                     <div className="mt-3 grid gap-2">
                       <div className="grid grid-cols-2 gap-2">
                         <div className="border border-[var(--border-primary)]/50 bg-black/20 px-3 py-2">
-                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">
-                            SUMMARY
-                          </div>
+                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">{tx("SUMMARY")}</div>
                           <div className="mt-1 text-[13px] font-mono text-[var(--text-secondary)]">
                             {String(dmRootHealth.state || '').replaceAll('_', ' ').toUpperCase()}
                           </div>
@@ -1573,9 +1519,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                           </div>
                         </div>
                         <div className="border border-[var(--border-primary)]/50 bg-black/20 px-3 py-2">
-                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">
-                            STRONG TRUST
-                          </div>
+                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">{tx("STRONG TRUST")}</div>
                           <div
                             className={`mt-1 text-[13px] font-mono ${
                               dmRootHealth.strong_trust_blocked ? 'text-red-300' : 'text-green-300'
@@ -1592,9 +1536,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       <div className="grid grid-cols-2 gap-2">
                         <div className="border border-[var(--border-primary)]/50 bg-black/20 px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">
-                              WITNESS
-                            </div>
+                            <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">{tx("WITNESS")}</div>
                             <span
                               className={`px-1.5 py-0.5 border text-[11px] font-mono tracking-widest ${dmRootUrgencyTone(
                                 dmRootHealth.witness.health_state === 'error'
@@ -1607,8 +1549,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               {String(dmRootHealth.witness.state || '').replaceAll('_', ' ').toUpperCase()}
                             </span>
                           </div>
-                          <div className="mt-2 text-[12px] font-mono text-[var(--text-muted)]">
-                            Age {formatAgeWindow(dmRootHealth.witness.age_s, dmRootHealth.witness.freshness_window_s)}
+                          <div className="mt-2 text-[12px] font-mono text-[var(--text-muted)]">{tx("Age")}{' '}{formatAgeWindow(dmRootHealth.witness.age_s, dmRootHealth.witness.freshness_window_s)}
                           </div>
                           <div className="mt-1 text-[12px] font-mono text-[var(--text-muted)]">
                             {dmRootHealth.witness.source_label ||
@@ -1620,9 +1561,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
 
                         <div className="border border-[var(--border-primary)]/50 bg-black/20 px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">
-                              TRANSPARENCY
-                            </div>
+                            <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">{tx("TRANSPARENCY")}</div>
                             <span
                               className={`px-1.5 py-0.5 border text-[11px] font-mono tracking-widest ${dmRootUrgencyTone(
                                 dmRootHealth.transparency.health_state === 'error'
@@ -1635,8 +1574,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               {String(dmRootHealth.transparency.state || '').replaceAll('_', ' ').toUpperCase()}
                             </span>
                           </div>
-                          <div className="mt-2 text-[12px] font-mono text-[var(--text-muted)]">
-                            Age{' '}
+                          <div className="mt-2 text-[12px] font-mono text-[var(--text-muted)]">{tx("Age")}{' '}
                             {formatAgeWindow(
                               dmRootHealth.transparency.age_s,
                               dmRootHealth.transparency.freshness_window_s,
@@ -1653,9 +1591,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
 
                       {dmRootHealth.alerts.length > 0 && (
                         <div className="border border-[var(--border-primary)]/50 bg-black/20 px-3 py-2">
-                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">
-                            ACTIVE ALERTS
-                          </div>
+                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">{tx("ACTIVE ALERTS")}</div>
                           <div className="mt-2 grid gap-2">
                             {dmRootHealth.alerts.slice(0, 2).map((alert) => (
                               <div
@@ -1678,9 +1614,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
 
                       <div className="border border-[var(--border-primary)]/50 bg-black/20 px-3 py-2">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">
-                            NEXT ACTION
-                          </div>
+                          <div className="text-[12px] font-mono tracking-[0.18em] text-[var(--text-muted)]">{tx("NEXT ACTION")}</div>
                           <span
                             className={`px-1.5 py-0.5 border text-[11px] font-mono tracking-widest ${dmRootUrgencyTone(
                               dmRootHealth.runbook?.urgency,
@@ -1723,9 +1657,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Shield size={12} className="text-green-500 mt-0.5 flex-shrink-0" />
-                      <span className="text-sm text-[var(--text-secondary)] font-mono tracking-widest">
-                        HIGH PRIVACY MODE (OPT-IN)
-                      </span>
+                      <span className="text-sm text-[var(--text-secondary)] font-mono tracking-widest">{tx("HIGH PRIVACY MODE (OPT-IN)")}</span>
                     </div>
                     <button
                       onClick={() => {
@@ -1737,18 +1669,9 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       {privacyProfile === 'high' ? 'ON' : 'OFF'}
                     </button>
                   </div>
-                  <p className="text-sm text-[var(--text-muted)] font-mono leading-relaxed mt-2">
-                    Enables High Privacy profile: session-only identity, stronger jitter, sharded
-                    transport (when available), and stricter sync behavior. High Privacy requires
-                    the local agent for mesh traffic and refuses clearnet fallback for obfuscated
-                    sends. This does not make you anonymous or fully hidden.
-                  </p>
+                  <p className="text-sm text-[var(--text-muted)] font-mono leading-relaxed mt-2">{tx("Enables High Privacy profile: session-only identity, stronger jitter, sharded transport (when available), and stricter sync behavior. High Privacy requires the local agent for mesh traffic and refuses clearnet fallback for obfuscated sends. This does not make you anonymous or fully hidden.")}</p>
                   {privacyProfile === 'high' && (
-                    <div className="mt-2 p-2 border border-yellow-500/30 bg-yellow-950/10 text-sm text-yellow-200/90 font-mono leading-relaxed">
-                      Recommendation: use a reputable VPN or hidden transport. A VPN can help hide
-                      your IP from the backend and peers, but it does not eliminate metadata,
-                      endpoint compromise, or traffic analysis risks.
-                    </div>
+                    <div className="mt-2 p-2 border border-yellow-500/30 bg-yellow-950/10 text-sm text-yellow-200/90 font-mono leading-relaxed">{tx("Recommendation: use a reputable VPN or hidden transport. A VPN can help hide your IP from the backend and peers, but it does not eliminate metadata, endpoint compromise, or traffic analysis risks.")}</div>
                   )}
                 </div>
 
@@ -1757,9 +1680,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Shield size={12} className="text-green-500 mt-0.5 flex-shrink-0" />
-                      <span className="text-sm text-[var(--text-secondary)] font-mono tracking-widest">
-                        EPHEMERAL SESSION ID (RECOMMENDED)
-                      </span>
+                      <span className="text-sm text-[var(--text-secondary)] font-mono tracking-widest">{tx("EPHEMERAL SESSION ID (RECOMMENDED)")}</span>
                     </div>
                     <button
 	                      onClick={() => {
@@ -1774,19 +1695,11 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       {sessionMode ? 'ON' : 'OFF'}
                     </button>
                   </div>
-                  <p className="text-sm text-[var(--text-muted)] font-mono leading-relaxed mt-2">
-                    When enabled, agent keys are stored in session storage and reset on browser
-                    close. Your identity will not persist across restarts.
-                  </p>
+                  <p className="text-sm text-[var(--text-muted)] font-mono leading-relaxed mt-2">{tx("When enabled, agent keys are stored in session storage and reset on browser close. Your identity will not persist across restarts.")}</p>
                   <div className="mt-3 flex items-center justify-between gap-3 border border-[var(--border-primary)] bg-black/20 px-3 py-2">
                     <div className="min-w-0">
-                      <div className="text-sm font-mono tracking-widest text-[var(--text-secondary)]">
-                        WIPE LOCAL MESH TRACES
-                      </div>
-                      <p className="mt-1 text-sm font-mono leading-relaxed text-[var(--text-muted)]">
-                        Clears browser-held mesh identities, DM ratchet state, cached contacts, and
-                        privacy-sensitive browser storage. The local agent is not shut down.
-                      </p>
+                      <div className="text-sm font-mono tracking-widest text-[var(--text-secondary)]">{tx("WIPE LOCAL MESH TRACES")}</div>
+                      <p className="mt-1 text-sm font-mono leading-relaxed text-[var(--text-muted)]">{tx("Clears browser-held mesh identities, DM ratchet state, cached contacts, and privacy-sensitive browser storage. The local agent is not shut down.")}</p>
                     </div>
                     <button
                       onClick={() => {
@@ -1818,9 +1731,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Shield size={12} className="text-green-500 mt-0.5 flex-shrink-0" />
-                      <span className="text-sm text-[var(--text-secondary)] font-mono tracking-widest">
-                        LOCAL MESH AGENT (OPT-IN)
-                      </span>
+                      <span className="text-sm text-[var(--text-secondary)] font-mono tracking-widest">{tx("LOCAL MESH AGENT (OPT-IN)")}</span>
                     </div>
                     <button
                       onClick={toggleWormhole}
@@ -1830,15 +1741,10 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       {wormholeEnabled ? 'ON' : 'OFF'}
                     </button>
                   </div>
-                  <p className="text-sm text-[var(--text-muted)] font-mono leading-relaxed mt-2">
-                    Runs a local mesh agent that handles traffic directly, removing the backend
-                    as a central observer. Experimental — does not guarantee privacy or anonymity.
-                  </p>
+                  <p className="text-sm text-[var(--text-muted)] font-mono leading-relaxed mt-2">{tx("Runs a local mesh agent that handles traffic directly, removing the backend as a central observer. Experimental — does not guarantee privacy or anonymity.")}</p>
                   <div className="mt-2 grid grid-cols-1 gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-mono text-[var(--text-muted)] tracking-widest">
-                        TRANSPORT
-                      </span>
+                      <span className="text-[13px] font-mono text-[var(--text-muted)] tracking-widest">{tx("TRANSPORT")}</span>
                       <select
                         value={wormholeTransport}
                         onChange={(e) => {
@@ -1847,10 +1753,10 @@ const SettingsPanel = React.memo(function SettingsPanel({
                         }}
                         className="bg-[var(--bg-primary)]/60 border border-[var(--border-primary)] px-2 py-1 text-[13px] font-mono text-[var(--text-secondary)]"
                       >
-                        <option value="direct">DIRECT</option>
-                        <option value="tor">TOR (SOCKS5)</option>
-                        <option value="i2p">I2P (SOCKS5)</option>
-                        <option value="mixnet">MIXNET (SOCKS5)</option>
+                        <option value="direct">{tx("DIRECT")}</option>
+                        <option value="tor">{tx("TOR (SOCKS5)")}</option>
+                        <option value="i2p">{tx("I2P (SOCKS5)")}</option>
+                        <option value="mixnet">{tx("MIXNET (SOCKS5)")}</option>
                       </select>
                     </div>
                     {(wormholeTransport === 'tor' ||
@@ -1864,7 +1770,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                             setWormholeSocksProxy(e.target.value);
                             setWormholeDirty(true);
                           }}
-                          placeholder="SOCKS5 proxy (e.g. 127.0.0.1:9050)"
+                          placeholder={tx("SOCKS5 proxy (e.g. 127.0.0.1:9050)")}
                           className="w-full bg-black/30 border border-[var(--border-primary)]/40 px-2 py-1 text-sm font-mono text-[var(--text-muted)] outline-none focus:border-cyan-500/50"
                         />
                         <div className="flex flex-wrap gap-1">
@@ -1875,9 +1781,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               setWormholeDirty(true);
                             }}
                             className="px-2 py-1 border border-purple-500/30 text-purple-300 text-[12px] font-mono tracking-widest hover:bg-purple-950/20"
-                          >
-                            TOR 9050
-                          </button>
+                          >{tx("TOR 9050")}</button>
                           <button
                             onClick={() => {
                               setWormholeTransport('tor');
@@ -1885,9 +1789,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               setWormholeDirty(true);
                             }}
                             className="px-2 py-1 border border-purple-500/30 text-purple-300 text-[12px] font-mono tracking-widest hover:bg-purple-950/20"
-                          >
-                            TOR 9150
-                          </button>
+                          >{tx("TOR 9150")}</button>
                           <button
                             onClick={() => {
                               setWormholeTransport('i2p');
@@ -1905,14 +1807,10 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               setWormholeDirty(true);
                             }}
                             className="px-2 py-1 border border-cyan-500/30 text-cyan-300 text-[12px] font-mono tracking-widest hover:bg-cyan-950/20"
-                          >
-                            MIXNET 1080
-                          </button>
+                          >{tx("MIXNET 1080")}</button>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-[13px] font-mono text-[var(--text-muted)] tracking-widest">
-                            PROXY DNS
-                          </span>
+                          <span className="text-[13px] font-mono text-[var(--text-muted)] tracking-widest">{tx("PROXY DNS")}</span>
                           <button
                             onClick={() => {
                               setWormholeSocksDns((prev) => !prev);
@@ -1923,21 +1821,13 @@ const SettingsPanel = React.memo(function SettingsPanel({
                             {wormholeSocksDns ? 'ON' : 'OFF'}
                           </button>
                         </div>
-                        <div className="text-[13px] font-mono text-[var(--text-muted)] leading-relaxed">
-                          Hidden transport requires a local SOCKS5 proxy (Tor/I2P/Mixnet) already
-                          running. Save applies the new transport immediately.
-                        </div>
+                        <div className="text-[13px] font-mono text-[var(--text-muted)] leading-relaxed">{tx("Hidden transport requires a local SOCKS5 proxy (Tor/I2P/Mixnet) already running. Save applies the new transport immediately.")}</div>
                       </>
                     )}
                     <div className="flex items-center justify-between gap-2 border border-green-900/20 bg-black/20 px-2 py-2">
                       <div>
-                        <div className="text-[13px] font-mono text-[var(--text-secondary)] tracking-widest">
-                          HIDDEN TRANSPORT MODE
-                        </div>
-                        <div className="mt-1 text-[13px] font-mono text-[var(--text-muted)] leading-relaxed">
-                          Public mesh writes fail closed unless the local agent is active on
-                          Tor/I2P/Mixnet. Direct transport is blocked while this is on.
-                        </div>
+                        <div className="text-[13px] font-mono text-[var(--text-secondary)] tracking-widest">{tx("HIDDEN TRANSPORT MODE")}</div>
+                        <div className="mt-1 text-[13px] font-mono text-[var(--text-muted)] leading-relaxed">{tx("Public mesh writes fail closed unless the local agent is active on Tor/I2P/Mixnet. Direct transport is blocked while this is on.")}</div>
                       </div>
                       <button
                         onClick={() => {
@@ -1963,15 +1853,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               : 'Connect the local agent over Tor, I2P, or Mixnet before posting publicly.'}
                           </span>
                         </div>
-                        <div className="text-[var(--text-muted)] leading-relaxed">
-                          Mesh Terminal stays read-only for sensitive posting and DM actions while
-                          the hidden transport policy is active. Use Meshtastic Chat for the hardened path.
-                        </div>
-                        <div className="text-[var(--text-muted)] leading-relaxed">
-                          Relay fallback reduces metadata protection compared with direct obfuscated
-                          transport. Meshtastic/APRS remain degraded, integrity-only channels in
-                          this phase.
-                        </div>
+                        <div className="text-[var(--text-muted)] leading-relaxed">{tx("Mesh Terminal stays read-only for sensitive posting and DM actions while the hidden transport policy is active. Use Meshtastic Chat for the hardened path.")}</div>
+                        <div className="text-[var(--text-muted)] leading-relaxed">{tx("Relay fallback reduces metadata protection compared with direct obfuscated transport. Meshtastic/APRS remain degraded, integrity-only channels in this phase.")}</div>
                       </div>
                     )}
                     {!wormholeAnonymousMode && (
@@ -1980,15 +1863,9 @@ const SettingsPanel = React.memo(function SettingsPanel({
                           <span className="px-1.5 py-0.5 border border-orange-500/40 text-orange-300 bg-orange-950/20">
                             {trustModeLabel}
                           </span>
-                          <span className="text-[var(--text-muted)] leading-relaxed">
-                            Hidden transport is off. Public posting may use public or degraded
-                            transports until you require Tor, I2P, or Mixnet.
-                          </span>
+                          <span className="text-[var(--text-muted)] leading-relaxed">{tx("Hidden transport is off. Public posting may use public or degraded transports until you require Tor, I2P, or Mixnet.")}</span>
                         </div>
-                        <div className="text-[var(--text-muted)] leading-relaxed">
-                          Meshtastic/APRS/JS8 remain public or degraded in this phase unless a
-                          separate obfuscated transport is explicitly enabled.
-                        </div>
+                        <div className="text-[var(--text-muted)] leading-relaxed">{tx("Meshtastic/APRS/JS8 remain public or degraded in this phase unless a separate obfuscated transport is explicitly enabled.")}</div>
                       </div>
                     )}
                     <button
@@ -2003,34 +1880,26 @@ const SettingsPanel = React.memo(function SettingsPanel({
                         onClick={() => controlWormhole('connect')}
                         disabled={wormholeSaving}
                         className="px-2 py-1 border border-green-500/40 text-green-400 bg-green-950/20 hover:bg-green-950/30 transition-colors text-[13px] font-mono tracking-widest disabled:opacity-40"
-                      >
-                        CONNECT
-                      </button>
+                      >{tx("CONNECT")}</button>
                       <button
                         onClick={() => controlWormhole('restart')}
                         disabled={wormholeSaving || !wormholeEnabled}
                         className="px-2 py-1 border border-yellow-500/40 text-yellow-300 bg-yellow-950/10 hover:bg-yellow-950/20 transition-colors text-[13px] font-mono tracking-widest disabled:opacity-40"
-                      >
-                        RESTART
-                      </button>
+                      >{tx("RESTART")}</button>
                       <button
                         onClick={() => controlWormhole('disconnect')}
                         disabled={wormholeSaving || !wormholeEnabled}
                         className="px-2 py-1 border border-red-500/40 text-red-300 bg-red-950/10 hover:bg-red-950/20 transition-colors text-[13px] font-mono tracking-widest disabled:opacity-40"
-                      >
-                        DISCONNECT
-                      </button>
+                      >{tx("DISCONNECT")}</button>
                     </div>
                   </div>
                   {rnsStatus && (
                     <div className="mt-2 text-[13px] font-mono text-[var(--text-muted)] flex items-center gap-2">
                       <span
                         className={`px-1.5 py-0.5 border ${rnsStatus.ready ? 'border-green-500/40 text-green-400 bg-green-950/20' : 'border-yellow-500/40 text-yellow-400 bg-yellow-950/20'}`}
-                      >
-                        RNS {rnsStatus.ready ? 'READY' : rnsStatus.enabled ? 'STARTING' : 'OFF'}
+                      >{tx("RNS")}{' '}{rnsStatus.ready ? 'READY' : rnsStatus.enabled ? 'STARTING' : 'OFF'}
                       </span>
-                      <span>
-                        peers {rnsStatus.active_peers}/{rnsStatus.configured_peers}
+                      <span>{tx("peers")}{' '}{rnsStatus.active_peers}/{rnsStatus.configured_peers}
                       </span>
                     </div>
                   )}
@@ -2054,7 +1923,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                                 ? 'LOCAL AGENT IDLE'
                                 : 'LOCAL AGENT OFF'}
                         </span>
-                        {wormholeStatus.pid > 0 && <span>pid {wormholeStatus.pid}</span>}
+                        {wormholeStatus.pid > 0 && <span>{tx("pid")}{' '}{wormholeStatus.pid}</span>}
                       </div>
                       <div className="flex items-center gap-2">
                       <span
@@ -2063,29 +1932,20 @@ const SettingsPanel = React.memo(function SettingsPanel({
                             ? 'border-purple-500/40 text-purple-300 bg-purple-950/20'
                             : 'border-slate-600/40 text-slate-300 bg-slate-900/20'
                         }`}
-                      >
-                        ACTIVE {effectiveTransport.toUpperCase()}
+                      >{tx("ACTIVE")}{' '}{effectiveTransport.toUpperCase()}
                       </span>
                       {transportMismatch && (
-                        <span className="px-1.5 py-0.5 border border-yellow-500/40 text-yellow-300 bg-yellow-950/10">
-                          FALLBACK
-                        </span>
+                        <span className="px-1.5 py-0.5 border border-yellow-500/40 text-yellow-300 bg-yellow-950/10">{tx("FALLBACK")}</span>
                       )}
                       {recentPrivateFallback && (
-                        <span className="px-1.5 py-0.5 border border-red-500/40 text-red-300 bg-red-950/20">
-                          PRIVACY DOWNGRADE
-                        </span>
+                        <span className="px-1.5 py-0.5 border border-red-500/40 text-red-300 bg-red-950/20">{tx("PRIVACY DOWNGRADE")}</span>
                       )}
                       {wormholeStatus.proxy_active && (
-                        <span className="text-[12px] text-[var(--text-muted)]">
-                          proxy {wormholeStatus.proxy_active}
+                        <span className="text-[12px] text-[var(--text-muted)]">{tx("proxy")}{' '}{wormholeStatus.proxy_active}
                         </span>
                       )}
                       </div>
-                      <div className="text-[13px] leading-relaxed">
-                        Public transport identity, gate personas, and the obfuscated DM alias are
-                        compartmentalized inside the local agent.
-                      </div>
+                      <div className="text-[13px] leading-relaxed">{tx("Public transport identity, gate personas, and the obfuscated DM alias are compartmentalized inside the local agent.")}</div>
                       {recentPrivateFallback && (
                         <div className="text-[13px] text-red-300/90 leading-relaxed">
                           {recentPrivateFallbackReason}
@@ -2099,9 +1959,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       {legacyCompatibilityItems.length > 0 && (
                         <div className="border border-cyan-900/25 bg-black/20 px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="text-[12px] font-mono tracking-[0.18em] text-cyan-300">
-                              LEGACY SUNSET
-                            </div>
+                            <div className="text-[12px] font-mono tracking-[0.18em] text-cyan-300">{tx("LEGACY SUNSET")}</div>
                             <div className="text-[11px] font-mono text-[var(--text-muted)]">
                               {legacyCompatibilityAllBlocked
                                 ? 'DESKTOP DEFAULT: BLOCKING'
@@ -2122,8 +1980,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                                     {item.blocked ? 'BLOCKED' : 'ALLOWING'}
                                   </span>
                                   <span className="text-[var(--text-secondary)]">{item.label}</span>
-                                  <span className="text-[var(--text-muted)]">
-                                    seen {item.count}
+                                  <span className="text-[var(--text-muted)]">{tx("seen")}{' '}{item.count}
                                     {item.blockedCount > 0 ? ` • blocked ${item.blockedCount}` : ''}
                                   </span>
                                 </div>
@@ -2134,28 +1991,21 @@ const SettingsPanel = React.memo(function SettingsPanel({
                                     : ' • never observed'}
                                 </div>
                                 {item.recentTargets.length > 0 && (
-                                  <div className="text-[12px] leading-relaxed text-yellow-200/80">
-                                    recent {item.recentTargets.join(' • ')}
+                                  <div className="text-[12px] leading-relaxed text-yellow-200/80">{tx("recent")}{' '}{item.recentTargets.join(' • ')}
                                   </div>
                                 )}
                               </div>
                             ))}
                           </div>
                           {!legacyCompatibilityActivity && (
-                            <div className="mt-2 text-[12px] leading-relaxed text-green-300/80">
-                              No live legacy traffic observed in this runtime. When this stays at
-                              zero, the final hard cutoff is low risk.
-                            </div>
+                            <div className="mt-2 text-[12px] leading-relaxed text-green-300/80">{tx("No live legacy traffic observed in this runtime. When this stays at zero, the final hard cutoff is low risk.")}</div>
                           )}
                         </div>
                       )}
                       <div className="border border-amber-900/25 bg-black/20 px-3 py-2">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-[12px] font-mono tracking-[0.18em] text-amber-300">
-                            GATE COMPAT
-                          </div>
-                          <div className="text-[11px] font-mono text-[var(--text-muted)]">
-                            required {gateCompatTelemetry.totalRequired} • used {gateCompatTelemetry.totalUsed}
+                          <div className="text-[12px] font-mono tracking-[0.18em] text-amber-300">{tx("GATE COMPAT")}</div>
+                          <div className="text-[11px] font-mono text-[var(--text-muted)]">{tx("required")}{' '}{gateCompatTelemetry.totalRequired}{' '}{tx("• used")}{' '}{gateCompatTelemetry.totalUsed}
                           </div>
                         </div>
                         <div className="mt-2 text-[12px] leading-relaxed text-[var(--text-muted)]">
@@ -2167,8 +2017,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                               <div key={item.reason} className="space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-[var(--text-secondary)]">{item.label}</span>
-                                  <span className="text-[var(--text-muted)]">
-                                    need {item.requiredCount}
+                                  <span className="text-[var(--text-muted)]">{tx("need")}{' '}{item.requiredCount}
                                     {item.usedCount > 0 ? ` • used ${item.usedCount}` : ''}
                                   </span>
                                 </div>
@@ -2184,9 +2033,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                             ))}
                           </div>
                         ) : (
-                          <div className="mt-2 text-[12px] leading-relaxed text-green-300/80">
-                            No browser gate compat issues recorded for this profile yet.
-                          </div>
+                          <div className="mt-2 text-[12px] leading-relaxed text-green-300/80">{tx("No browser gate compat issues recorded for this profile yet.")}</div>
                         )}
                       </div>
                     </div>
@@ -2199,13 +2046,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <div className="mx-4 mt-4 mb-4 p-3 border border-amber-900/30 bg-amber-950/8">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm text-amber-300 font-mono tracking-[0.18em]">
-                        TIME MACHINE
-                      </div>
-                      <div className="mt-1.5 text-[12px] text-[var(--text-secondary)] font-mono leading-relaxed">
-                        Records hourly snapshots of all entity positions (flights, ships, satellites)
-                        for historical playback via the timeline scrubber.
-                      </div>
+                      <div className="text-sm text-amber-300 font-mono tracking-[0.18em]">{tx("TIME MACHINE")}</div>
+                      <div className="mt-1.5 text-[12px] text-[var(--text-secondary)] font-mono leading-relaxed">{tx("Records hourly snapshots of all entity positions (flights, ships, satellites) for historical playback via the timeline scrubber.")}</div>
                     </div>
                     <button
                       type="button"
@@ -2221,10 +2063,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     </button>
                   </div>
                   <div className="mt-2 p-2 border border-amber-500/15 bg-black/20 text-[11px] font-mono text-amber-200/70 leading-relaxed">
-                    <span className="text-amber-400">STORAGE:</span> ~5-8 MB/day &middot; ~200 MB/month (gzip compressed).
-                    Snapshots are stored locally and never leave your machine.
-                    {tmEnabled && (
-                      <span className="text-amber-300"> Auto-snapshots are running.</span>
+                    <span className="text-amber-400">{tx("STORAGE:")}</span>{' '}{tx("~5-8 MB/day · ~200 MB/month (gzip compressed). Snapshots are stored locally and never leave your machine.")}{tmEnabled && (
+                      <span className="text-amber-300">{' '}{tx("Auto-snapshots are running.")}</span>
                     )}
                   </div>
                 </div>
@@ -2234,16 +2074,12 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   <div className="mx-4 mt-4 mb-4 p-3 border border-violet-900/30 bg-violet-950/8">
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <div className="text-sm text-violet-300 font-mono tracking-[0.18em]">
-                          BROWSER COMPANION
-                        </div>
+                        <div className="text-sm text-violet-300 font-mono tracking-[0.18em]">{tx("BROWSER COMPANION")}</div>
                         <div className="mt-1.5 text-[12px] text-[var(--text-secondary)] font-mono leading-relaxed">
                           {companionLoadFailed
                             ? 'Could not load companion status from the native bridge.'
-                            : <>
-                                Open this app in a regular browser on localhost.
-                                {companion?.enabled && companion.url && (
-                                  <span className="text-violet-300"> Active at {companion.url}</span>
+                            : <>{tx("Open this app in a regular browser on localhost.")}{companion?.enabled && companion.url && (
+                                  <span className="text-violet-300">{' '}{tx("Active at")}{' '}{companion.url}</span>
                                 )}
                               </>
                           }
@@ -2278,14 +2114,12 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     </div>
                     {companion?.warning && (
                       <div className="mt-2 p-2 border border-violet-500/15 bg-black/20 text-[11px] font-mono text-violet-200/70 leading-relaxed">
-                        <span className="text-violet-400">REDUCED TRUST:</span>{' '}
+                        <span className="text-violet-400">{tx("REDUCED TRUST:")}</span>{' '}
                         {companion.warning}
                       </div>
                     )}
                     {companionLoadFailed && (
-                      <div className="mt-2 p-2 border border-amber-500/20 bg-amber-950/15 text-[11px] font-mono text-amber-300/90 leading-relaxed">
-                        Companion service unavailable. The native bridge did not respond. Try reopening Settings or restarting the app.
-                      </div>
+                      <div className="mt-2 p-2 border border-amber-500/20 bg-amber-950/15 text-[11px] font-mono text-amber-300/90 leading-relaxed">{tx("Companion service unavailable. The native bridge did not respond. Try reopening Settings or restarting the app.")}</div>
                     )}
                     {companionError && (
                       <div className="mt-2 p-2 border border-red-500/20 bg-red-950/15 text-[11px] font-mono text-red-300/90 leading-relaxed">
@@ -2304,43 +2138,33 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <div className="mx-4 mt-4 p-3 border border-cyan-900/30 bg-cyan-950/10 space-y-2">
                   <div className="flex items-start gap-2">
                     <Shield size={12} className="text-cyan-500 mt-0.5 flex-shrink-0" />
-                    <p className="text-sm sb-prose text-[#c3d2e6] leading-relaxed">
-                      API keys are saved locally by this backend. Values are write-only: the app
-                      stores the key and shows CONFIGURED, but it never reads the secret back into
-                      the browser. Keys marked with{' '}
-                      <Key size={13} className="inline -mt-0.5 text-yellow-500" aria-label="key" /> unlock the richest live
-                      aircraft and vessel feeds.
-                    </p>
+                    <p className="text-sm sb-prose text-[#c3d2e6] leading-relaxed">{tx("API keys are saved locally by this backend. Values are write-only: the app stores the key and shows CONFIGURED, but it never reads the secret back into the browser. Keys marked with")}{' '}
+                      <Key size={13} className="inline -mt-0.5 text-yellow-500" aria-label={tx("key")} />{' '}{tx("unlock the richest live aircraft and vessel feeds.")}</p>
                   </div>
-                  <div className="pl-5 text-[12px] font-mono text-cyan-200/80 leading-relaxed">
-                    Configured keys stay hidden for shared dashboards. Unlock operator tools, then
-                    use ROTATE only when you intentionally want to replace a working credential.
-                  </div>
+                  <div className="pl-5 text-[12px] font-mono text-cyan-200/80 leading-relaxed">{tx("Configured keys stay hidden for shared dashboards. Unlock operator tools, then use ROTATE only when you intentionally want to replace a working credential.")}</div>
                   {envMeta && (
                     <div className="pl-5 text-[12px] font-mono text-[var(--text-muted)] leading-relaxed space-y-0.5">
                       <div>
-                        <span className="text-cyan-500/70">local key store:</span>{' '}
+                        <span className="text-cyan-500/70">{tx("local key store:")}</span>{' '}
                         <span className="text-cyan-300 break-all select-all">
                           {envMeta.operator_keys_env_path || envMeta.env_path}
                         </span>{' '}
                         {envMeta.operator_keys_env_path_exists || envMeta.env_path_exists ? (
-                          <span className="text-green-400/80">[exists]</span>
+                          <span className="text-green-400/80">{tx("[exists]")}</span>
                         ) : (
-                          <span className="text-amber-400/80">[will be created on first save]</span>
+                          <span className="text-amber-400/80">{tx("[will be created on first save]")}</span>
                         )}
                         {envMeta.env_path_exists && !envMeta.env_path_writable && (
-                          <span className="text-red-400/90"> [NOT WRITABLE — edit by hand]</span>
+                          <span className="text-red-400/90">{' '}{tx("[NOT WRITABLE — edit by hand]")}</span>
                         )}
                       </div>
                       {envMeta.env_example_path_exists && (
                         <div>
-                          <span className="text-cyan-500/70">template:</span>{' '}
+                          <span className="text-cyan-500/70">{tx("template:")}</span>{' '}
                           <span className="text-cyan-300/80 break-all select-all">
                             {envMeta.env_example_path}
                           </span>{' '}
-                          <span className="text-[var(--text-muted)]">
-                            (copy to .env and fill in your keys; comments above each entry list the registration URL)
-                          </span>
+                          <span className="text-[var(--text-muted)]">{tx("(copy to .env and fill in your keys; comments above each entry list the registration URL)")}</span>
                         </div>
                       )}
                     </div>
@@ -2363,19 +2187,13 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       <div className="mx-auto mb-4 w-10 h-10 rounded-xl border border-cyan-500/30 bg-cyan-500/10 flex items-center justify-center">
                         <Key size={18} className="text-cyan-400" />
                       </div>
-                      <div className="sb-title text-cyan-300">API keys are locked</div>
-                      <p className="sb-prose mt-2 text-[13px] text-[#a9bbd2]">
-                        Keys are stored on your backend and shown only to the operator. Unlock operator
-                        tools above with your <span className="font-mono text-cyan-300">ADMIN_KEY</span> to
-                        view or edit them.
-                      </p>
+                      <div className="sb-title text-cyan-300">{tx("API keys are locked")}</div>
+                      <p className="sb-prose mt-2 text-[13px] text-[#a9bbd2]">{tx("Keys are stored on your backend and shown only to the operator. Unlock operator tools above with your")}{' '}<span className="font-mono text-cyan-300">{tx("ADMIN_KEY")}</span>{' '}{tx("to view or edit them.")}</p>
                       <button
                         type="button"
                         onClick={() => void fetchKeys()}
                         className="mt-5 px-4 py-2 rounded-lg border border-cyan-700/50 text-[11px] font-mono tracking-widest text-cyan-300 hover:text-cyan-200 hover:border-cyan-500/60 hover:bg-cyan-950/40 transition-colors"
-                      >
-                        RELOAD KEY LIST
-                      </button>
+                      >{tx("RELOAD KEY LIST")}</button>
                     </div>
                   )}
                   {apis.length === 0 && (
@@ -2395,9 +2213,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     </ul>
                   )}
                   {apis.length === 0 && (
-                    <p className="mt-auto pt-8 text-center text-[11px] font-mono tracking-[0.14em] text-[var(--text-muted)]">
-                      SETTINGS AND SECRETS STAY ON YOUR LOCAL BACKEND
-                    </p>
+                    <p className="mt-auto pt-8 text-center text-[11px] font-mono tracking-[0.14em] text-[var(--text-muted)]">{tx("SETTINGS AND SECRETS STAY ON YOUR LOCAL BACKEND")}</p>
                   )}
                   {Object.entries(grouped).map(([category, categoryApis]) => {
                     const colorClass =
@@ -2454,18 +2270,12 @@ const SettingsPanel = React.memo(function SettingsPanel({
                                     <div className="flex items-center gap-1.5">
                                       {api.has_key ? (
                                         api.is_set ? (
-                                          <span className="text-[12px] font-mono px-1.5 py-0.5 border border-green-500/30 text-green-400 bg-green-950/20">
-                                            KEY SET
-                                          </span>
+                                          <span className="text-[12px] font-mono px-1.5 py-0.5 border border-green-500/30 text-green-400 bg-green-950/20">{tx("KEY SET")}</span>
                                         ) : (
-                                          <span className="text-[12px] font-mono px-1.5 py-0.5 border border-yellow-500/30 text-yellow-400 bg-yellow-950/20">
-                                            MISSING
-                                          </span>
+                                          <span className="text-[12px] font-mono px-1.5 py-0.5 border border-yellow-500/30 text-yellow-400 bg-yellow-950/20">{tx("MISSING")}</span>
                                         )
                                       ) : (
-                                        <span className="text-[12px] font-mono px-1.5 py-0.5 border border-[var(--border-primary)] text-[var(--text-muted)]">
-                                          PUBLIC
-                                        </span>
+                                        <span className="text-[12px] font-mono px-1.5 py-0.5 border border-[var(--border-primary)] text-[var(--text-muted)]">{tx("PUBLIC")}</span>
                                       )}
                                       {api.url && (
                                         <a
@@ -2489,11 +2299,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                                         <div className="space-y-2">
                                           <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0 flex items-center gap-2">
-                                              <span className="px-2 py-0.5 border border-green-500/40 bg-green-950/20 text-green-300 tracking-wider">
-                                                CONFIGURED
-                                              </span>
-                                              <span className="text-[var(--text-muted)] leading-relaxed">
-                                                Secret hidden. Stored write-only on this backend as{' '}
+                                              <span className="px-2 py-0.5 border border-green-500/40 bg-green-950/20 text-green-300 tracking-wider">{tx("CONFIGURED")}</span>
+                                              <span className="text-[var(--text-muted)] leading-relaxed">{tx("Secret hidden. Stored write-only on this backend as")}{' '}
                                                 <span className="text-cyan-300 select-all break-all">
                                                   {api.env_key}
                                                 </span>
@@ -2528,20 +2335,13 @@ const SettingsPanel = React.memo(function SettingsPanel({
                                             )}
                                           </div>
                                           {!(nativeProtected || adminSessionReady) && (
-                                            <div className="text-[11px] text-yellow-300/70 leading-relaxed">
-                                              Operator tools are locked. Viewers can see source status
-                                              but cannot replace saved credentials.
-                                            </div>
+                                            <div className="text-[11px] text-yellow-300/70 leading-relaxed">{tx("Operator tools are locked. Viewers can see source status but cannot replace saved credentials.")}</div>
                                           )}
                                         </div>
                                       ) : (
                                         <div className="flex items-center gap-2">
-                                          <span className="px-2 py-0.5 border border-amber-500/40 bg-amber-950/20 text-amber-300 tracking-wider">
-                                            NOT CONFIGURED
-                                          </span>
-                                          <span className="text-[var(--text-muted)]">
-                                            Save {api.env_key} here to enable this source.
-                                          </span>
+                                          <span className="px-2 py-0.5 border border-amber-500/40 bg-amber-950/20 text-amber-300 tracking-wider">{tx("NOT CONFIGURED")}</span>
+                                          <span className="text-[var(--text-muted)]">{tx("Save")}{' '}{api.env_key}{' '}{tx("here to enable this source.")}</span>
                                         </div>
                                       )}
                                       {(!api.is_set || (api.env_key && apiKeyEditing[api.env_key])) && (
@@ -2597,8 +2397,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                   <div className="flex items-center justify-between text-[13px] text-[var(--text-muted)] font-mono">
                     {apis.length === 0 ? null : (
                       <>
-                        <span>{apis.length} REGISTERED APIS</span>
-                        <span>{apis.filter((a) => a.has_key && a.is_set).length} KEYS CONFIGURED</span>
+                        <span>{apis.length}{' '}{tx("REGISTERED APIS")}</span>
+                        <span>{apis.filter((a) => a.has_key && a.is_set).length}{' '}{tx("KEYS CONFIGURED")}</span>
                       </>
                     )}
                   </div>
@@ -2613,11 +2413,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
                 <div className="mx-4 mt-4 p-3 border border-orange-900/30 bg-orange-950/10">
                   <div className="flex items-start gap-2">
                     <Rss size={12} className="text-orange-500 mt-0.5 flex-shrink-0" />
-                    <p className="text-sm sb-prose text-[#c3d2e6] leading-relaxed">
-                      Configure RSS/Atom feeds for the Threat Intel news panel. Each feed is scored
-                      by keyword heuristics and weighted by the priority you set. Up to{' '}
-                      <span className="text-orange-400">{MAX_FEEDS}</span> sources.
-                    </p>
+                    <p className="text-sm sb-prose text-[#c3d2e6] leading-relaxed">{tx("Configure RSS/Atom feeds for the Threat Intel news panel. Each feed is scored by keyword heuristics and weighted by the priority you set. Up to")}{' '}
+                      <span className="text-orange-400">{MAX_FEEDS}</span>{' '}{tx("sources.")}</p>
                   </div>
                 </div>
 
@@ -2635,7 +2432,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                           value={feed.name}
                           onChange={(e) => updateFeed(idx, 'name', e.target.value)}
                           className="flex-1 bg-transparent border-b border-[var(--border-primary)] text-xs font-mono text-[var(--text-primary)] outline-none focus:border-cyan-500/70 transition-colors px-1 py-0.5"
-                          placeholder="Source name..."
+                          placeholder={tx("Source name...")}
                         />
                         {/* Weight selector */}
                         <div className="flex items-center gap-1">
@@ -2658,7 +2455,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                         <button
                           onClick={() => removeFeed(idx)}
                           className="w-6 h-6 flex items-center justify-center text-[var(--text-muted)] hover:text-red-400 hover:bg-red-950/20 transition-all opacity-0 group-hover:opacity-100"
-                          title="Remove feed"
+                          title={tx("Remove feed")}
                         >
                           <Trash2 size={11} />
                         </button>
@@ -2680,8 +2477,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     disabled={feeds.length >= MAX_FEEDS}
                     className="w-full py-2.5 border border-dashed border-[var(--border-primary)]/60 text-[var(--text-muted)] hover:border-orange-500/50 hover:text-orange-400 hover:bg-orange-950/10 transition-all text-sm font-mono flex items-center justify-center gap-1.5 disabled:opacity-30 disabled:cursor-not-allowed"
                   >
-                    <Plus size={10} />
-                    ADD FEED ({feeds.length}/{MAX_FEEDS})
+                    <Plus size={10} />{tx("ADD FEED (")}{feeds.length}/{MAX_FEEDS})
                   </button>
                 </div>
 
@@ -2708,17 +2504,14 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     <button
                       onClick={resetFeeds}
                       className="px-3 py-2 border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-secondary)] transition-all text-sm font-mono flex items-center gap-1.5"
-                      title="Reset to defaults"
+                      title={tx("Reset to defaults")}
                     >
-                      <RotateCcw size={10} />
-                      RESET
-                    </button>
+                      <RotateCcw size={10} />{tx("RESET")}</button>
                   </div>
                   <div className="flex items-center justify-between text-[13px] text-[var(--text-muted)] font-mono mt-2">
                     <span>
-                      {feeds.length}/{MAX_FEEDS} SOURCES
-                    </span>
-                    <span>WEIGHT: 1=LOW 5=CRITICAL</span>
+                      {feeds.length}/{MAX_FEEDS}{' '}{tx("SOURCES")}</span>
+                    <span>{tx("WEIGHT: 1=LOW 5=CRITICAL")}</span>
                   </div>
                 </div>
               </>
@@ -2746,6 +2539,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
 //   2. Shows the operator whether the backend has the credentials.
 //   3. Offers a one-click jump to the API Keys panel where they enter them.
 function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
+  const tx = useTx();
   const [backendConfigured, setBackendConfigured] = useState<boolean | null>(null);
   const [migrationResult, setMigrationResult] = useState<{ cleared: string[] } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -2797,55 +2591,33 @@ function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
         <div className="flex items-start gap-2">
           <Satellite size={12} className="text-purple-400 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-[var(--text-secondary)] font-mono leading-relaxed space-y-2">
-            <p className="text-purple-300 font-bold">COPERNICUS SENTINEL HUB SETUP</p>
-            <p className="text-[var(--text-muted)]">
-              Sentinel Hub gives you access to ESA satellite imagery (Sentinel-2 true color,
-              NDVI vegetation, false color IR, moisture index). Free tier: 10,000 processing
-              units/month. Follow each step below:
-            </p>
+            <p className="text-purple-300 font-bold">{tx("COPERNICUS SENTINEL HUB SETUP")}</p>
+            <p className="text-[var(--text-muted)]">{tx("Sentinel Hub gives you access to ESA satellite imagery (Sentinel-2 true color, NDVI vegetation, false color IR, moisture index). Free tier: 10,000 processing units/month. Follow each step below:")}</p>
             <div className="space-y-1.5 mt-1">
               <p>
-                <span className="text-purple-400 font-bold">STEP 1:</span>{' '}
-                Go to{' '}
+                <span className="text-purple-400 font-bold">{tx("STEP 1:")}</span>{' '}{tx("Go to")}{' '}
                 <a
                   href="https://dataspace.copernicus.eu"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-purple-400 underline hover:text-purple-300"
-                >
-                  dataspace.copernicus.eu
-                </a>
-                {' '}&rarr; click <span className="text-white">Register</span> (top right) &rarr;
-                create a free account. Pick <span className="text-white">Public</span> for
-                User Category.
-              </p>
+                >{tx("dataspace.copernicus.eu")}</a>
+                {' '}{tx("→ click")}{' '}<span className="text-white">{tx("Register")}</span>{' '}{tx("(top right) → create a free account. Pick")}{' '}<span className="text-white">{tx("Public")}</span>{' '}{tx("for User Category.")}</p>
               <p>
-                <span className="text-purple-400 font-bold">STEP 2:</span>{' '}
-                Once logged in, go to{' '}
+                <span className="text-purple-400 font-bold">{tx("STEP 2:")}</span>{' '}{tx("Once logged in, go to")}{' '}
                 <a
                   href="https://shapps.dataspace.copernicus.eu/dashboard/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-purple-400 underline hover:text-purple-300"
-                >
-                  Sentinel Hub Dashboard
-                </a>
-                {' '}&rarr; click your <span className="text-white">user icon</span> (top right)
-                {' '}&rarr; <span className="text-white">User Settings</span>
-                {' '}&rarr; <span className="text-white">OAuth clients</span> tab &rarr;{' '}
-                click <span className="text-cyan-400">&quot;+ Create new&quot;</span>.
-                Give it any name (e.g. &quot;ShadowBroker&quot;). Copy the{' '}
-                <span className="text-white">Client ID</span> and{' '}
-                <span className="text-white">Client Secret</span> it shows you.
-              </p>
+                >{tx("Sentinel Hub Dashboard")}</a>
+                {' '}{tx("→ click your")}{' '}<span className="text-white">{tx("user icon")}</span>{' '}{tx("(top right)")}{' '}&rarr; <span className="text-white">{tx("User Settings")}</span>
+                {' '}&rarr; <span className="text-white">{tx("OAuth clients")}</span>{' '}{tx("tab →")}{' '}{tx("click")}{' '}<span className="text-cyan-400">{tx("\"+ Create new\"")}</span>{tx(". Give it any name (e.g. \"ShadowBroker\"). Copy the")}{' '}
+                <span className="text-white">{tx("Client ID")}</span>{' '}{tx("and")}{' '}
+                <span className="text-white">{tx("Client Secret")}</span>{' '}{tx("it shows you.")}</p>
               <p>
-                <span className="text-purple-400 font-bold">STEP 3:</span>{' '}
-                Paste both values into the <span className="text-cyan-400">API Keys</span> panel
-                under <span className="text-white">SENTINEL_CLIENT_ID</span> and{' '}
-                <span className="text-white">SENTINEL_CLIENT_SECRET</span>, then hit Save.
-                The backend uses them to mint short-lived tokens — your browser never sees
-                the secret again.
-              </p>
+                <span className="text-purple-400 font-bold">{tx("STEP 3:")}</span>{' '}{tx("Paste both values into the")}{' '}<span className="text-cyan-400">{tx("API Keys")}</span>{' '}{tx("panel under")}{' '}<span className="text-white">{tx("SENTINEL_CLIENT_ID")}</span>{' '}{tx("and")}{' '}
+                <span className="text-white">{tx("SENTINEL_CLIENT_SECRET")}</span>{tx(", then hit Save. The backend uses them to mint short-lived tokens — your browser never sees the secret again.")}</p>
             </div>
           </div>
         </div>
@@ -2854,9 +2626,7 @@ function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
       {/* Backend status */}
       <div className="mx-4 mt-3 p-3 border border-[var(--border-primary)] bg-[var(--bg-primary)]/30">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[13px] font-mono text-[var(--text-muted)] tracking-widest">
-            BACKEND STATUS
-          </span>
+          <span className="text-[13px] font-mono text-[var(--text-muted)] tracking-widest">{tx("BACKEND STATUS")}</span>
           <span className={`text-[11px] font-mono font-bold ${statusColor}`}>
             {statusLabel}
           </span>
@@ -2872,14 +2642,12 @@ function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
           <button
             onClick={onGoToApiKeys}
             className="flex-1 px-4 py-2 bg-purple-500/20 border border-purple-500/40 text-purple-400 hover:bg-purple-500/30 transition-colors text-sm font-mono flex items-center justify-center gap-1.5"
-          >
-            OPEN API KEYS PANEL
-          </button>
+          >{tx("OPEN API KEYS PANEL")}</button>
           <button
             onClick={refresh}
             disabled={refreshing}
             className="px-3 py-2 border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-cyan-400 hover:border-cyan-500/50 transition-all text-sm font-mono disabled:opacity-40"
-            title="Re-check backend status"
+            title={tx("Re-check backend status")}
           >
             {refreshing ? 'CHECKING…' : 'REFRESH'}
           </button>
@@ -2889,13 +2657,8 @@ function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
       {/* Migration notice (only if we actually cleared anything) */}
       {migrationResult && migrationResult.cleared.length > 0 && (
         <div className="mx-4 mt-3 px-3 py-2 text-sm font-mono text-cyan-400 bg-cyan-950/20 border border-cyan-900/30">
-          <p className="font-bold mb-1">LEGACY BROWSER CREDENTIALS CLEARED</p>
-          <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
-            Found and removed pre-#298 Sentinel credentials from browser storage
-            ({migrationResult.cleared.join(', ')}). Re-enter them in the API Keys panel
-            above; they&apos;ll be stored server-side from now on and never sent back to
-            the browser.
-          </p>
+          <p className="font-bold mb-1">{tx("LEGACY BROWSER CREDENTIALS CLEARED")}</p>
+          <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">{tx("Found and removed pre-#298 Sentinel credentials from browser storage (")}{migrationResult.cleared.join(', ')}{tx("). Re-enter them in the API Keys panel above; they'll be stored server-side from now on and never sent back to the browser.")}</p>
         </div>
       )}
 
@@ -2903,11 +2666,7 @@ function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
       <div className="p-4 border-t border-[var(--border-primary)]/80 mt-auto">
         <UsageMeter />
         <div className="mt-2 p-2 border border-[var(--border-primary)]/40 bg-[var(--bg-primary)]/30">
-          <p className="text-[13px] text-[var(--text-muted)] font-mono leading-relaxed">
-            Credentials are stored in the backend <span className="text-cyan-400">.env</span>{' '}
-            and never sent to the browser. The tile proxy mints short-lived OAuth tokens
-            on demand using those values.
-          </p>
+          <p className="text-[13px] text-[var(--text-muted)] font-mono leading-relaxed">{tx("Credentials are stored in the backend")}{' '}<span className="text-cyan-400">{tx(".env")}</span>{' '}{tx("and never sent to the browser. The tile proxy mints short-lived OAuth tokens on demand using those values.")}</p>
         </div>
       </div>
     </div>
@@ -2915,6 +2674,7 @@ function SentinelTab({ onGoToApiKeys }: { onGoToApiKeys: () => void }) {
 }
 
 function UsageMeter() {
+  const tx = useTx();
   const [usage, setUsage] = useState({ month: '', tiles: 0, pu: 0 });
 
   useEffect(() => {
@@ -2942,9 +2702,7 @@ function UsageMeter() {
   return (
     <div className="mt-3 p-3 border border-purple-900/30 bg-purple-950/10">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[13px] font-mono text-purple-400 tracking-widest">
-          MONTHLY USAGE
-        </span>
+        <span className="text-[13px] font-mono text-purple-400 tracking-widest">{tx("MONTHLY USAGE")}</span>
         <span className="text-[13px] font-mono text-[var(--text-muted)]">
           {usage.month || '—'}
         </span>
@@ -2962,22 +2720,20 @@ function UsageMeter() {
             {usage.tiles.toLocaleString()}
           </div>
           <div className="text-[12px] font-mono text-[var(--text-muted)]">
-            / {maxRequests.toLocaleString()} tiles
-          </div>
+            / {maxRequests.toLocaleString()}{' '}{tx("tiles")}</div>
         </div>
         <div>
           <div className={`text-[11px] font-mono font-bold ${textColor}`}>
             {usage.pu.toLocaleString()}
           </div>
           <div className="text-[12px] font-mono text-[var(--text-muted)]">
-            / {maxPU.toLocaleString()} PU
-          </div>
+            / {maxPU.toLocaleString()}{' '}{tx("PU")}</div>
         </div>
         <div>
           <div className="text-[11px] font-mono font-bold text-[var(--text-secondary)]">
             {Math.round(100 - pct)}%
           </div>
-          <div className="text-[12px] font-mono text-[var(--text-muted)]">remaining</div>
+          <div className="text-[12px] font-mono text-[var(--text-muted)]">{tx("remaining")}</div>
         </div>
       </div>
     </div>
@@ -2986,6 +2742,7 @@ function UsageMeter() {
 
 // ─── SAR Ground-Change Settings Tab ───────────────────────────────────────────
 function SarSettingsTab() {
+  const tx = useTx();
   const [status, setStatus] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -3094,9 +2851,7 @@ function SarSettingsTab() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-8">
-        <span className="text-xs font-mono text-[var(--text-muted)] animate-pulse">
-          Loading SAR status...
-        </span>
+        <span className="text-xs font-mono text-[var(--text-muted)] animate-pulse">{tx("Loading SAR status...")}</span>
       </div>
     );
   }
@@ -3108,12 +2863,12 @@ function SarSettingsTab() {
         <div className="flex items-start gap-2">
           <Radar size={12} className="text-amber-400 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-[var(--text-secondary)] font-mono leading-relaxed space-y-2">
-            <p className="text-amber-300 font-bold">SAR GROUND-CHANGE STATUS</p>
+            <p className="text-amber-300 font-bold">{tx("SAR GROUND-CHANGE STATUS")}</p>
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${catalogEnabled ? 'bg-green-400' : 'bg-red-400'}`} />
                 <span className="text-[11px]">
-                  <span className="text-amber-300 font-bold">Mode A</span> (Catalog):{' '}
+                  <span className="text-amber-300 font-bold">{tx("Mode A")}</span>{' '}{tx("(Catalog):")}{' '}
                   {catalogEnabled ? 'Active' : 'Disabled'}
                 </span>
               </div>
@@ -3124,21 +2879,19 @@ function SarSettingsTab() {
                   }`}
                 />
                 <span className="text-[11px]">
-                  <span className="text-amber-300 font-bold">Mode B</span> (Anomalies):{' '}
+                  <span className="text-amber-300 font-bold">{tx("Mode B")}</span>{' '}{tx("(Anomalies):")}{' '}
                   {modeBStatusLabel}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${openclawEnabled ? 'bg-green-400' : 'bg-gray-500'}`} />
-                <span className="text-[11px]">
-                  AI agent SAR integration:{' '}
+                <span className="text-[11px]">{tx("AI agent SAR integration:")}{' '}
                   {openclawEnabled ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
             </div>
             {missing.length > 0 && !fullyConfigured && (
-              <p className="text-[10px] text-amber-200/60 pt-1">
-                Still needed: {missing.join(' · ')}
+              <p className="text-[10px] text-amber-200/60 pt-1">{tx("Still needed:")}{' '}{missing.join(' · ')}
               </p>
             )}
           </div>
@@ -3147,57 +2900,42 @@ function SarSettingsTab() {
 
       {/* Mode B credential entry — always visible */}
       <div className="mx-4 mt-3 p-3 border border-amber-900/20 bg-amber-950/5 space-y-3">
-        <p className="text-[11px] font-mono text-amber-300 font-bold tracking-wide">
-          MODE B — EARTHDATA CREDENTIALS
-        </p>
-        <p className="text-[11px] font-mono text-[var(--text-muted)] leading-relaxed">
-          Free NASA Earthdata Login required for OPERA ground-change products. Paste your user
-          token below — stored only on this node
-          {runtimeStoreExists ? ' in the runtime credentials file' : ' (created on first save)'}.
+        <p className="text-[11px] font-mono text-amber-300 font-bold tracking-wide">{tx("MODE B — EARTHDATA CREDENTIALS")}</p>
+        <p className="text-[11px] font-mono text-[var(--text-muted)] leading-relaxed">{tx("Free NASA Earthdata Login required for OPERA ground-change products. Paste your user token below — stored only on this node")}{runtimeStoreExists ? ' in the runtime credentials file' : ' (created on first save)'}.
         </p>
 
         <ol className="list-decimal list-inside space-y-1 text-[11px] font-mono text-[var(--text-secondary)]">
-          <li>
-            Register at{' '}
+          <li>{tx("Register at")}{' '}
             <a
               href="https://urs.earthdata.nasa.gov/users/new"
               target="_blank"
               rel="noopener noreferrer"
               className="text-amber-400 underline hover:text-amber-300"
-            >
-              urs.earthdata.nasa.gov
-            </a>
+            >{tx("urs.earthdata.nasa.gov")}</a>
           </li>
-          <li>
-            Generate a user token from your{' '}
+          <li>{tx("Generate a user token from your")}{' '}
             <a
               href="https://urs.earthdata.nasa.gov/profile"
               target="_blank"
               rel="noopener noreferrer"
               className="text-amber-400 underline hover:text-amber-300"
-            >
-              Earthdata profile
-            </a>
+            >{tx("Earthdata profile")}</a>
           </li>
         </ol>
 
         <div className="space-y-2">
-          <label htmlFor="sar-settings-earthdata-user" className="block text-[11px] text-amber-200/80">
-            Earthdata username (optional)
-          </label>
+          <label htmlFor="sar-settings-earthdata-user" className="block text-[11px] text-amber-200/80">{tx("Earthdata username (optional)")}</label>
           <input
             id="sar-settings-earthdata-user"
             type="text"
             value={earthdataUser}
             onChange={(e) => setEarthdataUser(e.target.value)}
-            placeholder="yourname"
+            placeholder={tx("yourname")}
             autoComplete="off"
             className="w-full rounded border border-amber-400/30 bg-zinc-900 px-3 py-2 text-xs text-amber-100 placeholder:text-amber-100/30 focus:border-amber-400/70 focus:outline-none cursor-text"
           />
 
-          <label htmlFor="sar-settings-earthdata-token" className="block text-[11px] text-amber-200/80 mt-2">
-            Earthdata user token (required)
-          </label>
+          <label htmlFor="sar-settings-earthdata-token" className="block text-[11px] text-amber-200/80 mt-2">{tx("Earthdata user token (required)")}</label>
           <input
             id="sar-settings-earthdata-token"
             type="password"
@@ -3246,13 +2984,7 @@ function SarSettingsTab() {
 
       {/* Info blurb */}
       <div className="mx-4 mt-3 mb-4 p-3 border border-[var(--border-primary)]/30">
-        <p className="text-[11px] font-mono text-[var(--text-muted)] leading-relaxed">
-          SAR (Synthetic Aperture Radar) detects ground changes through cloud cover, at
-          night, anywhere on Earth. Mode A is a free Sentinel-1 scene catalog from
-          Alaska Satellite Facility. Mode B adds real-time anomaly detection via NASA
-          OPERA DISP, DSWx, DIST-ALERT, and Copernicus EGMS — all free with an
-          Earthdata account.
-        </p>
+        <p className="text-[11px] font-mono text-[var(--text-muted)] leading-relaxed">{tx("SAR (Synthetic Aperture Radar) detects ground changes through cloud cover, at night, anywhere on Earth. Mode A is a free Sentinel-1 scene catalog from Alaska Satellite Facility. Mode B adds real-time anomaly detection via NASA OPERA DISP, DSWx, DIST-ALERT, and Copernicus EGMS — all free with an Earthdata account.")}</p>
       </div>
     </div>
   );

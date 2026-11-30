@@ -150,3 +150,31 @@ export function useTranslation() {
 }
 
 export { I18nContext };
+
+/**
+ * Key for a hardcoded English UI string: `tx.<slug>`. Lets components wrap
+ * literal English with tx() and have locales translate it under `tx` without
+ * inventing a key per string. English needs no entry; it is the fallback.
+ */
+export function txKey(text: string): string {
+  // Slug for readability plus a hash of the exact text, so "SOURCES" and
+  // "sources." or "click" and "→ click" get separate keys.
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+  const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48);
+  return `tx.${slug}_${hash.toString(36)}`;
+}
+
+/** Returns tx(english): the active locale's translation, or the English text. */
+export function useTx(): (text: string) => string {
+  const { t, locale } = useTranslation();
+  return useCallback(
+    (text: string): string => {
+      if (locale === 'en' || !text) return text;
+      const key = txKey(text);
+      const value = t(key);
+      return value === key ? text : value;
+    },
+    [t, locale],
+  );
+}
