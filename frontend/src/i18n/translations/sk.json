@@ -979,6 +979,14 @@
     "back_nfxlra": "← späť",
     "activate_mode_b_ptitq5": "Aktivovať režim B",
     "stored_locally_on_this_node_only_never_shared_re_eiob53": "Uloží sa len na tomto uzle a nikam sa neposiela. Zrušiť ho môžeš v Nastavenia → SAR.",
-    "activating_udh1md": "Aktivujem…"
+    "activating_udh1md": "Aktivujem…",
+    "refresh_cisa_kev_overlay_16re70": "Obnoviť prehľad CISA KEV",
+    "refresh_overlay_wz7e7q": "Obnoviť prehľad",
+    "enable_the_cyber_threats_layer_to_load_cisa_kev_oi8sz5": "Zapni vrstvu Kybernetické hrozby a načíta sa CISA KEV.",
+    "no_cisa_kev_additions_in_the_last_30_days_aqy1px": "Za posledných 30 dní CISA KEV nepribudla žiadna zraniteľnosť.",
+    "threat_level_xufhpb": "ÚROVEŇ HROZBY:",
+    "critical_1b0qwr4": "KRITICKÁ",
+    "high_yjtl1h": "VYSOKÁ",
+    "elevated_1bf67db": "ZVÝŠENÁ"
   }
 }

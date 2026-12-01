@@ -6,6 +6,7 @@ import CyberThreatPanel from '@/components/CyberThreatPanel';
 
 vi.mock('@/i18n', () => ({
   useTranslation: () => ({ t: () => 'Cyber Threats' }),
+  useTx: () => (text: string) => text,
 }));
 
 const KEV = {
