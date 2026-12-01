@@ -615,3 +615,17 @@ export const WEATHER_ICON_SPECS: { id: string; svg: string }[] = [
   { id: 'wx-fog',          svg: svgWeatherFog },
   { id: 'wx-generic',      svg: svgWeatherGeneric },
 ];
+
+// Airfield badge: plane glyph (Lucide "plane", ISC) in a ring coloured by airport size.
+const airportBadge = (color: string, size: number) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">` +
+      `<circle cx="16" cy="16" r="14.5" fill="#0b1220" fill-opacity="0.85" stroke="${color}" stroke-width="2"/>` +
+      `<g transform="translate(5.5 5.5) scale(0.875)" fill="${color}" stroke="${color}" stroke-width="1" stroke-linejoin="round">` +
+      `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>` +
+      `</g></svg>`,
+  )}`;
+
+export const svgAirportLarge = airportBadge('#38bdf8', 32);
+export const svgAirportMedium = airportBadge('#818cf8', 32);
+export const svgAirportSmall = airportBadge('#94a3b8', 32);

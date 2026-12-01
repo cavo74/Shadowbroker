@@ -86,6 +86,9 @@ import {
   svgCarrier,
   svgCctv,
   svgSatDish,
+  svgAirportLarge,
+  svgAirportMedium,
+  svgAirportSmall,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -1099,6 +1102,9 @@ const MaplibreViewer = ({
     setTimeout(() => {
       loadImg('svgRadioTower', svgRadioTower);
       loadImg('svgSatDish', svgSatDish);
+      loadImg('svgAirportLarge', svgAirportLarge);
+      loadImg('svgAirportMedium', svgAirportMedium);
+      loadImg('svgAirportSmall', svgAirportSmall);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -4873,15 +4879,18 @@ const MaplibreViewer = ({
             <Layer
               key={size}
               id={`airfields-${size}`}
-              type="circle"
+              type="symbol"
               minzoom={size === 'large' ? 2 : size === 'medium' ? 5 : 7}
               filter={['==', ['get', 'size'], size]}
-              paint={{
-                'circle-color': ['get', 'color'],
-                'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, size === 'large' ? 3 : 2, 10, size === 'small' ? 5 : 7],
-                'circle-stroke-color': '#0b1220',
-                'circle-stroke-width': 1.2,
-                'circle-opacity': 0.9,
+              layout={{
+                'icon-image': size === 'large' ? 'svgAirportLarge' : size === 'medium' ? 'svgAirportMedium' : 'svgAirportSmall',
+                'icon-size': [
+                  'interpolate', ['linear'], ['zoom'],
+                  3, size === 'large' ? 0.45 : 0.35,
+                  10, size === 'small' ? 0.6 : 0.8,
+                ],
+                'icon-allow-overlap': true,
+                'icon-ignore-placement': true,
               }}
             />
           ))}
@@ -4893,7 +4902,7 @@ const MaplibreViewer = ({
               'text-field': ['get', 'code'],
               'text-font': ['Noto Sans Bold'],
               'text-size': 10,
-              'text-offset': [0, 1.1],
+              'text-offset': [0, 1.3],
               'text-anchor': 'top',
               'text-allow-overlap': false,
             }}
