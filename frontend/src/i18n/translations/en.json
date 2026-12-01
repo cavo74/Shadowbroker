@@ -217,7 +217,7 @@
     "derivedOsintSource": "Experimental · off by default",
     "airfields": "Airfields",
     "railStations": "Rail stations",
-    "baTransit": "Bratislava buses & trams"
+    "baTransit": "Buses & city transport (SK)"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",

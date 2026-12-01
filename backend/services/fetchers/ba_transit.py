@@ -1,11 +1,12 @@
-"""Bratislava region buses, trams and trolleybuses placed by their timetables.
-
-Open GTFS timetables exist only for the Bratislava region:
+"""Slovak buses, trams and trolleybuses placed by their timetables.
 
 * DPB (Dopravný podnik Bratislava) city transport, CC-BY 4.0, published by
   the city (listed in the Mobility Database as tld-3363).
-* IDS BK regional buses, from the community mirror at transiq.xhyrom.dev
-  (Mobility Database mdb-2919).
+* Regional and long-distance bus operators (ARRIVA, SAD, Slovak Lines...),
+  IDS BK and DPMP Prešov city transport from the community "transiq" GTFS
+  mirrors at transiq.xhyrom.dev, the same sources Transitous uses.
+  Most city transport outside Bratislava and Prešov (e.g. Nitra, Košice)
+  has no open timetable.
 
 Nobody publishes live vehicle positions, so vehicles are placed where the
 timetable says they are, interpolated between consecutive stops along a
@@ -46,16 +47,42 @@ FEEDS = {
         "url": "https://transiq.xhyrom.dev/gtfs/sk/ids-bk_regional.zip",
     },
 }
+_TRANSIQ = "https://transiq.xhyrom.dev/gtfs/sk/"
+for _key, _label in (
+    ("dpmp", "DPMP Prešov"),
+    ("a-express-sro", "A-Express"),
+    ("arriva-liorbus-as", "ARRIVA Liorbus"),
+    ("arriva-michalovce-as", "ARRIVA Michalovce"),
+    ("arriva-nitra-as", "ARRIVA Nitra"),
+    ("arriva-nove-zamky-as", "ARRIVA Nové Zámky"),
+    ("arriva-trnava-as", "ARRIVA Trnava"),
+    ("cestovna-kancelaria-daka", "DAKA"),
+    ("regiojet-as", "RegioJet"),
+    ("sad-dunajska-streda-as", "SAD Dunajská Streda"),
+    ("sad-humenne-as", "SAD Humenné"),
+    ("sad-lucenec-as", "SAD Lučenec"),
+    ("sad-poprad-as", "SAD Poprad"),
+    ("sad-presov-sk", "SAD Prešov"),
+    ("sad-prievidza-as", "SAD Prievidza"),
+    ("sad-trencin-as", "SAD Trenčín"),
+    ("sad-zilina-as", "SAD Žilina"),
+    ("sad-zvolen-as", "SAD Zvolen"),
+    ("slovak-lines-express-as", "Slovak Lines Express"),
+):
+    FEEDS[_key] = {"label": _label, "url": f"{_TRANSIQ}{_key}.zip"}
 _DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 _REFRESH_S = 24 * 60 * 60
 
-# GTFS route_type (basic and extended) -> vehicle kind.
-def vehicle_kind(route_type: int) -> str:
-    if route_type in (0, 900) or 900 <= route_type < 1000:
+# GTFS route_type (basic and extended) -> vehicle kind; None for modes this
+# layer does not draw (trains come from the ŽSR timetable, ferries etc.).
+def vehicle_kind(route_type: int) -> str | None:
+    if route_type == 0 or 900 <= route_type < 1000:
         return "tram"
-    if route_type in (11, 800) or 800 <= route_type < 900:
+    if route_type == 11 or 800 <= route_type < 900:
         return "trolleybus"
-    return "bus"
+    if route_type == 3 or 200 <= route_type < 300 or 700 <= route_type < 800:
+        return "bus"
+    return None
 
 
 @dataclass
@@ -147,9 +174,12 @@ def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
             rtype = int(r.get("route_type") or 3)
         except ValueError:
             rtype = 3
+        kind = vehicle_kind(rtype)
+        if kind is None:
+            continue
         routes[r["route_id"]] = (
             (r.get("route_short_name") or r.get("route_long_name") or "").strip(),
-            vehicle_kind(rtype),
+            kind,
             agencies.get(r.get("agency_id", ""), default_agency),
         )
     calendar: dict[str, tuple[tuple[bool, ...], date, date]] = {}
@@ -159,11 +189,14 @@ def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
             if start and end:
                 days = tuple(r[d] == "1" for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"))
                 calendar[r["service_id"]] = (days, start, end)
+    # Only yesterday..tomorrow matter (the feed is re-filtered daily); bus
+    # operators list a year of holidays per service, which adds up across feeds.
+    window = {today - timedelta(days=1), today, today + timedelta(days=1)}
     exceptions: dict[tuple[str, date], int] = {}
     if "calendar_dates.txt" in zf.namelist():
         for r in _rows(zf, "calendar_dates.txt"):
             d = _day(r["date"])
-            if d:
+            if d in window:
                 exceptions[(r["service_id"], d)] = int(r["exception_type"])
     feed = Feed(key, label, names, lats, lons, [], calendar, exceptions, today, time.time())
     days = [today - timedelta(days=1), today, today + timedelta(days=1)]
@@ -210,11 +243,20 @@ def _download(key: str) -> bytes:
     return blob
 
 
+# Parsing every feed takes about a minute of CPU; spread it over several runs
+# so the API stays responsive. A feed built for yesterday still covers today.
+_MAX_LOADS_PER_RUN = 3
+
+
+def _is_fresh(feed: Feed | None, today: date) -> bool:
+    return bool(feed and feed.built_for == today and time.time() - feed.loaded_at < _REFRESH_S)
+
+
 def get_feed(key: str, today: date) -> Feed | None:
     """Parsed feed for ``today``; downloads daily, re-filters when the date changes, falls back to disk."""
     with _lock:
         feed = _feeds.get(key)
-        if feed and feed.built_for == today and time.time() - feed.loaded_at < _REFRESH_S:
+        if _is_fresh(feed, today):
             return feed
         path = _DATA_DIR / f"ba_transit_{key}.zip"
         blob = None
@@ -283,8 +325,15 @@ def positions(now: datetime | None = None) -> list[dict[str, Any]]:
     now = (now or datetime.now(TZ)).astimezone(TZ)
     today = now.date()
     out: list[dict[str, Any]] = []
+    loads = 0
     for key in FEEDS:
-        feed = get_feed(key, today)
+        feed = _feeds.get(key)
+        usable = feed is not None and feed.built_for >= today - timedelta(days=1)
+        if not _is_fresh(feed, today) and (loads < _MAX_LOADS_PER_RUN or not usable):
+            if loads >= _MAX_LOADS_PER_RUN:
+                continue  # not loaded yet; a later run picks it up
+            loads += 1
+            feed = get_feed(key, today)
         if feed is None:
             continue
         for back in (0, 1):

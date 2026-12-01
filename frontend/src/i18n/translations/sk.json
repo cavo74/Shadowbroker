@@ -217,7 +217,7 @@
     "derivedOsintSource": "Experimentálne · predvolene vypnuté",
     "airfields": "Letiská",
     "railStations": "Železničné stanice",
-    "baTransit": "MHD a autobusy (BA kraj)"
+    "baTransit": "Autobusy a MHD"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",

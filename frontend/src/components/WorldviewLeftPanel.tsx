@@ -1416,7 +1416,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'ba_transit',
           name: t('layers.baTransit'),
-          source: 'DPB + IDS BK',
+          source: 'DPB + ARRIVA, SAD… (GTFS)',
           count: data?.ba_transit?.length || 0,
           icon: Truck,
         },

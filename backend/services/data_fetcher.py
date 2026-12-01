@@ -919,7 +919,7 @@ def start_scheduler():
         misfire_grace_time=120,
     )
 
-    # Bratislava region buses/trams/trolleybuses from DPB + IDS BK timetables — every minute (layer on only)
+    # Slovak buses, trams and trolleybuses from open GTFS timetables — every minute (layer on only)
     _scheduler.add_job(
         lambda: _run_task_with_health(fetch_ba_transit, "fetch_ba_transit"),
         "interval",
