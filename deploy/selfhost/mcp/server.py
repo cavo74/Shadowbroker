@@ -232,8 +232,9 @@ server = MCPServer(
         "name, `entity_details` for one object's full profile and recent track, `road_conditions` "
         "for Slovak road closures, roadworks and conditions around a place or along a trip, `airports` "
         "to find airports and airfields, `airport_traffic` for aircraft landing at, taking off from "
-        "or flying low around an airport, and `train_departures` / `train_connections` for train "
-        "timetables and journeys in Slovakia and across Europe."
+        "or flying low around an airport, `train_departures` / `train_connections` for train "
+        "timetables and journeys in Slovakia and across Europe, and `bus_departures` for coaches and "
+        "long-distance buses (set include_buses=true on train_connections for mixed journeys)."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -780,6 +781,7 @@ async def airport_traffic(
 TRANSITOUS_URL = os.environ.get("TRANSITOUS_URL", "https://api.transitous.org/api/v1")
 LOCAL_TZ = ZoneInfo("Europe/Bratislava")
 RAIL_MODES = {"RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "SUBURBAN", "METRO"}
+BUS_MODES = {"BUS", "COACH", "TROLLEYBUS"}
 transit_http = httpx.AsyncClient(
     timeout=30, headers={"User-Agent": "shadowbroker-mcp/1 (self-hosted, personal use)"}
 )
@@ -855,31 +857,25 @@ def leg_summary(leg: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-@server.tool(annotations=READ_ONLY)
-async def train_departures(station: str, when: str = "", limit: int = 10, include_buses: bool = False) -> dict[str, Any]:
-    """Departures from a railway station in Slovakia or anywhere in Europe.
-
-    station: name ("Nitra", "Bratislava hl.st.", "Wien Hauptbahnhof", "Praha hl.n.").
-    when: "" for now, "HH:MM", or "YYYY-MM-DD HH:MM" (Slovak local time).
-    Times are in the station's local time; delay_min is set only where the
-    operator publishes live data (Slovak trains are timetable-only).
-    """
+async def stop_departures(station: str, when: str, limit: int, modes: set[str] | None) -> dict[str, Any]:
     stop = await find_stop(station)
-    params: dict[str, Any] = {"stopId": stop["id"], "n": max(1, min(40, int(limit))) * (1 if include_buses else 3)}
+    limit = max(1, min(40, int(limit)))
+    params: dict[str, Any] = {"stopId": stop["id"], "n": limit * (3 if modes else 1)}
     at = parse_when(when)
     if at:
         params["time"] = at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
     data = await transitous("stoptimes", params)
     out = []
     for st in data.get("stopTimes", []):
-        if not include_buses and st.get("mode") not in RAIL_MODES:
+        if modes and st.get("mode") not in modes:
             continue
         place = st.get("place", {})
         out.append({
             "time": local_time(place.get("scheduledDeparture") or place.get("departure"), place.get("tz")),
             "expected": local_time(place.get("departure"), place.get("tz")) if st.get("realTime") else None,
             "delay_min": delay_min(place.get("scheduledDeparture"), place.get("departure")) if st.get("realTime") else None,
-            "train": st.get("routeShortName") or st.get("displayName"),
+            "line": st.get("routeShortName") or st.get("displayName"),
+            "mode": st.get("mode"),
             "direction": st.get("headsign"),
             "operator": st.get("agencyName"),
             "track": place.get("track") or place.get("scheduledTrack"),
@@ -889,6 +885,33 @@ async def train_departures(station: str, when: str = "", limit: int = 10, includ
             break
     return {"station": stop.get("name"), "country": stop.get("country"), "count": len(out), "departures": out,
             "source": "Transitous (open European timetables)"}
+
+
+@server.tool(annotations=READ_ONLY)
+async def bus_departures(station: str, when: str = "", limit: int = 10) -> dict[str, Any]:
+    """Bus and coach departures from a bus station or stop (Slovakia and Europe).
+
+    station: e.g. "Nitra, AS", "Bratislava, Mlynské nivy", "Košice, AS", "Wien Erdberg".
+    when: "" for now, "HH:MM" or "YYYY-MM-DD HH:MM" (Slovak local time).
+    Coverage: long-distance and interregional lines (SAD, ARRIVA, FlixBus, RegioJet...)
+    and Bratislava region; many local Slovak regional buses have no open timetable.
+    """
+    return await stop_departures(station, when, limit, BUS_MODES)
+
+
+@server.tool(annotations=READ_ONLY)
+async def train_departures(station: str, when: str = "", limit: int = 10, include_buses: bool = False) -> dict[str, Any]:
+    """Departures from a railway station in Slovakia or anywhere in Europe.
+
+    station: name ("Nitra", "Bratislava hl.st.", "Wien Hauptbahnhof", "Praha hl.n.").
+    when: "" for now, "HH:MM", or "YYYY-MM-DD HH:MM" (Slovak local time).
+    Times are in the station's local time; delay_min is set only where the
+    operator publishes live data (Slovak trains are timetable-only).
+    """
+    result = await stop_departures(station, when, limit, None if include_buses else RAIL_MODES)
+    for d in result["departures"]:
+        d["train"] = d.pop("line")
+    return result
 
 
 @server.tool(annotations=READ_ONLY)
