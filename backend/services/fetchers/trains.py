@@ -31,6 +31,13 @@ _SOURCE_METADATA: dict[str, dict[str, object]] = {
         "telemetry_quality": "aggregated",
         "priority": 70,
     },
+    "transitous": {
+        "source_label": "Transitous (open European timetables)",
+        "operator": "",
+        "country": "",
+        "telemetry_quality": "scheduled",
+        "priority": 35,
+    },
     "zsr_gtfs": {
         "source_label": "ŽSR cestovný poriadok (GTFS)",
         "operator": "",
@@ -430,6 +437,41 @@ def _fetch_digitraffic() -> list[dict]:
         return []
 
 
+# Short names ("EC 280") of Slovak trains placed from the local timetable; the
+# Transitous fetch skips its copies of them.
+_SK_RUNNING_NAMES: set[str] = set()
+
+
+def _fetch_transitous() -> list[dict]:
+    """Trains in the neighbouring countries from Transitous (timetable, real time where published)."""
+    try:
+        from services.fetchers.transitous_trains import positions
+
+        raw = positions(exclude_names=set(_SK_RUNNING_NAMES))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Transitous trains error: %s", exc)
+        return []
+    trains: list[dict] = []
+    for item in raw:
+        normalized = _normalize_train(
+            source="transitous",
+            raw_id=item["id"],
+            name=item["name"],
+            number=item["number"],
+            lat=item["lat"],
+            lng=item["lng"],
+            speed_kmh=item["speed_kmh"],
+            heading=item["heading"],
+            status=item["status"],
+            route=item["route"],
+            operator=item["operator"],
+            telemetry_quality="realtime" if item["realtime"] else "scheduled",
+        )
+        if normalized:
+            trains.append(normalized)
+    return trains
+
+
 def _fetch_sk_scheduled() -> list[dict]:
     """Slovak passenger trains placed by the ŽSR GTFS timetable (no live feed exists)."""
     try:
@@ -439,6 +481,8 @@ def _fetch_sk_scheduled() -> list[dict]:
     except Exception as exc:  # noqa: BLE001
         logger.warning("SK scheduled trains error: %s", exc)
         return []
+    _SK_RUNNING_NAMES.clear()
+    _SK_RUNNING_NAMES.update(" ".join(str(item["name"]).split()[:2]) for item in raw)
     trains: list[dict] = []
     for item in raw:
         normalized = _normalize_train(
@@ -463,6 +507,7 @@ _TRAIN_FETCHERS: tuple[tuple[str, Callable[[], list[dict]]], ...] = (
     ("amtrak", _fetch_amtraker),
     ("digitraffic", _fetch_digitraffic),
     ("zsr_gtfs", _fetch_sk_scheduled),
+    ("transitous", _fetch_transitous),
 )
 
 

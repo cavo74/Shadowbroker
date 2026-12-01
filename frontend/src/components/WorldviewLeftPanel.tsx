@@ -1400,7 +1400,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'trains',
           name: t('layers.trains'),
-          source: 'Amtraker + DigiTraffic + ŽSR',
+          source: 'Amtraker + DigiTraffic + ŽSR + Transitous',
           count: data?.trains?.length || 0,
           icon: TrainFront,
         },
