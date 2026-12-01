@@ -72,6 +72,7 @@ export function getDefaultActiveLayers(): ActiveLayers {
     trains: false,
     sk_roads: true,
     meshcore: true,
+    airfields: false,
     kiwisdr: true,
     psk_reporter: false,
     satnogs: true,

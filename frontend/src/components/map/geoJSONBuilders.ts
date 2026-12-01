@@ -38,6 +38,7 @@ import type {
   Train,
   SkRoadItem,
   MeshCoreNode,
+  Airfield,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1412,6 +1413,39 @@ export function buildMeshcoreGeoJSON(nodes: MeshCoreNode[] | undefined): FC {
           color: meshcoreColor(n.node_type),
         },
         geometry: { type: 'Point' as const, coordinates: [n.lng, n.lat] },
+      })),
+  };
+}
+
+// ─── Airfields ─────────────────────────────────────────────────────────────
+
+const AIRFIELD_COLORS: Record<string, string> = {
+  large: '#38bdf8',
+  medium: '#818cf8',
+  small: '#94a3b8',
+};
+
+export function airfieldColor(size: string): string {
+  return AIRFIELD_COLORS[size] || '#94a3b8';
+}
+
+export function buildAirfieldsGeoJSON(airfields: Airfield[] | undefined): FC {
+  if (!airfields?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: airfields
+      .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+      .map((a) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: a.id,
+          type: 'airfield',
+          name: a.name,
+          size: a.size,
+          code: a.iata || a.icao || a.ident,
+          color: airfieldColor(a.size),
+        },
+        geometry: { type: 'Point' as const, coordinates: [a.lng, a.lat] },
       })),
   };
 }

@@ -214,7 +214,8 @@
     "telegramOsint": "Telegram OSINT",
     "strategicRisk": "Teplotná mapa strategického rizika",
     "derivedOsint": "Odvodený OSINT (strategické riziko)",
-    "derivedOsintSource": "Experimentálne · predvolene vypnuté"
+    "derivedOsintSource": "Experimentálne · predvolene vypnuté",
+    "airfields": "Letiská"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -987,6 +988,17 @@
     "threat_level_xufhpb": "ÚROVEŇ HROZBY:",
     "critical_1b0qwr4": "KRITICKÁ",
     "high_yjtl1h": "VYSOKÁ",
-    "elevated_1bf67db": "ZVÝŠENÁ"
+    "elevated_1bf67db": "ZVÝŠENÁ",
+    "large_airport_dymj4h": "Veľké letisko",
+    "medium_airport_9tjfzb": "Stredné letisko",
+    "small_airfield_kiu89q": "Malé letisko",
+    "location_1acta7s": "Poloha:",
+    "elevation_3m9nhi": "Nadmorská výška:",
+    "longest_runway_1cmu3y9": "Najdlhšia dráha:",
+    "lighted_xs7286": "osvetlená",
+    "runways_rs9jby": "dráhy",
+    "scheduled_flights_ap2p1d": "Pravidelné lety:",
+    "yes_377mza": "áno",
+    "no_3hof6": "nie"
   }
 }

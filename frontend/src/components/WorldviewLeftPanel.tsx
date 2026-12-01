@@ -45,6 +45,7 @@ import {
   MapPin,
   Truck,
   RefreshCw,
+  PlaneLanding,
 } from 'lucide-react';
 import RoadCorridorLayerControls from '@/components/RoadCorridorLayerControls';
 import { API_BASE } from '@/lib/api';
@@ -115,6 +116,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   fishing_activity: 'fishing_activity',
   sk_roads: 'sk_roads',
   meshcore: 'meshcore_nodes',
+  airfields: 'airfields',
   shodan_overlay: '',
   correlations: 'correlations',
   contradictions: 'correlations',
@@ -197,6 +199,7 @@ const WORLDVIEW_PANEL_DATA_KEYS = [
   'trains',
   'sk_roads',
   'meshcore_nodes',
+  'airfields',
   'malware_threats',
   'scm_suppliers',
   'cyber_threats',
@@ -1140,6 +1143,13 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
           source: 'ADS-B NACp',
           count: data?.gps_jamming?.length || 0,
           icon: Radio,
+        },
+        {
+          id: 'airfields',
+          name: t('layers.airfields'),
+          source: 'OurAirports',
+          count: data?.airfields?.length || 0,
+          icon: PlaneLanding,
         },
       ],
     },

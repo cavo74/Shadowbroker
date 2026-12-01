@@ -92,7 +92,7 @@ from services.fetchers.geo import (  # noqa: F401
 from services.fetchers.prediction_markets import fetch_prediction_markets  # noqa: F401
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
-from services.fetchers.slovakia import fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
+from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.ukraine_alerts import fetch_ukraine_air_raid_alerts  # noqa: F401
 from services.fetchers.meshtastic_map import (
     fetch_meshtastic_nodes,
@@ -893,6 +893,17 @@ def start_scheduler():
         id="meshcore_nodes",
         max_instances=1,
         misfire_grace_time=600,
+    )
+
+    # Airfields (OurAirports CSV, ~13 MB) — daily; also read by the agent channel
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_airfields, "fetch_airfields"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=90),
+        id="airfields",
+        max_instances=1,
+        misfire_grace_time=3600,
     )
 
     # Ukraine air raid alerts — every 2 minutes (time-critical)

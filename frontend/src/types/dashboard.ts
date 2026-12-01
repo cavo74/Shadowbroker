@@ -531,6 +531,29 @@ export interface MeshCoreNode {
   source: string;
 }
 
+// ─── AIRFIELDS ──────────────────────────────────────────────────────────
+
+export interface Airfield {
+  id: string;
+  ident: string;
+  icao: string;
+  iata: string;
+  name: string;
+  size: 'large' | 'medium' | 'small' | string;
+  municipality: string;
+  country: string;
+  lat: number;
+  lng: number;
+  elevation_m?: number | null;
+  scheduled_service?: boolean;
+  runway_length_m?: number | null;
+  runway_surface?: string;
+  runway_lighted?: boolean;
+  runway_count?: number;
+  wikipedia?: string;
+  source: string;
+}
+
 // ─── UAP SIGHTINGS ─────────────────────────────────────────────────────
 
 export interface UAPSighting {
@@ -940,6 +963,7 @@ export interface DashboardData {
   fishing_activity?: FishingEvent[];
   sk_roads?: SkRoadItem[];
   meshcore_nodes?: MeshCoreNode[];
+  airfields?: Airfield[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1328,6 +1352,7 @@ export interface ActiveLayers {
   fishing_activity: boolean;
   sk_roads: boolean;
   meshcore: boolean;
+  airfields: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;

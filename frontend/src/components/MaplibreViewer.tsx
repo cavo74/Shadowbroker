@@ -186,6 +186,7 @@ import {
 } from '@/components/map/MapMarkers';
 import type { DashboardData, Flight, KiwiSDR, MaplibreViewerProps, Scanner, Ship, SigintSignal } from '@/types/dashboard';
 import { useDataKeys } from '@/hooks/useDataStore';
+import { useTx } from '@/i18n';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -193,6 +194,7 @@ import { spreadAlertItems } from '@/utils/alertSpread';
 import {
   applyTelegramAlertAvoidance,
   meshcoreColor,
+  airfieldColor,
   skRoadColor,
   telegramClusterKey,
   telegramClusterNearNewsAlert,
@@ -344,6 +346,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'internet_outages',
   'kiwisdr',
   'meshcore_nodes',
+  'airfields',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -436,6 +439,7 @@ const MaplibreViewer = ({
   onSarAoiDropped,
   sarAoiListVersion,
 }: Omit<MaplibreViewerProps, 'data'>) => {
+  const tx = useTx();
   const coreData = useDataKeys([
     'tracked_flights',
     'commercial_flights',
@@ -1309,6 +1313,7 @@ const MaplibreViewer = ({
   const staticTrains = activeLayers.trains ? data?.trains : undefined;
   const staticSkRoads = activeLayers.sk_roads ? data?.sk_roads : undefined;
   const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
+  const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
   const staticCrowdthreat = activeLayers.crowdthreat ? data?.crowdthreat : undefined;
@@ -1458,6 +1463,7 @@ const MaplibreViewer = ({
       trains: staticTrains,
       skRoads: staticSkRoads,
       meshcoreNodes: staticMeshcoreNodes,
+      airfields: staticAirfields,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
       crowdthreat: staticCrowdthreat,
@@ -1485,6 +1491,7 @@ const MaplibreViewer = ({
       staticTrains,
       staticSkRoads,
       staticMeshcoreNodes,
+      staticAirfields,
       staticUapSightings,
       staticWastewater,
       staticCrowdthreat,
@@ -1513,6 +1520,7 @@ const MaplibreViewer = ({
         trains: activeLayers.trains,
         sk_roads: activeLayers.sk_roads,
         meshcore: activeLayers.meshcore,
+        airfields: activeLayers.airfields,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
         crowdthreat: activeLayers.crowdthreat,
@@ -1540,6 +1548,7 @@ const MaplibreViewer = ({
       activeLayers.trains,
       activeLayers.sk_roads,
       activeLayers.meshcore,
+      activeLayers.airfields,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
       activeLayers.crowdthreat,
@@ -1568,6 +1577,7 @@ const MaplibreViewer = ({
     trainsGeoJSON,
     skRoadsGeoJSON,
     meshcoreGeoJSON,
+    airfieldsGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
     crowdthreatGeoJSON,
@@ -1885,6 +1895,9 @@ const MaplibreViewer = ({
     skRoadsGeoJSON && 'sk-roads-layer',
     meshcoreGeoJSON && 'meshcore-clusters',
     meshcoreGeoJSON && 'meshcore-layer',
+    airfieldsGeoJSON && 'airfields-large',
+    airfieldsGeoJSON && 'airfields-medium',
+    airfieldsGeoJSON && 'airfields-small',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -1979,6 +1992,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'trains', trainsGeoJSON, 60);
   useImperativeSource(mapForHook, 'sk-roads-source', skRoadsGeoJSON, 120);
   useImperativeSource(mapForHook, 'meshcore-source', meshcoreGeoJSON, 120);
+  useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -4853,6 +4867,40 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Airfields (OurAirports): big airports from far out, small strips when zoomed in */}
+        <Source id="airfields-source" type="geojson" data={EMPTY_FC}>
+          {(['large', 'medium', 'small'] as const).map((size) => (
+            <Layer
+              key={size}
+              id={`airfields-${size}`}
+              type="circle"
+              minzoom={size === 'large' ? 2 : size === 'medium' ? 5 : 7}
+              filter={['==', ['get', 'size'], size]}
+              paint={{
+                'circle-color': ['get', 'color'],
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, size === 'large' ? 3 : 2, 10, size === 'small' ? 5 : 7],
+                'circle-stroke-color': '#0b1220',
+                'circle-stroke-width': 1.2,
+                'circle-opacity': 0.9,
+              }}
+            />
+          ))}
+          <Layer
+            id="airfields-codes"
+            type="symbol"
+            minzoom={7}
+            layout={{
+              'text-field': ['get', 'code'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+              'text-allow-overlap': false,
+            }}
+            paint={{ 'text-color': '#bae6fd', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Satellite click popup (with ISS live feed + maneuver alerts) */}
         {selectedEntity?.type === 'satellite' &&
           (() => {
@@ -5146,6 +5194,71 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">
                     Key: <span className="text-white font-mono">{node.public_key.slice(0, 16)}…</span>
                   </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Airfield popup */}
+        {selectedEntity?.type === 'airfield' &&
+          (() => {
+            const apt = data?.airfields?.find((a) => sameEntityId(a.id, selectedEntity.id));
+            if (!apt) return null;
+            const color = airfieldColor(apt.size);
+            const sizeLabel =
+              apt.size === 'large' ? tx('Large airport') : apt.size === 'medium' ? tx('Medium airport') : tx('Small airfield');
+            const codes = [apt.icao, apt.iata].filter(Boolean).join(' / ');
+            return (
+              <Popup
+                longitude={apt.lng}
+                latitude={apt.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {apt.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {sizeLabel}{codes ? ` · ${codes}` : ''}
+                  </div>
+                  {(apt.municipality || apt.country) && (
+                    <div className="map-popup-row">
+                      {tx('Location:')} <span className="text-white">{[apt.municipality, apt.country].filter(Boolean).join(', ')}</span>
+                    </div>
+                  )}
+                  {apt.elevation_m != null && (
+                    <div className="map-popup-row">
+                      {tx('Elevation:')} <span className="text-white">{apt.elevation_m} m</span>
+                    </div>
+                  )}
+                  {apt.runway_length_m != null && (
+                    <div className="map-popup-row">
+                      {tx('Longest runway:')}{' '}
+                      <span className="text-white">
+                        {apt.runway_length_m} m{apt.runway_surface ? ` · ${apt.runway_surface}` : ''}
+                        {apt.runway_lighted ? ` · ${tx('lighted')}` : ''}
+                        {apt.runway_count && apt.runway_count > 1 ? ` · ${apt.runway_count} ${tx('runways')}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  <div className="map-popup-row">
+                    {tx('Scheduled flights:')} <span className="text-white">{apt.scheduled_service ? tx('yes') : tx('no')}</span>
+                  </div>
+                  {apt.wikipedia && (
+                    <div className="map-popup-row">
+                      <a href={apt.wikipedia} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
+                        Wikipedia
+                      </a>
+                    </div>
+                  )}
                 </div>
               </Popup>
             );

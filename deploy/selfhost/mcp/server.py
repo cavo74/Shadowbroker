@@ -227,8 +227,10 @@ server = MCPServer(
         "drones, earthquakes, news and Telegram OSINT. Coordinates are WGS84 decimal degrees; resolve "
         "place names to coordinates yourself (for example Nitra is about 48.31 N, 18.09 E) and call "
         "`nearby`. Use `search_aircraft` / `search_ships` for a known callsign, registration, MMSI or "
-        "name, `entity_details` for one object's full profile and recent track, and `road_conditions` "
-        "for Slovak road closures, roadworks and conditions around a place or along a trip."
+        "name, `entity_details` for one object's full profile and recent track, `road_conditions` "
+        "for Slovak road closures, roadworks and conditions around a place or along a trip, `airports` "
+        "to find airports and airfields, and `airport_traffic` for aircraft landing at, taking off from "
+        "or flying low around an airport."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -561,6 +563,210 @@ async def road_conditions(
         "count": len(out),
         "truncated": len(out) > limit,
         "results": out[:limit],
+    }
+
+
+# --------------------------------------------------------------------------- airports
+
+AirportSize = Literal["large", "medium", "small"]
+FLIGHT_LAYERS = ["commercial_flights", "private_flights", "private_jets", "military_flights", "tracked_flights"]
+_AIRFIELD_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
+_AIRFIELD_TTL_S = 3600
+_SIZE_RANK = {"large": 0, "medium": 1, "small": 2}
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dl = math.radians(lon2 - lon1)
+    x = math.sin(dl) * math.cos(p2)
+    y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return (math.degrees(math.atan2(x, y)) + 360) % 360
+
+
+async def load_airfields() -> list[dict[str, Any]]:
+    """Airfields from the ShadowBroker ``airfields`` layer (OurAirports), cached for an hour."""
+    if _AIRFIELD_CACHE["items"] and time.time() - _AIRFIELD_CACHE["at"] < _AIRFIELD_TTL_S:
+        return _AIRFIELD_CACHE["items"]
+    data = await sb_command("get_layer_slice", {"layers": ["airfields"]})
+    items = (data.get("layers") or {}).get("airfields") or []
+    if items:
+        _AIRFIELD_CACHE.update(at=time.time(), items=items)
+    return items
+
+
+def airfield_summary(apt: dict[str, Any], distance_km: float | None = None) -> dict[str, Any]:
+    out = {
+        "name": apt.get("name"),
+        "icao": apt.get("icao") or apt.get("ident"),
+        "iata": apt.get("iata") or None,
+        "size": apt.get("size"),
+        "municipality": apt.get("municipality"),
+        "country": apt.get("country"),
+        "lat": apt.get("lat"),
+        "lon": apt.get("lng"),
+        "elevation_m": apt.get("elevation_m"),
+        "scheduled_service": apt.get("scheduled_service"),
+        "longest_runway_m": apt.get("runway_length_m"),
+        "runway_surface": apt.get("runway_surface") or None,
+        "runway_lighted": apt.get("runway_lighted"),
+    }
+    if distance_km is not None:
+        out["distance_km"] = round(distance_km, 1)
+    return out
+
+
+def match_airfields(items: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
+    """Exact ICAO/IATA/ident hits first, then name or town matches, bigger airports first."""
+    q = query.strip().lower()
+    if not q:
+        return []
+    exact = [a for a in items if q in {str(a.get(k) or "").lower() for k in ("icao", "iata", "ident")}]
+    if exact:
+        return sorted(exact, key=lambda a: _SIZE_RANK.get(a.get("size"), 3))
+    words = q.split()
+    fuzzy = [
+        a for a in items
+        if all(w in f"{a.get('name', '')} {a.get('municipality', '')}".lower() for w in words)
+    ]
+    return sorted(fuzzy, key=lambda a: (_SIZE_RANK.get(a.get("size"), 3), str(a.get("name"))))
+
+
+@server.tool(annotations=READ_ONLY)
+async def airports(
+    lat: float | None = None,
+    lon: float | None = None,
+    query: str = "",
+    radius_km: float = 50,
+    sizes: list[AirportSize] | None = None,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Find airports and airfields, nearest first, or by name / ICAO / IATA code.
+
+    Give lat+lon for the nearest airfields (e.g. Nitra 48.31, 18.09), or query
+    ("LZIB", "BTS", "Piešťany", "Vienna"). sizes: large, medium, small (default all).
+    Large and medium airports cover the world; small airfields only Slovakia and
+    its neighbourhood. Each result has codes, size, elevation, longest runway and
+    distance_km.
+    """
+    items = await load_airfields()
+    if not items:
+        return {"count": 0, "results": [], "note": "Airfield data is not loaded yet; try again in a few minutes."}
+    wanted = set(sizes or ["large", "medium", "small"])
+    limit = max(1, min(50, int(limit)))
+    if query.strip():
+        found = [a for a in match_airfields(items, query) if a.get("size") in wanted]
+        results = []
+        for a in found[:limit]:
+            dist = haversine_km(lat, lon, a["lat"], a["lng"]) if lat is not None and lon is not None else None
+            results.append(airfield_summary(a, dist))
+        return {"query": query, "count": len(found), "results": results}
+    if lat is None or lon is None:
+        raise ValueError("Give lat and lon, or a query.")
+    radius = max(1.0, min(2000.0, float(radius_km)))
+    near = []
+    for a in items:
+        if a.get("size") not in wanted:
+            continue
+        d = haversine_km(lat, lon, a["lat"], a["lng"])
+        if d <= radius:
+            near.append((d, a))
+    near.sort(key=lambda pair: pair[0])
+    return {
+        "center": {"lat": lat, "lon": lon},
+        "radius_km": radius,
+        "count": len(near),
+        "results": [airfield_summary(a, d) for d, a in near[:limit]],
+    }
+
+
+def _route_code(name: Any) -> str:
+    # Route names look like "BTS: M. R. Stefanik Airport".
+    text = str(name or "")
+    return text.split(":", 1)[0].strip().upper() if ":" in text else ""
+
+
+@server.tool(annotations=READ_ONLY)
+async def airport_traffic(
+    airport: str,
+    radius_km: float = 25,
+    max_altitude_m: float = 3000,
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Aircraft landing at, taking off from or flying low around an airport right now.
+
+    airport: ICAO, IATA or name ("LZIB", "BTS", "Bratislava", "Vienna").
+    radius_km: how far from the airport to look (default 25). max_altitude_m: ignore
+    aircraft above this height (default 3000 m, i.e. approach and climb-out).
+    Each aircraft gets phase: arriving / departing (from the route database when it
+    matches this airport), approaching (low and heading to the field), on_ground, or low_nearby.
+    """
+    items = await load_airfields()
+    candidates = match_airfields(items, airport)
+    if not candidates:
+        return {"airport": airport, "found": False, "note": "No airport matches that name or code."}
+    apt = candidates[0]
+    codes = {str(apt.get(k) or "").upper() for k in ("iata", "icao", "ident")} - {""}
+    radius = max(2.0, min(150.0, float(radius_km)))
+    ceiling = max(100.0, float(max_altitude_m))
+    data = await sb_command("get_layer_slice", {"layers": FLIGHT_LAYERS})
+    layers = data.get("layers") or {}
+    seen: dict[str, dict[str, Any]] = {}
+    for layer in FLIGHT_LAYERS:
+        for f in layers.get(layer) or []:
+            lat, lng = f.get("lat"), f.get("lng")
+            if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)):
+                continue
+            dist = haversine_km(apt["lat"], apt["lng"], lat, lng)
+            if dist > radius:
+                continue
+            alt = f.get("alt")
+            alt = float(alt) if isinstance(alt, (int, float)) else None
+            if alt is not None and alt > ceiling:
+                continue
+            speed = f.get("speed_knots")
+            origin, dest = _route_code(f.get("origin_name")), _route_code(f.get("dest_name"))
+            if dest and dest in codes:
+                phase = "arriving"
+            elif origin and origin in codes:
+                phase = "departing"
+            elif (alt is None or alt < 50) and (not isinstance(speed, (int, float)) or speed < 60):
+                phase = "on_ground"
+            else:
+                heading = f.get("heading")
+                to_field = bearing_deg(lat, lng, apt["lat"], apt["lng"])
+                diff = abs(((heading or 0) - to_field + 180) % 360 - 180) if isinstance(heading, (int, float)) else 180
+                phase = "approaching" if diff < 45 else "low_nearby"
+            key = str(f.get("icao24") or f.get("callsign") or f"{lat},{lng}")
+            seen.setdefault(key, {
+                "callsign": (f.get("callsign") or "").strip() or None,
+                "icao24": f.get("icao24"),
+                "model": f.get("model") or None,
+                "category": layer,
+                "phase": phase,
+                "distance_km": round(dist, 1),
+                "alt_m": round(alt) if alt is not None else None,
+                "alt_ft": round(alt / 0.3048) if alt is not None else None,
+                "speed_knots": speed,
+                "heading_deg": f.get("heading"),
+                "origin": f.get("origin_name") if f.get("origin_name") not in (None, "", "UNKNOWN") else None,
+                "destination": f.get("dest_name") if f.get("dest_name") not in (None, "", "UNKNOWN") else None,
+            })
+    traffic = sorted(seen.values(), key=lambda t: t["distance_km"])
+    return {
+        "airport": airfield_summary(apt),
+        "radius_km": radius,
+        "max_altitude_m": ceiling,
+        "count": len(traffic),
+        "aircraft": traffic[: max(1, min(50, int(limit)))],
+        "note": "Live ADS-B; small aircraft without transponders and aircraft on the ground are often missing.",
     }
 
 

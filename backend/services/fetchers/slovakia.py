@@ -469,3 +469,147 @@ def fetch_meshcore_nodes() -> None:
         latest_data["meshcore_nodes"] = records
     _mark_fresh("meshcore_nodes")
     logger.info("MeshCore: %s nodes in region", len(records))
+
+
+# ---------------------------------------------------------------------------
+# Airfields (OurAirports)
+# ---------------------------------------------------------------------------
+# OurAirports publishes public-domain CSV dumps; the GitHub mirror is the
+# documented download location and is refreshed nightly.
+OURAIRPORTS_AIRPORTS_URL = "https://davidmegginson.github.io/ourairports-data/airports.csv"
+OURAIRPORTS_RUNWAYS_URL = "https://davidmegginson.github.io/ourairports-data/runways.csv"
+
+# Large and medium airports are kept worldwide; small airfields only around
+# the region (its bounding box widened by this many degrees).
+_AIRFIELD_SMALL_MARGIN_DEG = 1.5
+_AIRFIELD_TYPES = {"large_airport": "large", "medium_airport": "medium", "small_airport": "small"}
+_FT_TO_M = 0.3048
+
+
+def _airfield_region(bbox: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    south, west, north, east = bbox
+    m = _AIRFIELD_SMALL_MARGIN_DEG
+    return max(-90.0, south - m), max(-180.0, west - m), min(90.0, north + m), min(180.0, east + m)
+
+
+def _float_or_none(value: str | None) -> float | None:
+    try:
+        return float(value) if value not in (None, "") else None
+    except ValueError:
+        return None
+
+
+def parse_runways(csv_text: str) -> dict[str, dict[str, Any]]:
+    """Longest open runway per airport ident: {ident: {length_m, surface, lighted, count}}."""
+    import csv
+    import io
+
+    best: dict[str, dict[str, Any]] = {}
+    for row in csv.DictReader(io.StringIO(csv_text)):
+        if row.get("closed") == "1":
+            continue
+        ident = row.get("airport_ident") or ""
+        length_ft = _float_or_none(row.get("length_ft"))
+        if not ident:
+            continue
+        entry = best.setdefault(ident, {"length_m": None, "surface": "", "lighted": False, "count": 0})
+        entry["count"] += 1
+        if length_ft is not None and (entry["length_m"] is None or length_ft * _FT_TO_M > entry["length_m"]):
+            entry["length_m"] = round(length_ft * _FT_TO_M)
+            entry["surface"] = (row.get("surface") or "").strip()
+            entry["lighted"] = row.get("lighted") == "1"
+    return best
+
+
+def parse_airfields(
+    csv_text: str,
+    bbox: tuple[float, float, float, float],
+    runways: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """OurAirports rows -> ``airfields`` records (large/medium worldwide, small near the region)."""
+    import csv
+    import io
+
+    region = _airfield_region(bbox)
+    runways = runways or {}
+    records: list[dict[str, Any]] = []
+    for row in csv.DictReader(io.StringIO(csv_text)):
+        size = _AIRFIELD_TYPES.get(row.get("type") or "")
+        if not size:
+            continue
+        lat = _float_or_none(row.get("latitude_deg"))
+        lng = _float_or_none(row.get("longitude_deg"))
+        if lat is None or lng is None:
+            continue
+        if size == "small" and not _in_bbox(lat, lng, region):
+            continue
+        ident = (row.get("ident") or "").strip()
+        icao = (row.get("icao_code") or row.get("gps_code") or "").strip()
+        elevation_ft = _float_or_none(row.get("elevation_ft"))
+        runway = runways.get(ident) or {}
+        records.append(
+            {
+                "id": f"apt-{ident}",
+                "ident": ident,
+                "icao": icao,
+                "iata": (row.get("iata_code") or "").strip(),
+                "name": (row.get("name") or "").strip(),
+                "size": size,
+                "municipality": (row.get("municipality") or "").strip(),
+                "country": (row.get("iso_country") or "").strip(),
+                "lat": round(lat, 5),
+                "lng": round(lng, 5),
+                "elevation_m": round(elevation_ft * _FT_TO_M) if elevation_ft is not None else None,
+                "scheduled_service": row.get("scheduled_service") == "yes",
+                "runway_length_m": runway.get("length_m"),
+                "runway_surface": runway.get("surface", ""),
+                "runway_lighted": bool(runway.get("lighted")),
+                "runway_count": runway.get("count", 0),
+                "wikipedia": (row.get("wikipedia_link") or "").strip(),
+                "source": "OurAirports",
+            }
+        )
+    return records
+
+
+def _fetch_text(url: str, purpose: str) -> str:
+    resp = fetch_with_curl(
+        url,
+        timeout=60,
+        headers={"User-Agent": _user_agent(purpose), "Accept": "text/csv"},
+        follow_redirects=True,
+    )
+    if resp.status_code != 200:
+        raise ConnectionError(f"HTTP {resp.status_code}")
+    return resp.text
+
+
+def fetch_airfields() -> None:
+    """Refresh ``airfields`` from OurAirports.
+
+    Unlike the other regional layers this runs whether or not a browser has
+    the layer on: the data is small, changes slowly and the agent channel
+    (MCP ``airports`` tool) reads it too.
+    """
+    try:
+        airports_csv = _fetch_text(OURAIRPORTS_AIRPORTS_URL, "airfields")
+    except Exception as e:  # noqa: BLE001 — keep the cached airfields
+        logger.warning("Airfields: airports.csv fetch failed, keeping cache: %s", e)
+        return
+    try:
+        runways = parse_runways(_fetch_text(OURAIRPORTS_RUNWAYS_URL, "airfields"))
+    except Exception as e:  # noqa: BLE001 — airfields without runway details
+        logger.warning("Airfields: runways.csv fetch failed: %s", e)
+        runways = {}
+    records = parse_airfields(airports_csv, region_bbox(), runways)
+    del airports_csv, runways
+    if not records:
+        logger.warning("Airfields: parsed no records, keeping cache")
+        return
+    with _data_lock:
+        latest_data["airfields"] = records
+    _mark_fresh("airfields")
+    sizes: dict[str, int] = {}
+    for r in records:
+        sizes[r["size"]] = sizes.get(r["size"], 0) + 1
+    logger.info("Airfields: %s records %s", len(records), sizes)

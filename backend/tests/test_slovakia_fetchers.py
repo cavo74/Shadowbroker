@@ -153,6 +153,65 @@ def test_fetch_meshcore_keeps_cache_on_error(monkeypatch):
         assert latest_data["meshcore_nodes"] == [{"id": "meshcore-cached"}]
 
 
+AIRPORTS_CSV = (
+    '"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country",'
+    '"iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code",'
+    '"home_link","wikipedia_link","keywords"\n'
+    '1,"LZIB","large_airport","M. R. Stefanik Airport",48.17,17.2127,436,"EU","SK","SK-BL","Bratislava",'
+    '"yes","LZIB","BTS","LZIB","","","https://en.wikipedia.org/wiki/BTS",""\n'
+    '2,"LZNI","small_airport","Nitra Airfield",48.2794,18.1328,443,"EU","SK","SK-NI","Nitra",'
+    '"no","","","LZNI","","","",""\n'
+    '3,"XX01","small_airport","Far Strip",40.0,-100.0,1000,"NA","US","US-KS","Nowhere",'
+    '"no","","","XX01","","","",""\n'
+    '4,"LZH1","heliport","Hospital Pad",48.15,17.11,500,"EU","SK","SK-BL","Bratislava",'
+    '"no","","","","","","",""\n'
+    '5,"KJFK","large_airport","John F Kennedy International Airport",40.6398,-73.7789,13,"NA","US",'
+    '"US-NY","New York","yes","KJFK","JFK","KJFK","","","",""\n'
+)
+
+RUNWAYS_CSV = (
+    '"id","airport_ref","airport_ident","length_ft","width_ft","surface","lighted","closed"\n'
+    '1,1,"LZIB",10466,148,"ASP",1,0\n'
+    '2,1,"LZIB",9514,148,"ASP",1,0\n'
+    '3,2,"LZNI",2625,98,"GRS",0,0\n'
+    '4,2,"LZNI",9000,98,"GRS",0,1\n'
+)
+
+
+def test_parse_airfields_keeps_big_airports_worldwide_and_small_ones_near_region():
+    runways = slovakia.parse_runways(RUNWAYS_CSV)
+    records = {r["ident"]: r for r in slovakia.parse_airfields(AIRPORTS_CSV, SK, runways)}
+    assert sorted(records) == ["KJFK", "LZIB", "LZNI"]
+    bts = records["LZIB"]
+    assert bts["iata"] == "BTS" and bts["icao"] == "LZIB" and bts["size"] == "large"
+    assert bts["runway_length_m"] == 3190 and bts["runway_surface"] == "ASP" and bts["runway_lighted"]
+    assert bts["runway_count"] == 2 and bts["elevation_m"] == 133 and bts["scheduled_service"]
+    nitra = records["LZNI"]
+    assert nitra["icao"] == "LZNI" and nitra["size"] == "small"
+    # The closed 9000 ft runway is ignored.
+    assert nitra["runway_length_m"] == 800 and nitra["runway_count"] == 1
+
+
+def test_fetch_airfields_keeps_cache_on_error(monkeypatch):
+    with _data_lock:
+        latest_data["airfields"] = [{"id": "apt-cached"}]
+    monkeypatch.setattr(slovakia, "fetch_with_curl", lambda *a, **k: SimpleNamespace(status_code=503))
+    slovakia.fetch_airfields()
+    with _data_lock:
+        assert latest_data["airfields"] == [{"id": "apt-cached"}]
+
+
+def test_fetch_airfields_stores_records(monkeypatch):
+    def fake(url, **kwargs):
+        text = RUNWAYS_CSV if "runways" in url else AIRPORTS_CSV
+        return SimpleNamespace(status_code=200, text=text)
+
+    monkeypatch.setattr(slovakia, "fetch_with_curl", fake)
+    slovakia.fetch_airfields()
+    with _data_lock:
+        assert sorted(r["ident"] for r in latest_data["airfields"]) == ["KJFK", "LZIB", "LZNI"]
+
+
 def test_windy_fetches_priority_countries_before_global(monkeypatch):
     from services import cctv_pipeline
 

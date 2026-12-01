@@ -57,6 +57,7 @@ class DashboardData(TypedDict, total=False):
     fishing_activity: List[Dict[str, Any]]
     sk_roads: List[Dict[str, Any]]
     meshcore_nodes: List[Dict[str, Any]]
+    airfields: List[Dict[str, Any]]
     satnogs_stations: List[Dict[str, Any]]
     satnogs_observations: List[Dict[str, Any]]
     tinygs_satellites: List[Dict[str, Any]]
@@ -115,6 +116,7 @@ latest_data: DashboardData = {
     "fishing_activity": [],
     "sk_roads": [],
     "meshcore_nodes": [],
+    "airfields": [],
     "satnogs_stations": [],
     "satnogs_observations": [],
     "tinygs_satellites": [],
@@ -489,6 +491,7 @@ active_layers: dict[str, bool] = {
     "fishing_activity": True,
     "sk_roads": True,
     "meshcore": True,
+    "airfields": False,
     "satnogs": True,
     "tinygs": True,
     "ukraine_alerts": True,
