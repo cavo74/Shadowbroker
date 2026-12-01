@@ -99,6 +99,8 @@ import {
   svgRoadWeatherCold,
   svgRoadWeatherWarm,
   svgRoadWeather,
+  svgSpeedCamera,
+  svgPolice,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -1125,6 +1127,8 @@ const MaplibreViewer = ({
       loadImg('svgRoadWeatherCold', svgRoadWeatherCold);
       loadImg('svgRoadWeatherWarm', svgRoadWeatherWarm);
       loadImg('svgRoadWeather', svgRoadWeather);
+      loadImg('svgSpeedCamera', svgSpeedCamera);
+      loadImg('svgPolice', svgPolice);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1922,6 +1926,7 @@ const MaplibreViewer = ({
     skRoadsGeoJSON && 'sk-roads-situations',
     skRoadsGeoJSON && 'sk-roads-conditions',
     skRoadsGeoJSON && 'sk-roads-weather',
+    skRoadsGeoJSON && 'sk-roads-osm',
     meshcoreGeoJSON && 'meshcore-clusters',
     meshcoreGeoJSON && 'meshcore-layer',
     meshcoreGeoJSON && 'meshcore-repeaters',
@@ -4819,7 +4824,7 @@ const MaplibreViewer = ({
             id="sk-roads-layer"
             type="circle"
             minzoom={5}
-            filter={['match', ['get', 'kind'], ['situation', 'condition', 'weather'], false, true]}
+            filter={['match', ['get', 'kind'], ['situation', 'condition', 'weather', 'speed_camera', 'police'], false, true]}
             layout={{ 'circle-sort-key': ['get', 'sortKey'] }}
             paint={{
               'circle-color': ['get', 'color'],
@@ -4885,6 +4890,19 @@ const MaplibreViewer = ({
               ],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 10, 0.55, 13, 0.75],
               'icon-allow-overlap': true,
+            }}
+          />
+          {/* OpenStreetMap speed cameras and police stations (zoomed in only; ~1,100 points) */}
+          <Layer
+            id="sk-roads-osm"
+            type="symbol"
+            minzoom={8}
+            filter={['match', ['get', 'kind'], ['speed_camera', 'police'], true, false]}
+            layout={{
+              'icon-image': ['match', ['get', 'kind'], 'speed_camera', 'svgSpeedCamera', 'svgPolice'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 12, 0.6, 15, 0.75],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['match', ['get', 'kind'], 'speed_camera', 0, 1],
             }}
           />
           <Layer

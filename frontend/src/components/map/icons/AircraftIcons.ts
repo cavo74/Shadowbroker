@@ -671,3 +671,11 @@ export const svgRoadWeatherWarm = mapBadge(
 export const svgRoadWeather = mapBadge(
   '<circle cx="16" cy="16" r="13.5" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#94a3b8"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#94a3b8"/>',
 );
+
+// OSM speed cameras and police stations.
+export const svgSpeedCamera = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#facc15" stroke="#111827" stroke-width="2"/><rect x="7.5" y="12" width="13" height="9" rx="1.6" fill="#111827"/><path d="M20.5 15 L25 12.5 V20.5 L20.5 18 Z" fill="#111827"/><circle cx="12" cy="16.5" r="2.2" fill="#facc15"/><rect x="10" y="10" width="4" height="2.4" rx="0.6" fill="#111827"/>',
+);
+export const svgPolice = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/><path d="M16 7 L23.5 9.8 V15.5 C23.5 20 20.3 23.3 16 25 C11.7 23.3 8.5 20 8.5 15.5 V9.8 Z" fill="#ffffff"/><path d="M16 11.2 L17.3 14.1 L20.4 14.4 L18.1 16.5 L18.8 19.6 L16 18 L13.2 19.6 L13.9 16.5 L11.6 14.4 L14.7 14.1 Z" fill="#1d4ed8"/>',
+);

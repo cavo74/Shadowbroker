@@ -144,6 +144,30 @@ def test_fetch_sk_roads_keeps_cached_ssc_records_when_ssc_fails(monkeypatch):
     assert ids == ["osm-node-1", "ssc-situation-old"]
 
 
+def test_osm_points_fall_back_to_mirror_then_disk_cache(monkeypatch, tmp_path):
+    monkeypatch.setattr(slovakia, "_OSM_CACHE_FILE", tmp_path / "osm.json")
+    monkeypatch.setattr(slovakia, "_osm_cache", {"fetched_at": 0.0, "items": []})
+    calls = []
+    element = {"type": "node", "id": 7, "lat": 48.3, "lon": 18.1, "tags": {"highway": "speed_camera"}}
+
+    def fake(url, **kwargs):
+        calls.append(url.split("?")[0])
+        if url.startswith(slovakia.OVERPASS_URLS[0]):
+            return SimpleNamespace(status_code=502)
+        return SimpleNamespace(status_code=200, json=lambda: {"elements": [element]})
+
+    monkeypatch.setattr(slovakia, "fetch_with_curl", fake)
+    items = slovakia.fetch_osm_road_points(SK)
+    assert [i["id"] for i in items] == ["osm-node-7"]
+    assert calls == list(slovakia.OVERPASS_URLS)
+
+    # After a restart with every instance down, the on-disk copy is served.
+    monkeypatch.setattr(slovakia, "_osm_cache", {"fetched_at": 0.0, "items": []})
+    monkeypatch.setattr(slovakia, "_OSM_REFRESH_S", 0)
+    monkeypatch.setattr(slovakia, "fetch_with_curl", lambda *a, **k: SimpleNamespace(status_code=502))
+    assert [i["id"] for i in slovakia.fetch_osm_road_points(SK)] == ["osm-node-7"]
+
+
 def test_fetch_meshcore_keeps_cache_on_error(monkeypatch):
     with _data_lock:
         latest_data["meshcore_nodes"] = [{"id": "meshcore-cached"}]

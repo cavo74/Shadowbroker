@@ -22,6 +22,7 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -33,12 +34,17 @@ logger = logging.getLogger(__name__)
 SSC_MAP_URL = "https://www.zjazdnost.sk/map/view.html"
 MESHCORE_NODES_URL = "https://map.meshcore.io/api/v1/nodes"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# Tried in order; the main instance often answers 502 under load.
+OVERPASS_URLS = (OVERPASS_URL, "https://maps.mail.ru/osm/tools/overpass/api/interpreter")
 
 # south, west, north, east — Slovakia with a small margin.
 _DEFAULT_BBOX = (47.70, 16.80, 49.65, 22.60)
 
 _OSM_REFRESH_S = 24 * 60 * 60
 _osm_cache: dict[str, Any] = {"fetched_at": 0.0, "items": []}
+# Survives restarts so a failing Overpass does not empty the layer (backend_data volume).
+_OSM_CACHE_FILE = Path(__file__).resolve().parents[2] / "data" / "sk_osm_points.json"
+_OSM_STALE_MAX_S = 14 * 24 * 60 * 60
 
 
 def _user_agent(purpose: str) -> str:
@@ -321,22 +327,57 @@ def parse_osm_elements(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return records
 
 
+def _load_osm_cache_file() -> None:
+    if _osm_cache["items"]:
+        return
+    try:
+        data = json.loads(_OSM_CACHE_FILE.read_text(encoding="utf-8"))
+        if isinstance(data.get("items"), list):
+            _osm_cache.update(fetched_at=float(data.get("fetched_at") or 0), items=data["items"])
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def _save_osm_cache_file() -> None:
+    try:
+        _OSM_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _OSM_CACHE_FILE.write_text(json.dumps(_osm_cache), encoding="utf-8")
+    except OSError as e:
+        logger.warning("SK roads: could not save OSM cache: %s", e)
+
+
 def fetch_osm_road_points(bbox: tuple[float, float, float, float]) -> list[dict[str, Any]]:
-    """Static OSM points, refreshed once a day (Overpass is a shared service)."""
+    """Static OSM points, refreshed once a day (Overpass is a shared service).
+
+    Tries each Overpass instance in turn; when all fail, serves the last
+    good result (kept on disk) for up to two weeks.
+    """
+    _load_osm_cache_file()
     now = time.time()
     if _osm_cache["items"] and now - _osm_cache["fetched_at"] < _OSM_REFRESH_S:
         return list(_osm_cache["items"])
     query = quote(build_osm_query(bbox), safe="")
-    resp = fetch_with_curl(
-        f"{OVERPASS_URL}?data={query}",
-        timeout=90,
-        headers={"User-Agent": _user_agent("sk-roads-osm"), "Accept": "application/json"},
-    )
-    if resp.status_code != 200:
-        raise ConnectionError(f"Overpass HTTP {resp.status_code}")
-    items = parse_osm_elements(resp.json().get("elements") or [])
-    _osm_cache.update(fetched_at=now, items=items)
-    return list(items)
+    errors: list[str] = []
+    for base in OVERPASS_URLS:
+        try:
+            resp = fetch_with_curl(
+                f"{base}?data={query}",
+                timeout=90,
+                headers={"User-Agent": _user_agent("sk-roads-osm"), "Accept": "application/json"},
+            )
+            if resp.status_code != 200:
+                raise ConnectionError(f"HTTP {resp.status_code}")
+            items = parse_osm_elements(resp.json().get("elements") or [])
+        except Exception as e:  # noqa: BLE001 — try the next instance
+            errors.append(f"{base}: {e}")
+            continue
+        _osm_cache.update(fetched_at=now, items=items)
+        _save_osm_cache_file()
+        return list(items)
+    if _osm_cache["items"] and now - _osm_cache["fetched_at"] < _OSM_STALE_MAX_S:
+        logger.warning("SK roads: Overpass unavailable, serving cached OSM points (%s)", "; ".join(errors))
+        return list(_osm_cache["items"])
+    raise ConnectionError("Overpass unavailable: " + "; ".join(errors))
 
 
 def fetch_sk_roads() -> None:
