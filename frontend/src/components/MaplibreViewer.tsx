@@ -93,6 +93,12 @@ import {
   svgRoadWorks,
   svgRoadDetour,
   svgMeshRepeater,
+  svgRoadWet,
+  svgRoadSnow,
+  svgRoadIce,
+  svgRoadWeatherCold,
+  svgRoadWeatherWarm,
+  svgRoadWeather,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -1113,6 +1119,12 @@ const MaplibreViewer = ({
       loadImg('svgRoadWorks', svgRoadWorks);
       loadImg('svgRoadDetour', svgRoadDetour);
       loadImg('svgMeshRepeater', svgMeshRepeater);
+      loadImg('svgRoadWet', svgRoadWet);
+      loadImg('svgRoadSnow', svgRoadSnow);
+      loadImg('svgRoadIce', svgRoadIce);
+      loadImg('svgRoadWeatherCold', svgRoadWeatherCold);
+      loadImg('svgRoadWeatherWarm', svgRoadWeatherWarm);
+      loadImg('svgRoadWeather', svgRoadWeather);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1908,6 +1920,8 @@ const MaplibreViewer = ({
     trainsGeoJSON && 'trains-layer',
     skRoadsGeoJSON && 'sk-roads-layer',
     skRoadsGeoJSON && 'sk-roads-situations',
+    skRoadsGeoJSON && 'sk-roads-conditions',
+    skRoadsGeoJSON && 'sk-roads-weather',
     meshcoreGeoJSON && 'meshcore-clusters',
     meshcoreGeoJSON && 'meshcore-layer',
     meshcoreGeoJSON && 'meshcore-repeaters',
@@ -4805,7 +4819,7 @@ const MaplibreViewer = ({
             id="sk-roads-layer"
             type="circle"
             minzoom={5}
-            filter={['!=', ['get', 'kind'], 'situation']}
+            filter={['match', ['get', 'kind'], ['situation', 'condition', 'weather'], false, true]}
             layout={{ 'circle-sort-key': ['get', 'sortKey'] }}
             paint={{
               'circle-color': ['get', 'color'],
@@ -4838,6 +4852,41 @@ const MaplibreViewer = ({
               'symbol-sort-key': ['match', ['get', 'subtype'], 'closure', 0, 'detour', 2, 1],
             }}
           />
+          {/* Road surface: wet (drop), snow (flake), ice (warning sign) */}
+          <Layer
+            id="sk-roads-conditions"
+            type="symbol"
+            minzoom={5}
+            filter={['==', ['get', 'kind'], 'condition']}
+            layout={{
+              'icon-image': [
+                'match', ['get', 'severity'],
+                'critical', 'svgRoadIce',
+                'warning', 'svgRoadSnow',
+                'svgRoadWet',
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.35, 9, 0.55, 13, 0.8],
+              'icon-allow-overlap': true,
+              'symbol-sort-key': ['match', ['get', 'severity'], 'critical', 0, 'warning', 1, 2],
+            }}
+          />
+          {/* Road weather stations */}
+          <Layer
+            id="sk-roads-weather"
+            type="symbol"
+            minzoom={6}
+            filter={['==', ['get', 'kind'], 'weather']}
+            layout={{
+              'icon-image': [
+                'case',
+                ['!', ['has', 'temp']], 'svgRoadWeather',
+                ['<=', ['get', 'temp'], 0], 'svgRoadWeatherCold',
+                'svgRoadWeatherWarm',
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 10, 0.55, 13, 0.75],
+              'icon-allow-overlap': true,
+            }}
+          />
           <Layer
             id="sk-roads-label"
             type="symbol"
@@ -4846,7 +4895,7 @@ const MaplibreViewer = ({
               'text-field': ['get', 'label'],
               'text-font': ['Noto Sans Bold'],
               'text-size': 10,
-              'text-offset': [0, 1.1],
+              'text-offset': [0, 1.4],
               'text-anchor': 'top',
               'text-allow-overlap': false,
             }}

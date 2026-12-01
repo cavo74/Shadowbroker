@@ -42,7 +42,8 @@ describe('buildSkRoadsGeoJSON', () => {
       sortKey: 3,
     });
     expect(closure.geometry).toEqual({ type: 'Point', coordinates: [18.08, 48.3] });
-    expect(weather.properties).toMatchObject({ label: '-3°', color: '#22d3ee' });
+    expect(weather.properties).toMatchObject({ label: '-3°', color: '#22d3ee', temp: -3 });
+    expect(camera.properties).not.toHaveProperty('temp');
     expect(camera.properties).toMatchObject({ color: '#facc15', sortKey: 1 });
   });
 

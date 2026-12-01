@@ -649,3 +649,25 @@ export const svgRoadDetour = mapBadge(
 export const svgMeshRepeater = mapBadge(
   '<circle cx="16" cy="16" r="14.5" fill="#022c22" fill-opacity="0.9" stroke="#10b981" stroke-width="2"/><path d="M11.8 25.5 L16 13 L20.2 25.5 M13.2 21.5 H18.8" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="11" r="2" fill="#10b981"/><path d="M11.6 6.6 a6.2 6.2 0 0 0 0 8.8 M20.4 6.6 a6.2 6.2 0 0 1 0 8.8" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round"/>',
 );
+
+// Road surface conditions: wet, snow, ice.
+export const svgRoadWet = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/><path d="M16 7.5 C16 7.5 10.5 14.5 10.5 18.5 a5.5 5.5 0 0 0 11 0 C21.5 14.5 16 7.5 16 7.5 Z" fill="#7dd3fc"/>',
+);
+export const svgRoadSnow = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#2e1065" stroke="#a78bfa" stroke-width="2"/><path d="M16 7.5 V24.5 M8.6 11.75 L23.4 20.25 M8.6 20.25 L23.4 11.75 M13.6 9 L16 11 L18.4 9 M13.6 23 L16 21 L18.4 23 M8.9 15 L11.6 14.2 L10.9 11.4 M23.1 17 L20.4 17.8 L21.1 20.6 M8.9 17 L11.6 17.8 L10.9 20.6 M23.1 15 L20.4 14.2 L21.1 11.4" fill="none" stroke="#ede9fe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+export const svgRoadIce = mapBadge(
+  '<path d="M16 3.5 L29.5 27.5 H2.5 Z" fill="#ffffff" stroke="#dc2626" stroke-width="2.8" stroke-linejoin="round"/><path d="M16 13 V25 M10.8 16 L21.2 22 M10.8 22 L21.2 16 M14.2 14 L16 15.4 L17.8 14 M14.2 24 L16 22.6 L17.8 24" fill="none" stroke="#111827" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+
+// Road weather stations: thermometer, cyan at or below 0 °C, orange above, grey without a reading.
+export const svgRoadWeatherCold = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#083344" stroke="#22d3ee" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#22d3ee"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#22d3ee"/>',
+);
+export const svgRoadWeatherWarm = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#431407" stroke="#fb923c" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#fb923c"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#fb923c"/>',
+);
+export const svgRoadWeather = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#94a3b8"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#94a3b8"/>',
+);

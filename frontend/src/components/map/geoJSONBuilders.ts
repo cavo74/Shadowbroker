@@ -1373,6 +1373,7 @@ export function buildSkRoadsGeoJSON(items: SkRoadItem[] | undefined): FC {
           name: r.title,
           kind: r.kind,
           subtype: r.subtype ?? '',
+          ...(r.kind === 'weather' && r.temperature_c != null ? { temp: r.temperature_c } : {}),
           severity: r.severity,
           color: skRoadColor(r),
           radius: SK_ROAD_RADIUS[r.kind] ?? 4,
