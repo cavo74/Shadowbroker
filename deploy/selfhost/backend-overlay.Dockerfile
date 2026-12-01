@@ -19,5 +19,7 @@ COPY --chown=1001:0 backend/services/layer_enable_refresh.py /app/services/layer
 COPY --chown=1001:0 backend/services/fetchers/_store.py /app/services/fetchers/_store.py
 COPY --chown=1001:0 backend/services/fetchers/slovakia.py /app/services/fetchers/slovakia.py
 COPY --chown=1001:0 backend/services/telegram_translate.py /app/services/telegram_translate.py
+COPY --chown=1001:0 backend/services/fetchers/news.py /app/services/fetchers/news.py
+COPY --chown=1001:0 backend/config/news_feeds.json /app/config/news_feeds.json
 RUN python -c "import compileall, sys; sys.exit(not compileall.compile_dir('/app/services', quiet=1) or not compileall.compile_dir('/app/routers', quiet=1))"
 USER backenduser
