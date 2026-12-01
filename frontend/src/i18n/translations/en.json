@@ -215,7 +215,8 @@
     "strategicRisk": "Strategic Risk Heatmap",
     "derivedOsint": "Derived OSINT (Strategic Risk)",
     "derivedOsintSource": "Experimental · off by default",
-    "airfields": "Airfields"
+    "airfields": "Airfields",
+    "railStations": "Rail stations"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",

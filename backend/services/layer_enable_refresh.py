@@ -25,6 +25,7 @@ _SLOW_LAYER_KEYS: frozenset[str] = frozenset(
         "sk_roads",
         "meshcore",
         "airfields",
+        "rail_stations",
         "uap_sightings",
         "malware_c2",
         "cyber_threats",
@@ -110,6 +111,14 @@ def _slow_fetch(key: str) -> None:
 
         fetch_meshcore_nodes()
         logger.info("MeshCore nodes loaded (layer enabled)")
+        return
+    if key == "rail_stations":
+        from services.fetchers._store import latest_data
+        from services.fetchers.sk_rail import fetch_rail_stations
+
+        if not latest_data.get("rail_stations"):
+            fetch_rail_stations()
+            logger.info("Rail stations loaded (layer enabled)")
         return
     if key == "airfields":
         from services.fetchers._store import latest_data

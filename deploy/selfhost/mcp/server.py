@@ -31,6 +31,8 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx2 as httpx
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import uvicorn
 from pydantic import AnyUrl
 from starlette.requests import Request
@@ -229,8 +231,9 @@ server = MCPServer(
         "`nearby`. Use `search_aircraft` / `search_ships` for a known callsign, registration, MMSI or "
         "name, `entity_details` for one object's full profile and recent track, `road_conditions` "
         "for Slovak road closures, roadworks and conditions around a place or along a trip, `airports` "
-        "to find airports and airfields, and `airport_traffic` for aircraft landing at, taking off from "
-        "or flying low around an airport."
+        "to find airports and airfields, `airport_traffic` for aircraft landing at, taking off from "
+        "or flying low around an airport, and `train_departures` / `train_connections` for train "
+        "timetables and journeys in Slovakia and across Europe."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -768,6 +771,164 @@ async def airport_traffic(
         "aircraft": traffic[: max(1, min(50, int(limit)))],
         "note": "Live ADS-B; small aircraft without transponders and aircraft on the ground are often missing.",
     }
+
+
+# --------------------------------------------------------------------------- trains (Transitous)
+# Transitous (transitous.org) is a community-run, MOTIS-based journey planner
+# over open timetables from across Europe, including the ŽSR GTFS feed. Free
+# for light non-commercial use; keep requests small.
+TRANSITOUS_URL = os.environ.get("TRANSITOUS_URL", "https://api.transitous.org/api/v1")
+LOCAL_TZ = ZoneInfo("Europe/Bratislava")
+RAIL_MODES = {"RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "SUBURBAN", "METRO"}
+transit_http = httpx.AsyncClient(
+    timeout=30, headers={"User-Agent": "shadowbroker-mcp/1 (self-hosted, personal use)"}
+)
+
+
+async def transitous(path: str, params: dict[str, Any]) -> Any:
+    resp = await transit_http.get(f"{TRANSITOUS_URL}/{path}", params=params)
+    if resp.status_code != 200:
+        raise RuntimeError(f"Transitous returned {resp.status_code}: {resp.text[:200]}")
+    return resp.json()
+
+
+def parse_when(when: str) -> datetime | None:
+    """'' (now), 'HH:MM' (today, or tomorrow if already past), 'YYYY-MM-DD HH:MM' or ISO 8601; local Slovak time."""
+    text = (when or "").strip()
+    if not text:
+        return None
+    now = datetime.now(LOCAL_TZ)
+    for fmt in ("%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d.%m.%Y %H:%M"):
+        try:
+            parsed = datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+        if fmt == "%H:%M":
+            out = now.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
+            return out + timedelta(days=1) if out < now - timedelta(minutes=30) else out
+        return parsed.replace(tzinfo=LOCAL_TZ)
+    out = datetime.fromisoformat(text)
+    return out if out.tzinfo else out.replace(tzinfo=LOCAL_TZ)
+
+
+def local_time(iso: str | None, tz: str | None = None) -> str | None:
+    """'HH:MM' in the stop's own time zone (with the date when it is not today)."""
+    if not iso:
+        return None
+    zone = ZoneInfo(tz) if tz else LOCAL_TZ
+    t = datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(zone)
+    today = datetime.now(zone).date()
+    return t.strftime("%H:%M") if t.date() == today else t.strftime("%Y-%m-%d %H:%M")
+
+
+def delay_min(scheduled: str | None, actual: str | None) -> int | None:
+    if not scheduled or not actual:
+        return None
+    a = datetime.fromisoformat(actual.replace("Z", "+00:00"))
+    s_ = datetime.fromisoformat(scheduled.replace("Z", "+00:00"))
+    return round((a - s_).total_seconds() / 60)
+
+
+async def find_stop(name: str) -> dict[str, Any]:
+    hits = await transitous("geocode", {"text": name, "type": "STOP"})
+    if not hits:
+        raise ValueError(f"No station matches {name!r}.")
+    # Prefer an exact name match, otherwise the first (best-ranked) hit.
+    exact = [h for h in hits if str(h.get("name", "")).lower() == name.strip().lower()]
+    return (exact or hits)[0]
+
+
+def leg_summary(leg: dict[str, Any]) -> dict[str, Any]:
+    frm, to = leg.get("from", {}), leg.get("to", {})
+    return {
+        "train": leg.get("routeShortName") or leg.get("displayName") or leg.get("mode"),
+        "mode": leg.get("mode"),
+        "operator": leg.get("agencyName"),
+        "direction": leg.get("headsign"),
+        "from": frm.get("name"),
+        "departure": local_time(frm.get("departure") or leg.get("startTime"), frm.get("tz")),
+        "departure_track": frm.get("track") or frm.get("scheduledTrack"),
+        "to": to.get("name"),
+        "arrival": local_time(to.get("arrival") or leg.get("endTime"), to.get("tz")),
+        "arrival_track": to.get("track") or to.get("scheduledTrack"),
+        "delay_min": delay_min(leg.get("scheduledStartTime"), leg.get("startTime")) if leg.get("realTime") else None,
+    }
+
+
+@server.tool(annotations=READ_ONLY)
+async def train_departures(station: str, when: str = "", limit: int = 10, include_buses: bool = False) -> dict[str, Any]:
+    """Departures from a railway station in Slovakia or anywhere in Europe.
+
+    station: name ("Nitra", "Bratislava hl.st.", "Wien Hauptbahnhof", "Praha hl.n.").
+    when: "" for now, "HH:MM", or "YYYY-MM-DD HH:MM" (Slovak local time).
+    Times are in the station's local time; delay_min is set only where the
+    operator publishes live data (Slovak trains are timetable-only).
+    """
+    stop = await find_stop(station)
+    params: dict[str, Any] = {"stopId": stop["id"], "n": max(1, min(40, int(limit))) * (1 if include_buses else 3)}
+    at = parse_when(when)
+    if at:
+        params["time"] = at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    data = await transitous("stoptimes", params)
+    out = []
+    for st in data.get("stopTimes", []):
+        if not include_buses and st.get("mode") not in RAIL_MODES:
+            continue
+        place = st.get("place", {})
+        out.append({
+            "time": local_time(place.get("scheduledDeparture") or place.get("departure"), place.get("tz")),
+            "expected": local_time(place.get("departure"), place.get("tz")) if st.get("realTime") else None,
+            "delay_min": delay_min(place.get("scheduledDeparture"), place.get("departure")) if st.get("realTime") else None,
+            "train": st.get("routeShortName") or st.get("displayName"),
+            "direction": st.get("headsign"),
+            "operator": st.get("agencyName"),
+            "track": place.get("track") or place.get("scheduledTrack"),
+            "cancelled": bool(place.get("cancelled")),
+        })
+        if len(out) >= limit:
+            break
+    return {"station": stop.get("name"), "country": stop.get("country"), "count": len(out), "departures": out,
+            "source": "Transitous (open European timetables)"}
+
+
+@server.tool(annotations=READ_ONLY)
+async def train_connections(
+    from_station: str,
+    to_station: str,
+    when: str = "",
+    arrive_by: bool = False,
+    limit: int = 3,
+    include_buses: bool = False,
+) -> dict[str, Any]:
+    """Train journeys between two stations in Slovakia or across Europe, with transfers.
+
+    when: "" for now, "HH:MM" or "YYYY-MM-DD HH:MM" (Slovak local time);
+    arrive_by=true treats it as the latest arrival. Each journey lists its legs
+    (train, platforms, times in local time of each station) and the number of transfers.
+    """
+    a, b = await find_stop(from_station), await find_stop(to_station)
+    params: dict[str, Any] = {"fromPlace": a["id"], "toPlace": b["id"], "numItineraries": max(1, min(6, int(limit)))}
+    if not include_buses:
+        params["transitModes"] = "RAIL"
+    at = parse_when(when)
+    if at:
+        params["time"] = at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        params["arriveBy"] = "true" if arrive_by else "false"
+    data = await transitous("plan", params)
+    journeys = []
+    for it in data.get("itineraries", [])[: params["numItineraries"]]:
+        legs = [leg_summary(l) for l in it.get("legs", []) if l.get("mode") != "WALK"]
+        if not legs:
+            continue
+        journeys.append({
+            "departure": legs[0]["departure"],
+            "arrival": legs[-1]["arrival"],
+            "duration_min": round((it.get("duration") or 0) / 60),
+            "transfers": it.get("transfers"),
+            "legs": legs,
+        })
+    return {"from": a.get("name"), "to": b.get("name"), "count": len(journeys), "journeys": journeys,
+            "source": "Transitous (open European timetables)"}
 
 
 @server.tool(annotations=READ_ONLY)

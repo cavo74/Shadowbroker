@@ -93,6 +93,7 @@ from services.fetchers.prediction_markets import fetch_prediction_markets  # noq
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
+from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
 from services.fetchers.ukraine_alerts import fetch_ukraine_air_raid_alerts  # noqa: F401
 from services.fetchers.meshtastic_map import (
     fetch_meshtastic_nodes,
@@ -904,6 +905,17 @@ def start_scheduler():
         id="airfields",
         max_instances=1,
         misfire_grace_time=3600,
+    )
+
+    # Slovak rail stations + next departures from the ŽSR GTFS timetable — every 2 minutes
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_rail_stations, "fetch_rail_stations"),
+        "interval",
+        minutes=2,
+        next_run_time=datetime.utcnow() + timedelta(seconds=30),
+        id="rail_stations",
+        max_instances=1,
+        misfire_grace_time=120,
     )
 
     # Ukraine air raid alerts — every 2 minutes (time-critical)

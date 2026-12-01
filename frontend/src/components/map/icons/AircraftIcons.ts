@@ -679,3 +679,8 @@ export const svgSpeedCamera = mapBadge(
 export const svgPolice = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/><path d="M16 7 L23.5 9.8 V15.5 C23.5 20 20.3 23.3 16 25 C11.7 23.3 8.5 20 8.5 15.5 V9.8 Z" fill="#ffffff"/><path d="M16 11.2 L17.3 14.1 L20.4 14.4 L18.1 16.5 L18.8 19.6 L16 18 L13.2 19.6 L13.9 16.5 L11.6 14.4 L14.7 14.1 Z" fill="#1d4ed8"/>',
 );
+
+// Rail stations (ŽSR GTFS).
+export const svgRailStation = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#0f172a" stroke="#f97316" stroke-width="2"/><rect x="10" y="7.5" width="12" height="13" rx="3" fill="#f97316"/><rect x="12" y="10" width="8" height="4.5" rx="1" fill="#0f172a"/><circle cx="13" cy="17.6" r="1.2" fill="#0f172a"/><circle cx="19" cy="17.6" r="1.2" fill="#0f172a"/><path d="M12 21 L9.5 25 M20 21 L22.5 25 M10.7 23.2 H21.3" stroke="#f97316" stroke-width="1.6" stroke-linecap="round"/>',
+);

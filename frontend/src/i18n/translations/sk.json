@@ -215,7 +215,8 @@
     "strategicRisk": "Teplotná mapa strategického rizika",
     "derivedOsint": "Odvodený OSINT (strategické riziko)",
     "derivedOsintSource": "Experimentálne · predvolene vypnuté",
-    "airfields": "Letiská"
+    "airfields": "Letiská",
+    "railStations": "Železničné stanice"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1002,6 +1003,11 @@
     "no_3hof6": "nie",
     "connection_lost_reconnecting_uhesco": "Spojenie sa prerušilo, znova pripájam…",
     "attempt_jaz16s": "pokus",
-    "if_the_link_drops_this_tab_reconnects_by_itself__10jqyj4": "Keď spojenie vypadne, táto karta sa znova pripojí sama. Najprv zavri appku MeshCore na telefóne, inak si rádio zoberie späť."
+    "if_the_link_drops_this_tab_reconnects_by_itself__10jqyj4": "Keď spojenie vypadne, táto karta sa znova pripojí sama. Najprv zavri appku MeshCore na telefóne, inak si rádio zoberie späť.",
+    "rail_station_13daecv": "Železničná stanica",
+    "trains_today_19secvr": "vlakov dnes",
+    "no_departures_in_the_next_3_hours_9xxo16": "V najbližších 3 hodinách žiadne odchody.",
+    "from_the_timetable_without_delays_1nwfs8x": "Podľa cestovného poriadku, bez meškaní.",
+    "position_from_the_timetable_without_delays_btag8m": "Poloha podľa cestovného poriadku, bez meškaní."
   }
 }

@@ -117,6 +117,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   sk_roads: 'sk_roads',
   meshcore: 'meshcore_nodes',
   airfields: 'airfields',
+  rail_stations: 'rail_stations',
   shodan_overlay: '',
   correlations: 'correlations',
   contradictions: 'correlations',
@@ -200,6 +201,7 @@ const WORLDVIEW_PANEL_DATA_KEYS = [
   'sk_roads',
   'meshcore_nodes',
   'airfields',
+  'rail_stations',
   'malware_threats',
   'scm_suppliers',
   'cyber_threats',
@@ -1398,8 +1400,15 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'trains',
           name: t('layers.trains'),
-          source: 'Amtraker + DigiTraffic',
+          source: 'Amtraker + DigiTraffic + ŽSR',
           count: data?.trains?.length || 0,
+          icon: TrainFront,
+        },
+        {
+          id: 'rail_stations',
+          name: t('layers.railStations'),
+          source: 'ŽSR GTFS',
+          count: data?.rail_stations?.length || 0,
           icon: TrainFront,
         },
         {

@@ -20,6 +20,7 @@ import {
   buildSkRoadsGeoJSON,
   buildMeshcoreGeoJSON,
   buildAirfieldsGeoJSON,
+  buildRailStationsGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
   buildUapSightingsGeoJSON,
@@ -48,6 +49,7 @@ import type {
   SkRoadItem,
   MeshCoreNode,
   Airfield,
+  RailStation,
   UAPSighting,
   WastewaterPlant,
   VIIRSChangeNode,
@@ -81,6 +83,7 @@ export type StaticMapLayersDataPayload = {
   skRoads?: SkRoadItem[];
   meshcoreNodes?: MeshCoreNode[];
   airfields?: Airfield[];
+  railStations?: RailStation[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
   crowdthreat?: CrowdThreatItem[];
@@ -119,6 +122,7 @@ export type StaticMapLayersBuildPayload = {
     sk_roads: boolean;
     meshcore: boolean;
     airfields: boolean;
+    rail_stations: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
     crowdthreat: boolean;
@@ -148,6 +152,7 @@ export type StaticMapLayersResult = {
   skRoadsGeoJSON: FC;
   meshcoreGeoJSON: FC;
   airfieldsGeoJSON: FC;
+  railStationsGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
   crowdthreatGeoJSON: FC;
@@ -225,6 +230,7 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
     skRoadsGeoJSON: payload.activeLayers.sk_roads ? buildSkRoadsGeoJSON(staticData.skRoads) : null,
     meshcoreGeoJSON: payload.activeLayers.meshcore ? buildMeshcoreGeoJSON(staticData.meshcoreNodes) : null,
     airfieldsGeoJSON: payload.activeLayers.airfields ? buildAirfieldsGeoJSON(staticData.airfields) : null,
+    railStationsGeoJSON: payload.activeLayers.rail_stations ? buildRailStationsGeoJSON(staticData.railStations) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,
     crowdthreatGeoJSON: payload.activeLayers.crowdthreat ? buildCrowdThreatGeoJSON(staticData.crowdthreat, inView) : null,

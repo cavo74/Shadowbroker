@@ -39,6 +39,7 @@ import type {
   SkRoadItem,
   MeshCoreNode,
   Airfield,
+  RailStation,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1448,6 +1449,28 @@ export function buildAirfieldsGeoJSON(airfields: Airfield[] | undefined): FC {
           color: airfieldColor(a.size),
         },
         geometry: { type: 'Point' as const, coordinates: [a.lng, a.lat] },
+      })),
+  };
+}
+
+// ─── Rail stations ─────────────────────────────────────────────────────────
+
+export function buildRailStationsGeoJSON(stations: RailStation[] | undefined): FC {
+  if (!stations?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: stations
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: s.id,
+          type: 'rail_station',
+          name: s.name,
+          // Busier stations win label and icon placement.
+          rank: -(s.trains_today || 0),
+        },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
       })),
   };
 }

@@ -531,6 +531,24 @@ export interface MeshCoreNode {
   source: string;
 }
 
+// ─── RAIL STATIONS ──────────────────────────────────────────────────────
+
+export interface RailDeparture {
+  time: string;
+  train: string;
+  to: string;
+}
+
+export interface RailStation {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  trains_today: number;
+  next_departures: RailDeparture[];
+  source: string;
+}
+
 // ─── AIRFIELDS ──────────────────────────────────────────────────────────
 
 export interface Airfield {
@@ -964,6 +982,7 @@ export interface DashboardData {
   sk_roads?: SkRoadItem[];
   meshcore_nodes?: MeshCoreNode[];
   airfields?: Airfield[];
+  rail_stations?: RailStation[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1353,6 +1372,7 @@ export interface ActiveLayers {
   sk_roads: boolean;
   meshcore: boolean;
   airfields: boolean;
+  rail_stations: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;

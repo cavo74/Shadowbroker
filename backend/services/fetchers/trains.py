@@ -31,6 +31,13 @@ _SOURCE_METADATA: dict[str, dict[str, object]] = {
         "telemetry_quality": "aggregated",
         "priority": 70,
     },
+    "zsr_gtfs": {
+        "source_label": "ŽSR cestovný poriadok (GTFS)",
+        "operator": "",
+        "country": "SK",
+        "telemetry_quality": "scheduled",
+        "priority": 40,
+    },
     "digitraffic": {
         "source_label": "Digitraffic Finland",
         "operator": "Finnish Rail",
@@ -423,9 +430,39 @@ def _fetch_digitraffic() -> list[dict]:
         return []
 
 
+def _fetch_sk_scheduled() -> list[dict]:
+    """Slovak passenger trains placed by the ŽSR GTFS timetable (no live feed exists)."""
+    try:
+        from services.fetchers.sk_rail import scheduled_positions
+
+        raw = scheduled_positions()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("SK scheduled trains error: %s", exc)
+        return []
+    trains: list[dict] = []
+    for item in raw:
+        normalized = _normalize_train(
+            source="zsr_gtfs",
+            raw_id=item["id"],
+            name=item["name"],
+            number=item["number"],
+            lat=item["lat"],
+            lng=item["lng"],
+            speed_kmh=item["speed_kmh"],
+            heading=item["heading"],
+            status=item["status"],
+            route=item["route"],
+            operator=item["operator"],
+        )
+        if normalized:
+            trains.append(normalized)
+    return trains
+
+
 _TRAIN_FETCHERS: tuple[tuple[str, Callable[[], list[dict]]], ...] = (
     ("amtrak", _fetch_amtraker),
     ("digitraffic", _fetch_digitraffic),
+    ("zsr_gtfs", _fetch_sk_scheduled),
 )
 
 

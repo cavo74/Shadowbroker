@@ -101,6 +101,7 @@ import {
   svgRoadWeather,
   svgSpeedCamera,
   svgPolice,
+  svgRailStation,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -362,6 +363,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'kiwisdr',
   'meshcore_nodes',
   'airfields',
+  'rail_stations',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -1129,6 +1131,7 @@ const MaplibreViewer = ({
       loadImg('svgRoadWeather', svgRoadWeather);
       loadImg('svgSpeedCamera', svgSpeedCamera);
       loadImg('svgPolice', svgPolice);
+      loadImg('svgRailStation', svgRailStation);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1344,6 +1347,7 @@ const MaplibreViewer = ({
   const staticSkRoads = activeLayers.sk_roads ? data?.sk_roads : undefined;
   const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
   const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
+  const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
   const staticCrowdthreat = activeLayers.crowdthreat ? data?.crowdthreat : undefined;
@@ -1494,6 +1498,7 @@ const MaplibreViewer = ({
       skRoads: staticSkRoads,
       meshcoreNodes: staticMeshcoreNodes,
       airfields: staticAirfields,
+      railStations: staticRailStations,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
       crowdthreat: staticCrowdthreat,
@@ -1522,6 +1527,7 @@ const MaplibreViewer = ({
       staticSkRoads,
       staticMeshcoreNodes,
       staticAirfields,
+      staticRailStations,
       staticUapSightings,
       staticWastewater,
       staticCrowdthreat,
@@ -1551,6 +1557,7 @@ const MaplibreViewer = ({
         sk_roads: activeLayers.sk_roads,
         meshcore: activeLayers.meshcore,
         airfields: activeLayers.airfields,
+        rail_stations: activeLayers.rail_stations,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
         crowdthreat: activeLayers.crowdthreat,
@@ -1579,6 +1586,7 @@ const MaplibreViewer = ({
       activeLayers.sk_roads,
       activeLayers.meshcore,
       activeLayers.airfields,
+      activeLayers.rail_stations,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
       activeLayers.crowdthreat,
@@ -1608,6 +1616,7 @@ const MaplibreViewer = ({
     skRoadsGeoJSON,
     meshcoreGeoJSON,
     airfieldsGeoJSON,
+    railStationsGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
     crowdthreatGeoJSON,
@@ -1933,6 +1942,7 @@ const MaplibreViewer = ({
     airfieldsGeoJSON && 'airfields-large',
     airfieldsGeoJSON && 'airfields-medium',
     airfieldsGeoJSON && 'airfields-small',
+    railStationsGeoJSON && 'rail-stations-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -2028,6 +2038,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'sk-roads-source', skRoadsGeoJSON, 120);
   useImperativeSource(mapForHook, 'meshcore-source', meshcoreGeoJSON, 120);
   useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -4979,6 +4990,28 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Rail stations (ŽSR GTFS) */}
+        <Source id="rail-stations-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="rail-stations-layer"
+            type="symbol"
+            minzoom={7}
+            layout={{
+              'icon-image': 'svgRailStation',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.35, 11, 0.55, 14, 0.7],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 10, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#fdba74', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Airfields (OurAirports): big airports from far out, small strips when zoomed in */}
         <Source id="airfields-source" type="geojson" data={EMPTY_FC}>
           {(['large', 'medium', 'small'] as const).map((size) => (
@@ -5212,6 +5245,9 @@ const MaplibreViewer = ({
                     Status: <span className={train.status?.toLowerCase().includes('late') || train.status?.toLowerCase().includes('delay')
                       ? 'text-red-400' : 'text-green-400'}>{train.status || 'Active'}</span>
                   </div>
+                  {train.telemetry_quality === 'scheduled' && (
+                    <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('Position from the timetable, without delays.')}</div>
+                  )}
                 </div>
               </Popup>
             );
@@ -5309,6 +5345,51 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">
                     Key: <span className="text-white font-mono">{node.public_key.slice(0, 16)}…</span>
                   </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Rail station popup: next departures from the timetable */}
+        {selectedEntity?.type === 'rail_station' &&
+          (() => {
+            const st = data?.rail_stations?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            if (!st) return null;
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: '#f9731666', minWidth: 220 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: '#fb923c' }}>
+                      {st.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {tx('Rail station')} · {st.trains_today} {tx('trains today')}
+                  </div>
+                  {st.next_departures.length > 0 ? (
+                    <div className="mt-1 space-y-0.5">
+                      {st.next_departures.map((d, i) => (
+                        <div key={`${d.time}-${d.train}-${i}`} className="map-popup-row">
+                          <span className="text-white font-mono">{d.time}</span>{' '}
+                          <span className="text-orange-300">{d.train}</span>{' '}
+                          <span className="text-[var(--text-secondary)]">→ {d.to}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="map-popup-row">{tx('No departures in the next 3 hours.')}</div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('From the timetable, without delays.')}</div>
                 </div>
               </Popup>
             );
