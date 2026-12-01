@@ -1,0 +1,80 @@
+"""Bratislava region transit from GTFS timetables."""
+
+import io
+import zipfile
+from datetime import date, datetime
+
+import pytest
+
+from services.fetchers import ba_transit as bt
+
+FILES = {
+    "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\n1,DPB,https://dpb.sk,Europe/Bratislava\n",
+    "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\nA,Hodžovo nám.,48.150,17.107\nB,Poštová,48.146,17.108\nC,Nám. SNP,48.144,17.111\n",
+    "routes.txt": "route_id,agency_id,route_short_name,route_type\nT1,1,1,0\nB93,1,93,3\nTR,1,201,11\n",
+    "trips.txt": (
+        "route_id,service_id,trip_id,trip_headsign\n"
+        "T1,wd,t1,Nám. SNP\nB93,we,b1,Nám. SNP\nTR,wd,tr1,\n"
+    ),
+    "stop_times.txt": (
+        "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+        "t1,07:28:00,07:28:00,A,1\nt1,07:30:00,07:31:00,B,2\nt1,07:33:00,07:33:00,C,3\n"
+        "b1,07:28:00,07:28:00,A,1\nb1,07:33:00,07:33:00,C,2\n"
+        "tr1,23:58:00,23:58:00,A,1\ntr1,24:04:00,24:04:00,C,2\n"
+    ),
+    "calendar.txt": (
+        "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+        "wd,1,1,1,1,1,0,0,20261201,20261231\nwe,0,0,0,0,0,1,1,20261201,20261231\n"
+    ),
+}
+
+
+def _zip() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in FILES.items():
+            zf.writestr(name, text)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def feed(monkeypatch):
+    f = bt.parse_feed("dpb", "DPB Bratislava", _zip(), date(2026, 12, 2))
+    monkeypatch.setattr(bt, "FEEDS", {"dpb": {"label": "DPB Bratislava", "url": "x"}})
+    monkeypatch.setattr(bt, "_feeds", {"dpb": f})
+    monkeypatch.setattr(bt, "_DATA_DIR", __import__("pathlib").Path("/nonexistent"))
+
+    def no_network(key):
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr(bt, "_download", no_network)
+    return f
+
+
+def _at(day, hh, mm):
+    return datetime(2026, 12, day, hh, mm, tzinfo=bt.TZ)
+
+
+def test_parse_keeps_only_trips_near_today(feed):
+    # Wednesday 2 Dec: the weekend-only bus is outside yesterday..tomorrow.
+    assert sorted(t.line for t in feed.trips) == ["1", "201"]
+    kinds = {t.line: t.kind for t in feed.trips}
+    assert kinds == {"1": "tram", "201": "trolleybus"}
+    trolley = next(t for t in feed.trips if t.line == "201")
+    assert trolley.headsign == "Nám. SNP"  # falls back to the last stop
+
+
+def test_positions_interpolate_and_dwell(feed):
+    moving = bt.positions(_at(2, 7, 29))
+    assert len(moving) == 1 and moving[0]["kind"] == "tram"
+    assert moving[0]["lat"] == pytest.approx(48.148)
+    assert moving[0]["status"] == "Ďalšia zastávka Poštová o 07:30"
+    dwell = bt.positions(_at(2, 7, 30))[0]
+    assert (dwell["lat"], dwell["status"]) == (48.146, "Na zastávke Poštová")
+    assert bt.positions(_at(2, 7, 40)) == []
+
+
+def test_trips_after_midnight_run_on_the_previous_service_day(feed):
+    late = bt.positions(_at(3, 0, 1))
+    assert [v["line"] for v in late] == ["201"]
+    assert late[0]["id"].startswith("dpb-20261202-")

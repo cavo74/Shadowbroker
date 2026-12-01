@@ -21,6 +21,7 @@ import {
   buildMeshcoreGeoJSON,
   buildAirfieldsGeoJSON,
   buildRailStationsGeoJSON,
+  buildTransitGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
   buildUapSightingsGeoJSON,
@@ -50,6 +51,7 @@ import type {
   MeshCoreNode,
   Airfield,
   RailStation,
+  TransitVehicle,
   UAPSighting,
   WastewaterPlant,
   VIIRSChangeNode,
@@ -84,6 +86,7 @@ export type StaticMapLayersDataPayload = {
   meshcoreNodes?: MeshCoreNode[];
   airfields?: Airfield[];
   railStations?: RailStation[];
+  baTransit?: TransitVehicle[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
   crowdthreat?: CrowdThreatItem[];
@@ -123,6 +126,7 @@ export type StaticMapLayersBuildPayload = {
     meshcore: boolean;
     airfields: boolean;
     rail_stations: boolean;
+    ba_transit: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
     crowdthreat: boolean;
@@ -153,6 +157,7 @@ export type StaticMapLayersResult = {
   meshcoreGeoJSON: FC;
   airfieldsGeoJSON: FC;
   railStationsGeoJSON: FC;
+  transitGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
   crowdthreatGeoJSON: FC;
@@ -231,6 +236,7 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
     meshcoreGeoJSON: payload.activeLayers.meshcore ? buildMeshcoreGeoJSON(staticData.meshcoreNodes) : null,
     airfieldsGeoJSON: payload.activeLayers.airfields ? buildAirfieldsGeoJSON(staticData.airfields) : null,
     railStationsGeoJSON: payload.activeLayers.rail_stations ? buildRailStationsGeoJSON(staticData.railStations) : null,
+    transitGeoJSON: payload.activeLayers.ba_transit ? buildTransitGeoJSON(staticData.baTransit) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,
     crowdthreatGeoJSON: payload.activeLayers.crowdthreat ? buildCrowdThreatGeoJSON(staticData.crowdthreat, inView) : null,

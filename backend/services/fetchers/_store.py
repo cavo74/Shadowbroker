@@ -59,6 +59,7 @@ class DashboardData(TypedDict, total=False):
     meshcore_nodes: List[Dict[str, Any]]
     airfields: List[Dict[str, Any]]
     rail_stations: List[Dict[str, Any]]
+    ba_transit: List[Dict[str, Any]]
     satnogs_stations: List[Dict[str, Any]]
     satnogs_observations: List[Dict[str, Any]]
     tinygs_satellites: List[Dict[str, Any]]
@@ -119,6 +120,7 @@ latest_data: DashboardData = {
     "meshcore_nodes": [],
     "airfields": [],
     "rail_stations": [],
+    "ba_transit": [],
     "satnogs_stations": [],
     "satnogs_observations": [],
     "tinygs_satellites": [],
@@ -495,6 +497,7 @@ active_layers: dict[str, bool] = {
     "meshcore": True,
     "airfields": False,
     "rail_stations": False,
+    "ba_transit": False,
     "satnogs": True,
     "tinygs": True,
     "ukraine_alerts": True,

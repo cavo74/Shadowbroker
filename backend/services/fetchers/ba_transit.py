@@ -1,0 +1,337 @@
+"""Bratislava region buses, trams and trolleybuses placed by their timetables.
+
+Open GTFS timetables exist only for the Bratislava region:
+
+* DPB (Dopravný podnik Bratislava) city transport, CC-BY 4.0, published by
+  the city (listed in the Mobility Database as tld-3363).
+* IDS BK regional buses, from the community mirror at transiq.xhyrom.dev
+  (Mobility Database mdb-2919).
+
+Nobody publishes live vehicle positions, so vehicles are placed where the
+timetable says they are, interpolated between consecutive stops along a
+straight line. The DPB timetable is large (about 46 MB of stop times), so only
+trips running yesterday, today or tomorrow are kept, in compact int arrays.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import logging
+import math
+import threading
+import time
+import zipfile
+from array import array
+from bisect import bisect_right
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from services.fetchers._store import _data_lock, _mark_fresh, latest_data
+from services.network_utils import fetch_with_curl
+
+logger = logging.getLogger(__name__)
+
+TZ = ZoneInfo("Europe/Bratislava")
+FEEDS = {
+    "dpb": {
+        "label": "DPB Bratislava",
+        "url": "https://www.arcgis.com/sharing/rest/content/items/aba12fd2cbac4843bc7406151bc66106/data",
+    },
+    "idsbk": {
+        "label": "IDS BK",
+        "url": "https://transiq.xhyrom.dev/gtfs/sk/ids-bk_regional.zip",
+    },
+}
+_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+_REFRESH_S = 24 * 60 * 60
+
+# GTFS route_type (basic and extended) -> vehicle kind.
+def vehicle_kind(route_type: int) -> str:
+    if route_type in (0, 900) or 900 <= route_type < 1000:
+        return "tram"
+    if route_type in (11, 800) or 800 <= route_type < 900:
+        return "trolleybus"
+    return "bus"
+
+
+@dataclass
+class Trip:
+    line: str
+    kind: str
+    headsign: str
+    agency: str
+    service_id: str
+    # Flattened (stop_index, arrival_s, departure_s) per stop, in stop order.
+    times: array
+
+    @property
+    def first_dep(self) -> int:
+        return self.times[2]
+
+    @property
+    def last_arr(self) -> int:
+        return self.times[-2]
+
+
+@dataclass
+class Feed:
+    key: str
+    label: str
+    names: list[str]
+    lats: array
+    lons: array
+    trips: list[Trip]
+    calendar: dict[str, tuple[tuple[bool, ...], date, date]]
+    exceptions: dict[tuple[str, date], int]
+    built_for: date
+    loaded_at: float
+
+    def runs_on(self, service_id: str, day: date) -> bool:
+        exc = self.exceptions.get((service_id, day))
+        if exc == 1:
+            return True
+        if exc == 2:
+            return False
+        cal = self.calendar.get(service_id)
+        return bool(cal and cal[1] <= day <= cal[2] and cal[0][day.weekday()])
+
+
+_lock = threading.Lock()
+_feeds: dict[str, Feed] = {}
+
+
+def _rows(zf: zipfile.ZipFile, name: str):
+    with zf.open(name) as fh:
+        yield from csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig"))
+
+
+def _secs(hms: str) -> int | None:
+    try:
+        h, m, s = (int(p) for p in hms.strip().split(":"))
+    except ValueError:
+        return None
+    return h * 3600 + m * 60 + s
+
+
+def _day(value: str) -> date | None:
+    try:
+        return datetime.strptime(value.strip(), "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
+def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
+    """Parse a GTFS zip, keeping only trips that run yesterday, today or tomorrow."""
+    zf = zipfile.ZipFile(io.BytesIO(blob))
+    names: list[str] = []
+    lats, lons = array("d"), array("d")
+    stop_index: dict[str, int] = {}
+    for r in _rows(zf, "stops.txt"):
+        try:
+            lat, lon = float(r["stop_lat"]), float(r["stop_lon"])
+        except (KeyError, ValueError):
+            continue
+        stop_index[r["stop_id"]] = len(names)
+        names.append(r["stop_name"].strip())
+        lats.append(lat)
+        lons.append(lon)
+    agencies = {r.get("agency_id", ""): r.get("agency_name", "").strip() for r in _rows(zf, "agency.txt")}
+    default_agency = next(iter(agencies.values()), label)
+    routes = {}
+    for r in _rows(zf, "routes.txt"):
+        try:
+            rtype = int(r.get("route_type") or 3)
+        except ValueError:
+            rtype = 3
+        routes[r["route_id"]] = (
+            (r.get("route_short_name") or r.get("route_long_name") or "").strip(),
+            vehicle_kind(rtype),
+            agencies.get(r.get("agency_id", ""), default_agency),
+        )
+    calendar: dict[str, tuple[tuple[bool, ...], date, date]] = {}
+    if "calendar.txt" in zf.namelist():
+        for r in _rows(zf, "calendar.txt"):
+            start, end = _day(r["start_date"]), _day(r["end_date"])
+            if start and end:
+                days = tuple(r[d] == "1" for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"))
+                calendar[r["service_id"]] = (days, start, end)
+    exceptions: dict[tuple[str, date], int] = {}
+    if "calendar_dates.txt" in zf.namelist():
+        for r in _rows(zf, "calendar_dates.txt"):
+            d = _day(r["date"])
+            if d:
+                exceptions[(r["service_id"], d)] = int(r["exception_type"])
+    feed = Feed(key, label, names, lats, lons, [], calendar, exceptions, today, time.time())
+    days = [today - timedelta(days=1), today, today + timedelta(days=1)]
+    meta: dict[str, tuple[str, str, str, str, str]] = {}
+    for r in _rows(zf, "trips.txt"):
+        sid = r["service_id"]
+        if not any(feed.runs_on(sid, d) for d in days):
+            continue
+        route = routes.get(r["route_id"])
+        if route:
+            meta[r["trip_id"]] = (route[0], route[1], (r.get("trip_headsign") or "").strip(), route[2], sid)
+    rows: dict[str, list[tuple[int, int, int, int]]] = {}
+    for r in _rows(zf, "stop_times.txt"):
+        tid = r["trip_id"]
+        if tid not in meta:
+            continue
+        idx = stop_index.get(r["stop_id"])
+        arr = _secs(r.get("arrival_time") or r.get("departure_time") or "")
+        dep = _secs(r.get("departure_time") or r.get("arrival_time") or "")
+        if idx is None or arr is None or dep is None:
+            continue
+        rows.setdefault(tid, []).append((int(r["stop_sequence"]), idx, arr, dep))
+    for tid, items in rows.items():
+        if len(items) < 2:
+            continue
+        items.sort()
+        flat = array("i")
+        for _, idx, arr, dep in items:
+            flat.extend((idx, arr, dep))
+        line, kind, headsign, agency, sid = meta[tid]
+        feed.trips.append(Trip(line, kind, headsign or names[items[-1][1]], agency, sid, flat))
+    return feed
+
+
+def _download(key: str) -> bytes:
+    from services.network_utils import outbound_user_agent
+
+    resp = fetch_with_curl(
+        FEEDS[key]["url"], timeout=180, headers={"User-Agent": outbound_user_agent("ba-transit")}, follow_redirects=True
+    )
+    blob = resp.content
+    if resp.status_code != 200 or blob[:2] != b"PK":
+        raise ConnectionError(f"HTTP {resp.status_code}, not a zip")
+    return blob
+
+
+def get_feed(key: str, today: date) -> Feed | None:
+    """Parsed feed for ``today``; downloads daily, re-filters when the date changes, falls back to disk."""
+    with _lock:
+        feed = _feeds.get(key)
+        if feed and feed.built_for == today and time.time() - feed.loaded_at < _REFRESH_S:
+            return feed
+        path = _DATA_DIR / f"ba_transit_{key}.zip"
+        blob = None
+        stale = not path.exists() or time.time() - path.stat().st_mtime > _REFRESH_S
+        if stale:
+            try:
+                blob = _download(key)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(blob)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("BA transit: %s download failed: %s", key, e)
+        if blob is None:
+            try:
+                blob = path.read_bytes()
+            except OSError:
+                return feed
+        try:
+            started = time.perf_counter()
+            feed = parse_feed(key, FEEDS[key]["label"], blob, today)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("BA transit: %s parse failed: %s", key, e)
+            return _feeds.get(key)
+        _feeds[key] = feed
+        logger.info(
+            "BA transit: %s loaded, %s trips for %s, %.1fs", key, len(feed.trips), today, time.perf_counter() - started
+        )
+        return feed
+
+
+def _bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dl = math.radians(lon2 - lon1)
+    x = math.sin(dl) * math.cos(p2)
+    y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return (math.degrees(math.atan2(x, y)) + 360) % 360
+
+
+def _hhmm(s: int) -> str:
+    s %= 24 * 3600
+    return f"{s // 3600:02d}:{s % 3600 // 60:02d}"
+
+
+def vehicle_position(feed: Feed, trip: Trip, t: int) -> dict[str, Any] | None:
+    times = trip.times
+    if t < trip.first_dep or t > trip.last_arr:
+        return None
+    n = len(times) // 3
+    arrivals = [times[3 * k + 1] for k in range(n)]
+    i = max(0, bisect_right(arrivals, t) - 1)
+    stop, dep = times[3 * i], times[3 * i + 2]
+    lat, lon = feed.lats[stop], feed.lons[stop]
+    if t <= dep or i + 1 >= n:
+        nxt = times[3 * (i + 1)] if i + 1 < n else None
+        return {"lat": lat, "lng": lon, "heading": None, "at": feed.names[stop],
+                "next": feed.names[nxt] if nxt is not None else None,
+                "next_time": times[3 * (i + 1) + 1] if nxt is not None else None}
+    nstop, narr = times[3 * (i + 1)], times[3 * (i + 1) + 1]
+    nlat, nlon = feed.lats[nstop], feed.lons[nstop]
+    frac = min(1.0, (t - dep) / max(1, narr - dep))
+    return {"lat": lat + (nlat - lat) * frac, "lng": lon + (nlon - lon) * frac,
+            "heading": round(_bearing(lat, lon, nlat, nlon), 1), "at": None,
+            "next": feed.names[nstop], "next_time": narr}
+
+
+def positions(now: datetime | None = None) -> list[dict[str, Any]]:
+    now = (now or datetime.now(TZ)).astimezone(TZ)
+    today = now.date()
+    out: list[dict[str, Any]] = []
+    for key in FEEDS:
+        feed = get_feed(key, today)
+        if feed is None:
+            continue
+        for back in (0, 1):
+            day = today - timedelta(days=back)
+            midnight = datetime(day.year, day.month, day.day, tzinfo=TZ)
+            t = int((now - midnight).total_seconds())
+            for n, trip in enumerate(feed.trips):
+                if t < trip.first_dep or t > trip.last_arr or not feed.runs_on(trip.service_id, day):
+                    continue
+                pos = vehicle_position(feed, trip, t)
+                if pos is None:
+                    continue
+                if pos["at"]:
+                    status = f"Na zastávke {pos['at']}"
+                elif pos["next"]:
+                    status = f"Ďalšia zastávka {pos['next']} o {_hhmm(pos['next_time'])}"
+                else:
+                    status = ""
+                out.append({
+                    "id": f"{key}-{day:%Y%m%d}-{n}",
+                    "line": trip.line,
+                    "kind": trip.kind,
+                    "headsign": trip.headsign,
+                    "operator": trip.agency or feed.label,
+                    "lat": round(pos["lat"], 6),
+                    "lng": round(pos["lng"], 6),
+                    "heading": pos["heading"],
+                    "status": status,
+                    "source": feed.label,
+                })
+    return out
+
+
+def fetch_ba_transit() -> None:
+    """Refresh ``ba_transit`` (only while a dashboard has the layer on; the timetables are big)."""
+    from services.fetchers._store import is_any_active
+
+    if not is_any_active("ba_transit"):
+        return
+    vehicles = positions()
+    if not vehicles and latest_data.get("ba_transit"):
+        logger.warning("BA transit: no vehicles computed, keeping the previous snapshot")
+        return
+    with _data_lock:
+        latest_data["ba_transit"] = vehicles
+    _mark_fresh("ba_transit")
+    kinds: dict[str, int] = {}
+    for v in vehicles:
+        kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
+    logger.info("BA transit: %s vehicles %s", len(vehicles), kinds)

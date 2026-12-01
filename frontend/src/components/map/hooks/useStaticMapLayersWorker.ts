@@ -49,6 +49,7 @@ const EMPTY_RESULT: StaticMapLayersResult = {
   meshcoreGeoJSON: null,
   airfieldsGeoJSON: null,
   railStationsGeoJSON: null,
+  transitGeoJSON: null,
   uapSightingsGeoJSON: null,
   wastewaterGeoJSON: null,
   crowdthreatGeoJSON: null,

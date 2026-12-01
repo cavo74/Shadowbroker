@@ -211,6 +211,7 @@ import {
   applyTelegramAlertAvoidance,
   meshcoreColor,
   airfieldColor,
+  transitColor,
   skRoadColor,
   telegramClusterKey,
   telegramClusterNearNewsAlert,
@@ -364,6 +365,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'meshcore_nodes',
   'airfields',
   'rail_stations',
+  'ba_transit',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -1348,6 +1350,7 @@ const MaplibreViewer = ({
   const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
   const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
   const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
+  const staticBaTransit = activeLayers.ba_transit ? data?.ba_transit : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
   const staticCrowdthreat = activeLayers.crowdthreat ? data?.crowdthreat : undefined;
@@ -1499,6 +1502,7 @@ const MaplibreViewer = ({
       meshcoreNodes: staticMeshcoreNodes,
       airfields: staticAirfields,
       railStations: staticRailStations,
+      baTransit: staticBaTransit,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
       crowdthreat: staticCrowdthreat,
@@ -1528,6 +1532,7 @@ const MaplibreViewer = ({
       staticMeshcoreNodes,
       staticAirfields,
       staticRailStations,
+      staticBaTransit,
       staticUapSightings,
       staticWastewater,
       staticCrowdthreat,
@@ -1558,6 +1563,7 @@ const MaplibreViewer = ({
         meshcore: activeLayers.meshcore,
         airfields: activeLayers.airfields,
         rail_stations: activeLayers.rail_stations,
+        ba_transit: activeLayers.ba_transit,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
         crowdthreat: activeLayers.crowdthreat,
@@ -1587,6 +1593,7 @@ const MaplibreViewer = ({
       activeLayers.meshcore,
       activeLayers.airfields,
       activeLayers.rail_stations,
+      activeLayers.ba_transit,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
       activeLayers.crowdthreat,
@@ -1617,6 +1624,7 @@ const MaplibreViewer = ({
     meshcoreGeoJSON,
     airfieldsGeoJSON,
     railStationsGeoJSON,
+    transitGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
     crowdthreatGeoJSON,
@@ -1943,6 +1951,7 @@ const MaplibreViewer = ({
     airfieldsGeoJSON && 'airfields-medium',
     airfieldsGeoJSON && 'airfields-small',
     railStationsGeoJSON && 'rail-stations-layer',
+    transitGeoJSON && 'transit-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -2039,6 +2048,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'meshcore-source', meshcoreGeoJSON, 120);
   useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
   useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -4990,6 +5000,33 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Bratislava region buses, trams and trolleybuses (timetable positions) */}
+        <Source id="transit-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="transit-layer"
+            type="circle"
+            minzoom={8}
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 12, 6, 15, 9],
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 13, 1.5],
+            }}
+          />
+          <Layer
+            id="transit-line-labels"
+            type="symbol"
+            minzoom={12}
+            layout={{
+              'text-field': ['get', 'line'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 12, 8, 15, 11],
+              'text-allow-overlap': true,
+            }}
+            paint={{ 'text-color': '#ffffff' }}
+          />
+        </Source>
+
         {/* Rail stations (ŽSR GTFS) */}
         <Source id="rail-stations-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -5345,6 +5382,39 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">
                     Key: <span className="text-white font-mono">{node.public_key.slice(0, 16)}…</span>
                   </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Transit vehicle popup */}
+        {selectedEntity?.type === 'transit_vehicle' &&
+          (() => {
+            const v = data?.ba_transit?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!v) return null;
+            const color = transitColor(v.kind);
+            const kindLabel = v.kind === 'tram' ? tx('Tram') : v.kind === 'trolleybus' ? tx('Trolleybus') : tx('Bus');
+            return (
+              <Popup
+                longitude={v.lng}
+                latitude={v.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {kindLabel} {v.line} → {v.headsign}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">{v.operator}</div>
+                  {v.status && <div className="map-popup-row"><span className="text-white">{v.status}</span></div>}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('Position from the timetable, without delays.')}</div>
                 </div>
               </Popup>
             );

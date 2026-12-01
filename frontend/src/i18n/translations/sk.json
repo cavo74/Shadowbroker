@@ -216,7 +216,8 @@
     "derivedOsint": "Odvodený OSINT (strategické riziko)",
     "derivedOsintSource": "Experimentálne · predvolene vypnuté",
     "airfields": "Letiská",
-    "railStations": "Železničné stanice"
+    "railStations": "Železničné stanice",
+    "baTransit": "MHD a autobusy (BA kraj)"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1008,6 +1009,9 @@
     "trains_today_19secvr": "vlakov dnes",
     "no_departures_in_the_next_3_hours_9xxo16": "V najbližších 3 hodinách žiadne odchody.",
     "from_the_timetable_without_delays_1nwfs8x": "Podľa cestovného poriadku, bez meškaní.",
-    "position_from_the_timetable_without_delays_btag8m": "Poloha podľa cestovného poriadku, bez meškaní."
+    "position_from_the_timetable_without_delays_btag8m": "Poloha podľa cestovného poriadku, bez meškaní.",
+    "tram_yk3sxl": "Električka",
+    "trolleybus_nv3bmi": "Trolejbus",
+    "bus_376d67": "Autobus"
   }
 }

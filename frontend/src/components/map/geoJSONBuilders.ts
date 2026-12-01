@@ -40,6 +40,7 @@ import type {
   MeshCoreNode,
   Airfield,
   RailStation,
+  TransitVehicle,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1471,6 +1472,39 @@ export function buildRailStationsGeoJSON(stations: RailStation[] | undefined): F
           rank: -(s.trains_today || 0),
         },
         geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      })),
+  };
+}
+
+// ─── Bratislava region transit ─────────────────────────────────────────────
+
+const TRANSIT_COLORS: Record<string, string> = {
+  bus: '#2563eb',
+  tram: '#dc2626',
+  trolleybus: '#16a34a',
+};
+
+export function transitColor(kind: string): string {
+  return TRANSIT_COLORS[kind] || '#64748b';
+}
+
+export function buildTransitGeoJSON(vehicles: TransitVehicle[] | undefined): FC {
+  if (!vehicles?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: vehicles
+      .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+      .map((v) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: v.id,
+          type: 'transit_vehicle',
+          name: `${v.line} → ${v.headsign}`,
+          line: v.line,
+          kind: v.kind,
+          color: transitColor(v.kind),
+        },
+        geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
       })),
   };
 }

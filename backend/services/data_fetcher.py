@@ -94,6 +94,7 @@ from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
+from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
 from services.fetchers.ukraine_alerts import fetch_ukraine_air_raid_alerts  # noqa: F401
 from services.fetchers.meshtastic_map import (
     fetch_meshtastic_nodes,
@@ -916,6 +917,17 @@ def start_scheduler():
         id="rail_stations",
         max_instances=1,
         misfire_grace_time=120,
+    )
+
+    # Bratislava region buses/trams/trolleybuses from DPB + IDS BK timetables — every minute (layer on only)
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_ba_transit, "fetch_ba_transit"),
+        "interval",
+        minutes=1,
+        next_run_time=datetime.utcnow() + timedelta(seconds=40),
+        id="ba_transit",
+        max_instances=1,
+        misfire_grace_time=60,
     )
 
     # Ukraine air raid alerts — every 2 minutes (time-critical)

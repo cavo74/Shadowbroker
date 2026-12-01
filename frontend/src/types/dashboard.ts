@@ -531,6 +531,21 @@ export interface MeshCoreNode {
   source: string;
 }
 
+// ─── BRATISLAVA REGION TRANSIT ──────────────────────────────────────────
+
+export interface TransitVehicle {
+  id: string;
+  line: string;
+  kind: 'bus' | 'tram' | 'trolleybus' | string;
+  headsign: string;
+  operator: string;
+  lat: number;
+  lng: number;
+  heading: number | null;
+  status: string;
+  source: string;
+}
+
 // ─── RAIL STATIONS ──────────────────────────────────────────────────────
 
 export interface RailDeparture {
@@ -983,6 +998,7 @@ export interface DashboardData {
   meshcore_nodes?: MeshCoreNode[];
   airfields?: Airfield[];
   rail_stations?: RailStation[];
+  ba_transit?: TransitVehicle[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1373,6 +1389,7 @@ export interface ActiveLayers {
   meshcore: boolean;
   airfields: boolean;
   rail_stations: boolean;
+  ba_transit: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;

@@ -136,6 +136,7 @@ _FAST_BBOX_HEAVY_KEYS: tuple[str, ...] = (
     "gps_jamming",
     "sigint",
     "trains",
+    "ba_transit",
 )
 _SLOW_BBOX_HEAVY_KEYS: tuple[str, ...] = (
     "gdelt",
@@ -730,7 +731,7 @@ async def bootstrap_critical(request: Request):
             "private_jets", "tracked_flights", "ships", "uavs", "liveuamap", "gps_jamming",
             "satellites", "satellite_source", "satellite_analysis", "sigint", "sigint_totals",
             "trains", "news", "gdelt", "airports", "threat_level", "trending_markets",
-            "correlations", "fimi", "crowdthreat",
+            "correlations", "fimi", "crowdthreat", "ba_transit",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -753,6 +754,7 @@ async def bootstrap_critical(request: Request):
             "sigint": sigint_items if (active_layers.get("sigint_meshtastic", True) or active_layers.get("sigint_aprs", True)) else [],
             "sigint_totals": _sigint_totals_for_items(sigint_items),
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
+            "ba_transit": (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else [],
             "news": d.get("news") or [],
             "gdelt": (d.get("gdelt") or []) if active_layers.get("global_incidents", True) else [],
             "airports": d.get("airports") or [],
@@ -858,6 +860,7 @@ def _try_build_fast_delta(
         "satellite_analysis",
         "sigint",
         "trains",
+        "ba_transit",
     )
     d = get_latest_data_subset_refs(*non_delta_keys, "satellite_source", "sigint_totals")
     full_layers: dict[str, Any] = {}
@@ -890,6 +893,8 @@ def _try_build_fast_delta(
             full_layers["sigint_totals"] = _sigint_totals_for_items(items)
         elif key == "trains":
             full_layers[key] = (d.get("trains") or []) if active_layers.get("trains", True) else []
+        elif key == "ba_transit":
+            full_layers[key] = (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else []
 
     if full_layers and _has_full_bbox(s, w, n, e):
         _apply_bbox_to_payload(full_layers, _FAST_BBOX_HEAVY_KEYS, s, w, n, e)
@@ -958,7 +963,7 @@ async def live_data_fast(
             "last_updated", "commercial_flights", "military_flights", "private_flights",
             "private_jets", "tracked_flights", "ships", "cctv", "uavs", "liveuamap",
             "gps_jamming", "satellites", "satellite_source", "satellite_analysis",
-            "sigint", "sigint_totals", "trains",
+            "sigint", "sigint_totals", "trains", "ba_transit",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -984,6 +989,7 @@ async def live_data_fast(
             "sigint_totals": sigint_totals,
             "cctv_total": cctv_total,
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
+            "ba_transit": (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else [],
             "freshness": freshness,
         }
         if initial:

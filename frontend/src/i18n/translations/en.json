@@ -216,7 +216,8 @@
     "derivedOsint": "Derived OSINT (Strategic Risk)",
     "derivedOsintSource": "Experimental · off by default",
     "airfields": "Airfields",
-    "railStations": "Rail stations"
+    "railStations": "Rail stations",
+    "baTransit": "Bratislava buses & trams"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",
