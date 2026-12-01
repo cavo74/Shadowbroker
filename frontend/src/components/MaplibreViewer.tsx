@@ -89,6 +89,10 @@ import {
   svgAirportLarge,
   svgAirportMedium,
   svgAirportSmall,
+  svgRoadClosure,
+  svgRoadWorks,
+  svgRoadDetour,
+  svgMeshRepeater,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -1105,6 +1109,10 @@ const MaplibreViewer = ({
       loadImg('svgAirportLarge', svgAirportLarge);
       loadImg('svgAirportMedium', svgAirportMedium);
       loadImg('svgAirportSmall', svgAirportSmall);
+      loadImg('svgRoadClosure', svgRoadClosure);
+      loadImg('svgRoadWorks', svgRoadWorks);
+      loadImg('svgRoadDetour', svgRoadDetour);
+      loadImg('svgMeshRepeater', svgMeshRepeater);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1899,8 +1907,10 @@ const MaplibreViewer = ({
     fishingGeoJSON && 'fishing-layer',
     trainsGeoJSON && 'trains-layer',
     skRoadsGeoJSON && 'sk-roads-layer',
+    skRoadsGeoJSON && 'sk-roads-situations',
     meshcoreGeoJSON && 'meshcore-clusters',
     meshcoreGeoJSON && 'meshcore-layer',
+    meshcoreGeoJSON && 'meshcore-repeaters',
     airfieldsGeoJSON && 'airfields-large',
     airfieldsGeoJSON && 'airfields-medium',
     airfieldsGeoJSON && 'airfields-small',
@@ -4795,6 +4805,7 @@ const MaplibreViewer = ({
             id="sk-roads-layer"
             type="circle"
             minzoom={5}
+            filter={['!=', ['get', 'kind'], 'situation']}
             layout={{ 'circle-sort-key': ['get', 'sortKey'] }}
             paint={{
               'circle-color': ['get', 'color'],
@@ -4807,6 +4818,24 @@ const MaplibreViewer = ({
               'circle-stroke-color': 'rgba(0,0,0,0.85)',
               'circle-stroke-width': 1,
               'circle-opacity': 0.9,
+            }}
+          />
+          {/* Closures, restrictions and detours as traffic-sign badges */}
+          <Layer
+            id="sk-roads-situations"
+            type="symbol"
+            minzoom={5}
+            filter={['==', ['get', 'kind'], 'situation']}
+            layout={{
+              'icon-image': [
+                'match', ['get', 'subtype'],
+                'closure', 'svgRoadClosure',
+                'detour', 'svgRoadDetour',
+                'svgRoadWorks',
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 9, 0.6, 13, 0.85],
+              'icon-allow-overlap': true,
+              'symbol-sort-key': ['match', ['get', 'subtype'], 'closure', 0, 'detour', 2, 1],
             }}
           />
           <Layer
@@ -4863,12 +4892,22 @@ const MaplibreViewer = ({
           <Layer
             id="meshcore-layer"
             type="circle"
-            filter={['!', ['has', 'point_count']]}
+            filter={['all', ['!', ['has', 'point_count']], ['!=', ['get', 'node_type'], 'repeater']]}
             paint={{
               'circle-color': ['get', 'color'],
               'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 5, 14, 7],
               'circle-stroke-color': '#022c22',
               'circle-stroke-width': 1,
+            }}
+          />
+          <Layer
+            id="meshcore-repeaters"
+            type="symbol"
+            filter={['all', ['!', ['has', 'point_count']], ['==', ['get', 'node_type'], 'repeater']]}
+            layout={{
+              'icon-image': 'svgMeshRepeater',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 10, 0.6, 14, 0.8],
+              'icon-allow-overlap': true,
             }}
           />
         </Source>

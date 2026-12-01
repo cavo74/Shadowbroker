@@ -629,3 +629,23 @@ const airportBadge = (color: string, size: number) =>
 export const svgAirportLarge = airportBadge('#38bdf8', 32);
 export const svgAirportMedium = airportBadge('#818cf8', 32);
 export const svgAirportSmall = airportBadge('#94a3b8', 32);
+
+// Traffic-sign style badges for Slovak road situations and a mast badge for
+// MeshCore repeaters (32 px, drawn at icon-size < 1).
+const mapBadge = (inner: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${inner}</svg>`,
+  )}`;
+
+export const svgRoadClosure = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#dc2626" stroke="#ffffff" stroke-width="2.5"/><rect x="8" y="13.5" width="16" height="5" rx="1" fill="#ffffff"/>',
+);
+export const svgRoadWorks = mapBadge(
+  '<path d="M16 3.5 L29.5 27.5 H2.5 Z" fill="#f59e0b" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/><rect x="14.6" y="11" width="2.8" height="9.5" rx="1.2" fill="#111827"/><circle cx="16" cy="23.8" r="1.7" fill="#111827"/>',
+);
+export const svgRoadDetour = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><path d="M11 24 V16 a4 4 0 0 1 4 -4 H21" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/><path d="M18 8 L22.5 12 L18 16" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+export const svgMeshRepeater = mapBadge(
+  '<circle cx="16" cy="16" r="14.5" fill="#022c22" fill-opacity="0.9" stroke="#10b981" stroke-width="2"/><path d="M11.8 25.5 L16 13 L20.2 25.5 M13.2 21.5 H18.8" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="11" r="2" fill="#10b981"/><path d="M11.6 6.6 a6.2 6.2 0 0 0 0 8.8 M20.4 6.6 a6.2 6.2 0 0 1 0 8.8" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round"/>',
+);

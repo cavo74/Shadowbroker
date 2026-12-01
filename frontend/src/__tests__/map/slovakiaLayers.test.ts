@@ -27,7 +27,7 @@ describe('buildSkRoadsGeoJSON', () => {
 
   it('maps items to clickable sk_road features with severity colours', () => {
     const fc = buildSkRoadsGeoJSON([
-      road({}),
+      road({ subtype: 'closure' }),
       road({ id: 'ssc-weather-1', kind: 'weather', severity: 'info', temperature_c: -3 }),
       road({ id: 'osm-node-1', kind: 'speed_camera', severity: 'info' }),
       road({ id: 'bad', lat: Number.NaN }),
@@ -37,6 +37,7 @@ describe('buildSkRoadsGeoJSON', () => {
     expect(closure.properties).toMatchObject({
       id: 'ssc-situation-1',
       type: 'sk_road',
+      subtype: 'closure',
       color: '#ef4444',
       sortKey: 3,
     });
