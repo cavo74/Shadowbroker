@@ -14,6 +14,7 @@ import {
 const SERVER_STATE = {
   status: 'idle' as const,
   error: null,
+  reconnectAttempt: 0,
   self: null,
   contacts: [],
   channels: [],
@@ -76,7 +77,7 @@ export default function MeshCorePanel() {
   return (
     <div className="flex-1 flex flex-col min-h-0 text-[11px] font-mono">
       <div className="flex items-center gap-2 px-3 py-1.5 border-b border-[var(--border-primary)]/30 shrink-0">
-        {connected || state.status === 'connecting' ? (
+        {connected || state.status === 'connecting' || state.status === 'reconnecting' ? (
           <button
             type="button"
             onClick={() => void client.disconnect()}
@@ -98,6 +99,11 @@ export default function MeshCorePanel() {
         )}
         <span className="min-w-0 truncate text-[var(--text-muted)]">
           {state.status === 'connecting' && tx('Connecting…')}
+          {state.status === 'reconnecting' && (
+            <span className="text-amber-300">
+              {tx('Connection lost, reconnecting…')} ({tx('attempt')} {state.reconnectAttempt})
+            </span>
+          )}
           {connected && state.self && (
             <>
               <span className="text-green-400">● </span>
@@ -197,13 +203,15 @@ export default function MeshCorePanel() {
         </>
       ) : (
         supported &&
-        state.status !== 'connecting' && (
+        state.status !== 'connecting' &&
+        state.status !== 'reconnecting' && (
           <div className="m-3 space-y-2 leading-[1.5] text-[var(--text-muted)]">
             <div>{tx('Pair a MeshCore radio running the Companion BLE firmware, such as a Wio Tracker L1.')}</div>
             <div>
               {tx('Messages go only between this browser and the radio. The radio stays connected while this tab is open; history is kept in this browser.')}
             </div>
             <div>{tx('If the radio asks for a PIN, use the one shown on its screen (default 123456).')}</div>
+            <div>{tx('If the link drops, this tab reconnects by itself. Close the MeshCore phone app first, or it will take the radio back.')}</div>
           </div>
         )
       )}

@@ -45,12 +45,30 @@ class WebBleConnection extends Connection {
 
     }
 
+    // shadowbroker: reconnect to an already chosen device without the picker.
+    static fromDevice(device) {
+        return new WebBleConnection(device);
+    }
+
     async init() {
+        // shadowbroker: report setup failures as an event instead of an
+        // unhandled rejection, so the client can retry.
+        try {
+            await this._init();
+        } catch(e) {
+            this.emit("connect_error", e);
+        }
+    }
+
+    async _init() {
 
         // listen for ble disconnect
-        this.bleDevice.addEventListener("gattserverdisconnected", () => {
+        // shadowbroker: keep the handler so dispose() can remove it; the same
+        // device object is reused across reconnects.
+        this._onGattDisconnected = () => {
             this.onDisconnected();
-        });
+        };
+        this.bleDevice.addEventListener("gattserverdisconnected", this._onGattDisconnected);
 
         // connect to gatt server
         this.gattServer = await this.bleDevice.gatt.connect();
@@ -87,6 +105,14 @@ class WebBleConnection extends Connection {
             this.gattServer = null;
         } catch(e) {
             // ignore error when disconnecting
+        }
+    }
+
+    // shadowbroker: stop listening to the shared device before a reconnect.
+    dispose() {
+        if (this._onGattDisconnected) {
+            this.bleDevice.removeEventListener("gattserverdisconnected", this._onGattDisconnected);
+            this._onGattDisconnected = null;
         }
     }
 

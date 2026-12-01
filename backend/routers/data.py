@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request, Response, Query, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from limiter import limiter
-from auth import require_admin, require_local_operator
+from auth import require_admin, require_layer_control, require_local_operator
 from services.data_fetcher import update_all_data
 import orjson
 import json as json_mod
@@ -578,7 +578,7 @@ async def get_layers(request: Request):
     return {"layers": dict(active_layers), "overrides": get_layer_overrides()}
 
 
-@router.post("/api/layers", dependencies=[Depends(require_local_operator)])
+@router.post("/api/layers", dependencies=[Depends(require_layer_control)])
 @limiter.limit("30/minute")
 async def update_layers(update: LayerUpdate, request: Request):
     """Receive frontend layer toggle state. Starts/stops streams accordingly."""

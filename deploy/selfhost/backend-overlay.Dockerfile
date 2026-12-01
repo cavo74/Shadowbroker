@@ -12,6 +12,8 @@ ARG BASE_IMAGE=ghcr.io/bigbodycobain/shadowbroker-backend:latest
 FROM ${BASE_IMAGE}
 
 USER root
+COPY --chown=1001:0 backend/auth.py /app/auth.py
+COPY --chown=1001:0 backend/main.py /app/main.py
 COPY --chown=1001:0 backend/routers/data.py /app/routers/data.py
 COPY --chown=1001:0 backend/services/cctv_pipeline.py /app/services/cctv_pipeline.py
 COPY --chown=1001:0 backend/services/data_fetcher.py /app/services/data_fetcher.py
@@ -21,5 +23,5 @@ COPY --chown=1001:0 backend/services/fetchers/slovakia.py /app/services/fetchers
 COPY --chown=1001:0 backend/services/telegram_translate.py /app/services/telegram_translate.py
 COPY --chown=1001:0 backend/services/fetchers/news.py /app/services/fetchers/news.py
 COPY --chown=1001:0 backend/config/news_feeds.json /app/config/news_feeds.json
-RUN python -c "import compileall, sys; sys.exit(not compileall.compile_dir('/app/services', quiet=1) or not compileall.compile_dir('/app/routers', quiet=1))"
+RUN python -c "import compileall, sys; sys.exit(not compileall.compile_dir('/app/services', quiet=1) or not compileall.compile_dir('/app/routers', quiet=1) or not compileall.compile_file('/app/auth.py', quiet=1) or not compileall.compile_file('/app/main.py', quiet=1))"
 USER backenduser

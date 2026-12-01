@@ -410,6 +410,25 @@ def require_local_operator(request: Request):
     raise HTTPException(status_code=403, detail="Forbidden — operator authentication required")
 
 
+def _open_layer_toggles() -> bool:
+    return os.environ.get("SB_OPEN_LAYER_TOGGLES", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def require_layer_control(request: Request):
+    """Guard POST /api/layers.
+
+    Operator-only by default. A single-user install that already sits behind
+    its own login proxy can set ``SB_OPEN_LAYER_TOGGLES=true`` so the
+    dashboard's layer switches drive the fetchers without an operator
+    session; the browser-origin check still applies.
+    """
+    if _open_layer_toggles():
+        if not operator_origin_allowed(request):
+            raise HTTPException(status_code=403, detail="Forbidden — untrusted browser origin")
+        return
+    require_local_operator(request)
+
+
 def is_local_operator_request(request: Request) -> bool:
     """Non-raising form of ``require_local_operator`` for routes that are
     public by design but have operator-only branches."""

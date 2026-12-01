@@ -999,6 +999,9 @@
     "runways_rs9jby": "dráhy",
     "scheduled_flights_ap2p1d": "Pravidelné lety:",
     "yes_377mza": "áno",
-    "no_3hof6": "nie"
+    "no_3hof6": "nie",
+    "connection_lost_reconnecting_uhesco": "Spojenie sa prerušilo, znova pripájam…",
+    "attempt_jaz16s": "pokus",
+    "if_the_link_drops_this_tab_reconnects_by_itself__10jqyj4": "Keď spojenie vypadne, táto karta sa znova pripojí sama. Najprv zavri appku MeshCore na telefóne, inak si rádio zoberie späť."
   }
 }

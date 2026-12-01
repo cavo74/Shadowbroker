@@ -9,7 +9,7 @@
 import Constants from './vendor/constants.js';
 import WebBleConnection from './vendor/connection/web_ble_connection.js';
 
-export type MeshCoreStatus = 'idle' | 'connecting' | 'connected' | 'error';
+export type MeshCoreStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 
 export interface MeshCoreSelf {
   name: string;
@@ -52,6 +52,8 @@ export interface MeshCoreMessage {
 export interface MeshCoreState {
   status: MeshCoreStatus;
   error: string | null;
+  /** Reconnect attempts since the link dropped; 0 while connected. */
+  reconnectAttempt: number;
   self: MeshCoreSelf | null;
   contacts: MeshCoreContact[];
   channels: MeshCoreChannel[];
@@ -70,6 +72,7 @@ interface BleConnection {
   on(event: string | number, cb: (data: any) => void): void;
   off(event: string | number, cb: (data: any) => void): void;
   close(): Promise<void>;
+  dispose?(): void;
   getSelfInfo(timeoutMillis?: number | null): Promise<any>;
   setDeviceTime(epochSecs: number): Promise<unknown>;
   getContacts(): Promise<any[]>;
@@ -80,6 +83,15 @@ interface BleConnection {
 }
 
 const MAX_CHANNEL_SLOTS = 40;
+// Reconnect backoff after an unexpected drop: 2 s, 4 s, 8 s ... capped at 30 s.
+const RECONNECT_BASE_MS = 2_000;
+const RECONNECT_MAX_MS = 30_000;
+// A GATT connect can hang while another central (the phone app) holds the radio.
+const CONNECT_TIMEOUT_MS = 20_000;
+
+export function reconnectDelayMs(attempt: number): number {
+  return Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.max(0, attempt - 1));
+}
 
 export function isWebBluetoothAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
@@ -134,6 +146,7 @@ export class MeshCoreClient {
   private state: MeshCoreState = {
     status: 'idle',
     error: null,
+    reconnectAttempt: 0,
     self: null,
     contacts: [],
     channels: [],
@@ -144,6 +157,12 @@ export class MeshCoreClient {
   // Responses are matched to requests by order, so radio operations run one at a time.
   private queue: Promise<unknown> = Promise.resolve();
   private historyLoaded = false;
+  // The device chosen in the picker; reused to reconnect without asking again.
+  private device: unknown = null;
+  // True from a user's connect until their disconnect: drops trigger reconnects.
+  private wanted = false;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -180,7 +199,8 @@ export class MeshCoreClient {
       this.set({ status: 'error', error: 'unsupported' });
       return;
     }
-    this.set({ status: 'connecting', error: null });
+    this.cancelReconnect();
+    this.set({ status: 'connecting', error: null, reconnectAttempt: 0 });
     let conn: BleConnection | null = null;
     try {
       conn = (await WebBleConnection.open()) as BleConnection | null;
@@ -193,13 +213,38 @@ export class MeshCoreClient {
       this.set({ status: 'idle' });
       return;
     }
+    this.device = (conn as unknown as { bleDevice?: unknown }).bleDevice ?? null;
+    this.wanted = true;
+    this.attach(conn);
+  }
+
+  async disconnect(): Promise<void> {
+    this.wanted = false;
+    this.cancelReconnect();
+    const conn = this.connection;
+    this.connection = null;
+    this.set({ status: 'idle', self: null, reconnectAttempt: 0 });
+    conn?.dispose?.();
+    await conn?.close();
+  }
+
+  /** Wire a fresh connection (first connect or a reconnect) into the client. */
+  private attach(conn: BleConnection): void {
     this.connection = conn;
+    this.clearConnectTimer();
+    this.connectTimer = setTimeout(() => {
+      if (this.connection === conn && this.state.status !== 'connected') this.onLinkLost(conn, 'Connection timed out');
+    }, CONNECT_TIMEOUT_MS);
     conn.on('connected', () => {
+      if (this.connection !== conn) return;
+      this.clearConnectTimer();
       void this.loadDevice();
     });
+    conn.on('connect_error', (err: unknown) => {
+      this.onLinkLost(conn, String((err as Error)?.message || err));
+    });
     conn.on('disconnected', () => {
-      if (this.connection === conn) this.connection = null;
-      this.set({ status: 'idle', self: null });
+      this.onLinkLost(conn, null);
     });
     conn.on(Constants.PushCodes.MsgWaiting, () => {
       void this.drainMessages();
@@ -209,11 +254,36 @@ export class MeshCoreClient {
     conn.on(Constants.PushCodes.NewAdvert, onAdvert);
   }
 
-  async disconnect(): Promise<void> {
-    const conn = this.connection;
+  private onLinkLost(conn: BleConnection, error: string | null): void {
+    if (this.connection !== conn) return;
+    this.clearConnectTimer();
     this.connection = null;
-    this.set({ status: 'idle', self: null });
-    await conn?.close();
+    conn.dispose?.();
+    void conn.close().catch(() => undefined);
+    if (!this.wanted || !this.device) {
+      this.set({ status: error ? 'error' : 'idle', error, self: null });
+      return;
+    }
+    const attempt = this.state.reconnectAttempt + 1;
+    this.set({ status: 'reconnecting', error, reconnectAttempt: attempt });
+    this.reconnectTimer = setTimeout(() => this.reconnect(), reconnectDelayMs(attempt));
+  }
+
+  private reconnect(): void {
+    this.reconnectTimer = null;
+    if (!this.wanted || !this.device) return;
+    this.attach(WebBleConnection.fromDevice(this.device) as BleConnection);
+  }
+
+  private cancelReconnect(): void {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.clearConnectTimer();
+  }
+
+  private clearConnectTimer(): void {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
   }
 
   private async loadDevice(): Promise<void> {
@@ -234,10 +304,14 @@ export class MeshCoreClient {
       await this.run('Set time', (c) => c.setDeviceTime(Math.floor(Date.now() / 1000))).catch(() => undefined);
       await this.refreshContacts();
       await this.refreshChannels();
-      this.set({ status: 'connected' });
+      this.set({ status: 'connected', error: null, reconnectAttempt: 0 });
       await this.drainMessages();
     } catch (err) {
-      this.set({ status: 'error', error: String((err as Error)?.message || err) });
+      const message = String((err as Error)?.message || err);
+      const conn = this.connection;
+      // The radio stopped answering mid-setup: drop the link and let the reconnect loop retry.
+      if (conn && this.wanted && this.device) this.onLinkLost(conn, message);
+      else this.set({ status: 'error', error: message });
     }
   }
 
