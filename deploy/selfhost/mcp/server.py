@@ -342,6 +342,27 @@ async def sb_command(cmd: str, args: dict[str, Any]) -> Any:
     return result.get("data", result)
 
 
+# ShadowBroker keeps aircraft altitude in metres (the ADS-B feed's feet times
+# 0.3048) but labels it "alt_ft" in profiles and trails and "altitude" in search
+# results. Give clients both units under explicit names.
+ALTITUDE_KEYS = ("alt_ft", "altitude")
+
+
+def aircraft_altitudes(node: Any) -> Any:
+    if isinstance(node, list):
+        return [aircraft_altitudes(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in ALTITUDE_KEYS and isinstance(value, (int, float)) and not isinstance(value, bool):
+            out["alt_m"] = round(value)
+            out["alt_ft"] = round(value / 0.3048)
+        else:
+            out[key] = aircraft_altitudes(value)
+    return out
+
+
 # --------------------------------------------------------------------------- tools
 
 Kind = Literal[
@@ -411,8 +432,11 @@ async def nearby(
 
 @server.tool(annotations=READ_ONLY)
 async def search_aircraft(query: str, limit: int = 10) -> dict[str, Any]:
-    """Find aircraft by callsign, registration (tail number), ICAO24 hex, owner or operator."""
-    return await sb_command("find_flights", {"query": query, "limit": max(1, min(50, int(limit)))})
+    """Find aircraft by callsign, registration (tail number), ICAO24 hex, owner or operator.
+
+    Altitudes come as alt_m (metres) and alt_ft (feet).
+    """
+    return aircraft_altitudes(await sb_command("find_flights", {"query": query, "limit": max(1, min(50, int(limit)))}))
 
 
 @server.tool(annotations=READ_ONLY)
@@ -429,8 +453,12 @@ async def entity_details(
     """Full profile of one aircraft, ship or satellite (identity, owner, position, recent track).
 
     query: callsign, registration, ICAO24, MMSI, IMO, NORAD id or name.
+    Aircraft altitudes come as alt_m (metres) and alt_ft (feet).
     """
-    return await sb_command("get_entity_profile", {"query": query, "entity_type": entity_type, "max_trail_points": 30})
+    profile = await sb_command("get_entity_profile", {"query": query, "entity_type": entity_type, "max_trail_points": 30})
+    if isinstance(profile, dict) and profile.get("entity_kind") == "aircraft":
+        profile = aircraft_altitudes(profile)
+    return profile
 
 
 @server.tool(annotations=READ_ONLY)
