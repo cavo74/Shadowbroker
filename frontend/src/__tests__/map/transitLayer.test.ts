@@ -34,4 +34,14 @@ describe('buildTransitGeoJSON', () => {
     expect(fc!.features[1].properties).toMatchObject({ line: '93', color: transitColor('bus') });
     expect(transitColor('ferry')).toBe('#64748b');
   });
+
+  it('picks a bus, tram or trolleybus icon by kind', () => {
+    const fc = buildTransitGeoJSON([
+      vehicle({}),
+      vehicle({ id: 'b', kind: 'bus' }),
+      vehicle({ id: 't', kind: 'trolleybus' }),
+      vehicle({ id: 'u', kind: 'ferry' }),
+    ]);
+    expect(fc!.features.map((f) => f.properties?.icon)).toEqual(['svgTram', 'svgBus', 'svgTrolleybus', 'svgBus']);
+  });
 });

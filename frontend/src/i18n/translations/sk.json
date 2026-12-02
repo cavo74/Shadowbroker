@@ -220,7 +220,8 @@
     "baTransit": "Autobusy a MHD",
     "energyStations": "Pumpy a nabíjačky",
     "skWeather": "Počasie a výstrahy SHMÚ",
-    "weatherRadar": "Zrážkový radar"
+    "weatherRadar": "Zrážkový radar",
+    "pandora": "Moje auto (Pandora)"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1043,6 +1044,36 @@
     "level_4ed5q5": "stupeň",
     "no_weather_warnings_10pstu1": "Bez výstrah.",
     "warnings_shm_meteoalarm_weather_open_meteo_e6xnod": "Výstrahy SHMÚ (Meteoalarm), počasie Open-Meteo",
-    "customers_only_e_g_shopping_centre_car_park_1ijy0pe": "Len pre zákazníkov (napr. parkovisko obchodného centra)"
+    "customers_only_e_g_shopping_centre_car_park_1ijy0pe": "Len pre zákazníkov (napr. parkovisko obchodného centra)",
+    "google_maps_18lp2ib": "Google Maps",
+    "checking_availability_flwahu": "Zisťujem obsadenosť…",
+    "live_availability_is_not_set_up_tomtom_key_missi_fxd5xs": "Obsadenosť naživo nie je nastavená (chýba kľúč TomTom).",
+    "availability_could_not_be_loaded_1f0qdxi": "Obsadenosť sa nepodarilo načítať.",
+    "the_operator_does_not_share_live_status_for_this_rsvk3i": "Prevádzkovateľ pre túto nabíjačku nezdieľa stav naživo.",
+    "try_376s84": "Skús",
+    "free_now_lpy79x": "Voľné teraz:",
+    "out_of_order_onlvxq": "mimo prevádzky",
+    "unknown_g8gw2d": "neznámy stav",
+    "free_ykho5j": "voľné",
+    "charger_1hw1jj5": "nabíjačka",
+    "location_and_connectors_openstreetmap_llj3ow": "Poloha a konektory: OpenStreetMap",
+    "openstreetmap_no_live_prices_2mgpfa": "OpenStreetMap · bez aktuálnych cien",
+    "just_now_14gwq9r": "práve teraz",
+    "alarm_3jfnrm": "POPLACH",
+    "locked_1hm01p3": "Zamknuté",
+    "unlocked_1eolne": "Odomknuté",
+    "engine_running_11e01do": "motor beží",
+    "ignition_on_4vfiwz": "zapaľovanie zapnuté",
+    "temperature_832i3x": "Teplota:",
+    "cabin_47wujm": "interiér",
+    "outside_yut9r6": "vonku",
+    "engine_1xrvunv": "motor",
+    "battery_1a74gii": "Batéria:",
+    "fuel_3nv6vf": "Palivo:",
+    "mileage_99swcz": "Najazdené:",
+    "navigate_to_the_car_1lw2zu6": "Navigovať k autu",
+    "updated_hduo0c": "aktualizované",
+    "offline_ov9x3c": "offline",
+    "click_a_charger_for_live_availability_tomtom_whe_16rj1dp": "Klikni na nabíjačku pre obsadenosť naživo (TomTom, ak ju prevádzkovateľ zdieľa). Ceny palív naživo nie sú."
   }
 }

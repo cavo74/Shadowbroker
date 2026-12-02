@@ -16,6 +16,7 @@ the ISS doing", and so on.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import html
@@ -236,7 +237,8 @@ server = MCPServer(
         "timetables and journeys in Slovakia and across Europe, and `bus_departures` for coaches and "
         "long-distance buses (set include_buses=true on train_connections for mixed journeys), "
         "`fuel_stations` for petrol stations and EV chargers in Slovakia (filter by fuel or connector) "
-        "and `weather` for current conditions and the forecast anywhere."
+        "and `weather` for current conditions and the forecast anywhere, `my_car` for where the "
+        "owner's own car is and its state (Pandora alarm, read-only)."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -1004,8 +1006,9 @@ async def fuel_stations(
     filters (any match): petrol, diesel, lpg, cng, adblue, electric, or a connector
     ccs, type2, chademo, tesla. min_kw keeps chargers of at least that power (e.g.
     50 for fast charging). Each result: name, brand/operator, fuels, sockets with
-    counts (0 = count unknown), max_kw, opening_hours, distance_km. There are no live
-    prices or live charger availability: Slovakia publishes neither as open data.
+    counts (0 = count unknown), max_kw, opening_hours, distance_km. The nearest EV chargers
+    (up to 5) also carry live availability from TomTom when the operator shares it:
+    free / total points per connector. There are no live fuel prices.
     """
     items = await load_energy_stations()
     if not items:
@@ -1035,8 +1038,66 @@ async def fuel_stations(
             "distance_km": round(d, 1),
             "bearing_deg": round(bearing_deg(lat, lon, st["lat"], st["lng"])),
         })
+    ev_rows = [r for r in results if r["kind"] == "EV charger"][:5]
+    if ev_rows:
+        live = await asyncio.gather(*(charger_live(r["lat"], r["lon"]) for r in ev_rows))
+        for row, info in zip(ev_rows, live):
+            row["availability"] = info
     return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
-            "source": "OpenStreetMap (static; no live prices or availability)"}
+            "source": "OpenStreetMap (locations); TomTom (live charger availability where shared)"}
+
+
+async def charger_live(lat: float, lon: float) -> dict[str, Any] | str:
+    try:
+        resp = await http.get(f"{BACKEND_URL}/api/energy/availability", params={"lat": lat, "lng": lon}, timeout=20)
+        info = resp.json() if resp.status_code == 200 else {"status": "error"}
+    except (httpx.HTTPError, ValueError):
+        info = {"status": "error"}
+    status = info.get("status")
+    if status == "ok":
+        return {
+            "free": info.get("available"),
+            "total": info.get("total"),
+            "connectors": [
+                {k: c.get(k) for k in ("group", "available", "total", "occupied", "out_of_service", "unknown", "power_kw")}
+                for c in info.get("connectors") or []
+            ],
+            "checked_at": info.get("checked_at"),
+        }
+    return {
+        "no_key": "live availability not configured",
+        "not_found": "operator does not share live status",
+        "no_data": "operator does not share live status",
+    }.get(status or "", "availability lookup failed")
+
+
+# --------------------------------------------------------------------------- own car (Pandora)
+
+
+@server.tool(annotations=READ_ONLY)
+async def my_car() -> dict[str, Any]:
+    """Where the owner's own car is and its state, from the Pandora alarm (read-only).
+
+    Each car: name, lat/lon, locked, alarm, engine_running, moving, speed_kmh,
+    cabin/outside/engine temperature, battery voltage, fuel_pct and mileage when the
+    car reports them, online, and age_s (seconds since the last report). Resolve the
+    address yourself from the coordinates if the user asks where it is.
+    """
+    data = await sb_command("get_layer_slice", {"layers": ["pandora_vehicles"]})
+    cars = (data.get("layers") or {}).get("pandora_vehicles") or []
+    if not cars:
+        return {"count": 0, "cars": [], "note": "No Pandora data (not configured or not loaded yet)."}
+    out = []
+    for c in cars:
+        row = {k: c.get(k) for k in (
+            "name", "model", "lat", "lng", "locked", "alarm", "engine_running", "ignition", "moving", "speed_kmh",
+            "heading", "cabin_temp", "outside_temp", "engine_temp", "voltage", "fuel_pct", "mileage_km", "online",
+            "updated", "age_s")}
+        row["lon"] = row.pop("lng")
+        if c.get("updated"):
+            row["age_s"] = max(0, int(time.time() - c["updated"]))
+        out.append(row)
+    return {"count": len(out), "cars": out, "source": "Pandora Online"}
 
 
 # --------------------------------------------------------------------------- weather

@@ -24,6 +24,7 @@ import {
   buildEnergyStationsGeoJSON,
   buildSkWeatherGeoJSON,
   buildTransitGeoJSON,
+  buildPandoraGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
   buildUapSightingsGeoJSON,
@@ -56,6 +57,7 @@ import type {
   EnergyStation,
   SkWeatherDistrict,
   TransitVehicle,
+  PandoraVehicle,
   UAPSighting,
   WastewaterPlant,
   VIIRSChangeNode,
@@ -93,6 +95,7 @@ export type StaticMapLayersDataPayload = {
   energyStations?: EnergyStation[];
   skWeather?: SkWeatherDistrict[];
   baTransit?: TransitVehicle[];
+  pandoraVehicles?: PandoraVehicle[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
   crowdthreat?: CrowdThreatItem[];
@@ -135,6 +138,7 @@ export type StaticMapLayersBuildPayload = {
     energy_stations: boolean;
     sk_weather: boolean;
     ba_transit: boolean;
+    pandora: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
     crowdthreat: boolean;
@@ -168,6 +172,7 @@ export type StaticMapLayersResult = {
   energyStationsGeoJSON: FC;
   skWeatherGeoJSON: FC;
   transitGeoJSON: FC;
+  pandoraGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
   crowdthreatGeoJSON: FC;
@@ -249,6 +254,7 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
     energyStationsGeoJSON: payload.activeLayers.energy_stations ? buildEnergyStationsGeoJSON(staticData.energyStations) : null,
     skWeatherGeoJSON: payload.activeLayers.sk_weather ? buildSkWeatherGeoJSON(staticData.skWeather) : null,
     transitGeoJSON: payload.activeLayers.ba_transit ? buildTransitGeoJSON(staticData.baTransit) : null,
+    pandoraGeoJSON: payload.activeLayers.pandora ? buildPandoraGeoJSON(staticData.pandoraVehicles) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,
     crowdthreatGeoJSON: payload.activeLayers.crowdthreat ? buildCrowdThreatGeoJSON(staticData.crowdthreat, inView) : null,

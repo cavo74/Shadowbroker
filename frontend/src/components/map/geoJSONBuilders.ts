@@ -43,6 +43,7 @@ import type {
   EnergyStation,
   SkWeatherDistrict,
   TransitVehicle,
+  PandoraVehicle,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1566,7 +1567,24 @@ export function buildTransitGeoJSON(vehicles: TransitVehicle[] | undefined): FC 
           line: v.line,
           kind: v.kind,
           color: transitColor(v.kind),
+          icon: v.kind === 'tram' ? 'svgTram' : v.kind === 'trolleybus' ? 'svgTrolleybus' : 'svgBus',
         },
+        geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
+      })),
+  };
+}
+
+// ─── Pandora car (own vehicle, read-only) ─────────────────────────────────
+
+export function buildPandoraGeoJSON(vehicles: PandoraVehicle[] | undefined): FC {
+  if (!vehicles?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: vehicles
+      .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+      .map((v) => ({
+        type: 'Feature' as const,
+        properties: { id: v.id, type: 'pandora_vehicle', name: v.name, alarm: v.alarm ? 1 : 0 },
         geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
       })),
   };

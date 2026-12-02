@@ -97,6 +97,7 @@ from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
 from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
+from services.fetchers.pandora import fetch_pandora  # noqa: F401
 from services.fetchers.ukraine_alerts import fetch_ukraine_air_raid_alerts  # noqa: F401
 from services.fetchers.meshtastic_map import (
     fetch_meshtastic_nodes,
@@ -930,6 +931,17 @@ def start_scheduler():
         id="ba_transit",
         max_instances=1,
         misfire_grace_time=60,
+    )
+
+    # Own car from the Pandora alarm (read-only) — every 30 s when credentials are set; also read by MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_pandora, "fetch_pandora"),
+        "interval",
+        seconds=30,
+        next_run_time=datetime.utcnow() + timedelta(seconds=20),
+        id="pandora",
+        max_instances=1,
+        misfire_grace_time=30,
     )
 
     # Fuel stations and EV chargers in Slovakia (OSM) — daily; also read by MCP

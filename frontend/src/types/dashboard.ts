@@ -533,6 +533,32 @@ export interface MeshCoreNode {
 
 // ─── BRATISLAVA REGION TRANSIT ──────────────────────────────────────────
 
+export interface PandoraVehicle {
+  id: string;
+  name: string;
+  model: string;
+  lat: number;
+  lng: number;
+  speed_kmh: number | null;
+  heading: number | null;
+  moving: boolean;
+  locked: boolean;
+  alarm: boolean;
+  engine_running: boolean;
+  ignition: boolean;
+  engine_temp: number | null;
+  cabin_temp: number | null;
+  outside_temp: number | null;
+  voltage: number | null;
+  fuel_pct: number | null;
+  mileage_km: number | null;
+  gsm_level: number | null;
+  online: boolean;
+  updated: number | null;
+  age_s: number | null;
+  source: string;
+}
+
 export interface TransitVehicle {
   id: string;
   line: string;
@@ -1052,6 +1078,7 @@ export interface DashboardData {
   energy_stations?: EnergyStation[];
   sk_weather?: SkWeatherDistrict[];
   ba_transit?: TransitVehicle[];
+  pandora_vehicles?: PandoraVehicle[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1446,6 +1473,7 @@ export interface ActiveLayers {
   sk_weather: boolean;
   weather_radar: boolean;
   ba_transit: boolean;
+  pandora: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;

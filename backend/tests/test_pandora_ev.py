@@ -1,0 +1,66 @@
+"""Pandora vehicle parsing and TomTom charger availability parsing."""
+
+from services.fetchers.ev_availability import parse_availability, pick_station
+from services.fetchers.pandora import parse_vehicles
+
+
+def test_parse_vehicles_reads_position_and_status_bits():
+    devices = {123: {"id": 123, "name": "Octavia", "model": "DX-91"}}
+    updates = {
+        "stats": {
+            "123": {
+                "x": "48.3208", "y": "18.0923", "speed": 0, "rot": 270, "move": 0,
+                "bit_state_1": 1 | 4,  # locked, engine running
+                "engine_temp": 74, "cabin_temp": 18, "out_temp": -3, "voltage": 14.1,
+                "fuel": 55, "mileage": 123456.7, "gsm_level": 3, "online": 1, "dtime": 1000,
+                "can": {"mileage_CAN": 123460},
+            }
+        },
+        "time": {"123": {"onlined": 990}},
+    }
+    [car] = parse_vehicles(devices, updates, now=1060)
+    assert car["id"] == "pandora-123"
+    assert (car["lat"], car["lng"]) == (48.3208, 18.0923)
+    assert car["locked"] and car["engine_running"] and not car["alarm"]
+    assert car["mileage_km"] == 123460
+    assert car["age_s"] == 60
+    assert car["fuel_pct"] == 55
+
+
+def test_parse_vehicles_skips_devices_without_position():
+    devices = {1: {"id": 1}, 2: {"id": 2}}
+    updates = {"stats": {"1": {"x": 0, "y": 0}, "2": {"speed": 5}}}
+    assert parse_vehicles(devices, updates, now=0) == []
+
+
+def test_pick_station_takes_nearest_with_availability_id():
+    results = [
+        {"position": {"lat": 48.3300, "lon": 18.0900}, "dataSources": {"chargingAvailability": {"id": "far"}}},
+        {"position": {"lat": 48.3209, "lon": 18.0924}, "poi": {"name": "ejoin", "brands": [{"name": "ejoin"}]},
+         "dataSources": {"chargingAvailability": {"id": "near"}}},
+        {"position": {"lat": 48.3208, "lon": 18.0923}},  # no id
+    ]
+    st = pick_station(results, 48.3208, 18.0923)
+    assert st["availability_id"] == "near"
+    assert st["operator"] == "ejoin"
+    assert st["distance_m"] < 20
+
+
+def test_parse_availability_counts_per_connector():
+    body = {
+        "connectors": [
+            {
+                "type": "IEC62196Type2CCS",
+                "total": 2,
+                "availability": {
+                    "current": {"available": 1, "occupied": 1, "reserved": 0, "unknown": 0, "outOfService": 0},
+                    "perPowerLevel": [{"powerKW": 150.0, "available": 1}, {"powerKW": 50.0, "occupied": 1}],
+                },
+            },
+            {"type": "IEC62196Type2Outlet", "total": 1, "availability": {"current": {"outOfService": 1}}},
+        ]
+    }
+    ccs, t2 = parse_availability(body)
+    assert ccs["group"] == "ccs" and ccs["available"] == 1 and ccs["occupied"] == 1
+    assert ccs["power_kw"] == [50.0, 150.0]
+    assert t2["group"] == "type2" and t2["out_of_service"] == 1 and t2["available"] == 0

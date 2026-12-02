@@ -78,7 +78,7 @@ export default function EnergyFilterControls() {
         ))}
       </div>
       <div className="text-[9px] text-[var(--text-muted)] leading-snug">
-        {tx('No live prices or charger availability: Slovakia publishes neither as open data.')}
+        {tx('Click a charger for live availability (TomTom, where the operator shares it). No live fuel prices.')}
       </div>
     </div>
   );

@@ -52,6 +52,7 @@ const EMPTY_RESULT: StaticMapLayersResult = {
   energyStationsGeoJSON: null,
   skWeatherGeoJSON: null,
   transitGeoJSON: null,
+  pandoraGeoJSON: null,
   uapSightingsGeoJSON: null,
   wastewaterGeoJSON: null,
   crowdthreatGeoJSON: null,

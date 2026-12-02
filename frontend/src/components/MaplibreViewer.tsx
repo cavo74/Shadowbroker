@@ -103,6 +103,10 @@ import {
   svgPolice,
   svgRailStation,
   svgFuelPump,
+  svgBus,
+  svgTram,
+  svgTrolleybus,
+  svgCar,
   svgEvCharger,
   svgEvFast,
   svgLoRaSat,
@@ -207,6 +211,7 @@ import type { DashboardData, Flight, KiwiSDR, MaplibreViewerProps, Scanner, Ship
 import { useDataKeys } from '@/hooks/useDataStore';
 import { useTx } from '@/i18n';
 import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
+import EvAvailability from '@/components/EvAvailability';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -374,6 +379,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'sk_weather',
   'weather',
   'ba_transit',
+  'pandora_vehicles',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -1143,6 +1149,10 @@ const MaplibreViewer = ({
       loadImg('svgPolice', svgPolice);
       loadImg('svgRailStation', svgRailStation);
       loadImg('svgFuelPump', svgFuelPump);
+      loadImg('svgBus', svgBus);
+      loadImg('svgTram', svgTram);
+      loadImg('svgTrolleybus', svgTrolleybus);
+      loadImg('svgCar', svgCar);
       loadImg('svgEvCharger', svgEvCharger);
       loadImg('svgEvFast', svgEvFast);
       loadImg('svgLoRaSat', svgLoRaSat);
@@ -1368,6 +1378,7 @@ const MaplibreViewer = ({
     [activeLayers.energy_stations, data?.energy_stations, energyFilter],
   );
   const staticBaTransit = activeLayers.ba_transit ? data?.ba_transit : undefined;
+  const staticPandora = activeLayers.pandora ? data?.pandora_vehicles : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
   const staticCrowdthreat = activeLayers.crowdthreat ? data?.crowdthreat : undefined;
@@ -1522,6 +1533,7 @@ const MaplibreViewer = ({
       energyStations: staticEnergyStations,
       skWeather: staticSkWeather,
       baTransit: staticBaTransit,
+      pandoraVehicles: staticPandora,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
       crowdthreat: staticCrowdthreat,
@@ -1554,6 +1566,7 @@ const MaplibreViewer = ({
       staticEnergyStations,
       staticSkWeather,
       staticBaTransit,
+      staticPandora,
       staticUapSightings,
       staticWastewater,
       staticCrowdthreat,
@@ -1587,6 +1600,7 @@ const MaplibreViewer = ({
         energy_stations: activeLayers.energy_stations,
         sk_weather: activeLayers.sk_weather,
         ba_transit: activeLayers.ba_transit,
+        pandora: activeLayers.pandora,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
         crowdthreat: activeLayers.crowdthreat,
@@ -1619,6 +1633,7 @@ const MaplibreViewer = ({
       activeLayers.energy_stations,
       activeLayers.sk_weather,
       activeLayers.ba_transit,
+      activeLayers.pandora,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
       activeLayers.crowdthreat,
@@ -1652,6 +1667,7 @@ const MaplibreViewer = ({
     energyStationsGeoJSON,
     skWeatherGeoJSON,
     transitGeoJSON,
+    pandoraGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
     crowdthreatGeoJSON,
@@ -1982,6 +1998,7 @@ const MaplibreViewer = ({
     skWeatherGeoJSON && 'sk-weather-warn',
     skWeatherGeoJSON && 'sk-weather-temp',
     transitGeoJSON && 'transit-layer',
+    pandoraGeoJSON && 'pandora-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -2081,6 +2098,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'energy-stations-source', energyStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
+  useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -5036,26 +5054,43 @@ const MaplibreViewer = ({
         <Source id="transit-source" type="geojson" data={EMPTY_FC}>
           <Layer
             id="transit-layer"
-            type="circle"
-            minzoom={8}
-            paint={{
-              'circle-color': ['get', 'color'],
-              'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 12, 6, 15, 9],
-              'circle-stroke-color': '#ffffff',
-              'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 13, 1.5],
-            }}
-          />
-          <Layer
-            id="transit-line-labels"
             type="symbol"
-            minzoom={12}
+            minzoom={8}
             layout={{
-              'text-field': ['get', 'line'],
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.28, 12, 0.5, 15, 0.75],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'line']],
               'text-font': ['Noto Sans Bold'],
-              'text-size': ['interpolate', ['linear'], ['zoom'], 12, 8, 15, 11],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 15, 12],
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
               'text-allow-overlap': true,
+              'text-optional': true,
             }}
-            paint={{ 'text-color': '#ffffff' }}
+            paint={{ 'text-color': '#ffffff', 'text-halo-color': ['get', 'color'], 'text-halo-width': 1.6 }}
+          />
+        </Source>
+
+        {/* Own car from the Pandora alarm (read-only) */}
+        <Source id="pandora-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="pandora-layer"
+            type="symbol"
+            layout={{
+              'icon-image': 'svgCar',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 12, 0.8, 16, 1],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'text-field': ['step', ['zoom'], '', 9, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 11,
+              'text-offset': [0, 1.5],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#ddd6fe', 'text-halo-color': '#020617', 'text-halo-width': 1.4 }}
           />
         </Source>
 
@@ -5486,6 +5521,76 @@ const MaplibreViewer = ({
             );
           })()}
 
+        {/* Pandora car popup */}
+        {selectedEntity?.type === 'pandora_vehicle' &&
+          (() => {
+            const v = data?.pandora_vehicles?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!v) return null;
+            const color = v.alarm ? '#f87171' : '#a78bfa';
+            const ago = v.age_s == null ? '' : v.age_s < 90 ? tx('just now') : v.age_s < 5400
+              ? `${Math.round(v.age_s / 60)} min` : `${Math.round(v.age_s / 3600)} h`;
+            const temp = (x: number | null) => (x == null ? null : `${Math.round(x)} °C`);
+            return (
+              <Popup
+                longitude={v.lng}
+                latitude={v.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={14}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 210 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>{v.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {v.alarm && <span className="text-red-400 font-bold">{tx('ALARM')} · </span>}
+                    {v.locked ? tx('Locked') : tx('Unlocked')}
+                    {v.engine_running ? ` · ${tx('engine running')}` : v.ignition ? ` · ${tx('ignition on')}` : ''}
+                    {v.moving && v.speed_kmh != null ? ` · ${Math.round(v.speed_kmh)} km/h` : ''}
+                  </div>
+                  {(v.cabin_temp != null || v.outside_temp != null || v.engine_temp != null) && (
+                    <div className="map-popup-row">
+                      {tx('Temperature:')}{' '}
+                      <span className="text-white">
+                        {[
+                          temp(v.cabin_temp) && `${tx('cabin')} ${temp(v.cabin_temp)}`,
+                          temp(v.outside_temp) && `${tx('outside')} ${temp(v.outside_temp)}`,
+                          temp(v.engine_temp) && `${tx('engine')} ${temp(v.engine_temp)}`,
+                        ].filter(Boolean).join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  {v.voltage != null && (
+                    <div className="map-popup-row">
+                      {tx('Battery:')} <span className="text-white">{v.voltage.toFixed(1)} V</span>
+                    </div>
+                  )}
+                  {v.fuel_pct != null && v.fuel_pct > 0 && (
+                    <div className="map-popup-row">
+                      {tx('Fuel:')} <span className="text-white">{Math.round(v.fuel_pct)} %</span>
+                    </div>
+                  )}
+                  {v.mileage_km != null && v.mileage_km > 0 && (
+                    <div className="map-popup-row">
+                      {tx('Mileage:')} <span className="text-white">{Math.round(v.mileage_km).toLocaleString('sk-SK')} km</span>
+                    </div>
+                  )}
+                  <div className="map-popup-row">
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`} target="_blank"
+                      rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300 underline">{tx('Navigate to the car')}</a>
+                  </div>
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">
+                    Pandora Online{ago ? ` · ${tx('updated')} ${ago}` : ''}{!v.online ? ` · ${tx('offline')}` : ''}
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
         {/* Transit vehicle popup */}
         {selectedEntity?.type === 'transit_vehicle' &&
           (() => {
@@ -5666,8 +5771,9 @@ const MaplibreViewer = ({
                       {tx('Paid:')} <span className="text-white">{st.fee ? tx('yes') : tx('no')}</span>
                     </div>
                   )}
+                  {ev && <EvAvailability lat={st.lat} lng={st.lng} />}
                   <div className="mt-1 text-[10px] text-[var(--text-muted)]">
-                    {tx('OpenStreetMap · no live prices or availability')}
+                    {ev ? tx('Location and connectors: OpenStreetMap') : tx('OpenStreetMap · no live prices')}
                   </div>
                 </div>
               </Popup>

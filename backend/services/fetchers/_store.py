@@ -62,6 +62,7 @@ class DashboardData(TypedDict, total=False):
     sk_weather: List[Dict[str, Any]]
     rail_stations: List[Dict[str, Any]]
     ba_transit: List[Dict[str, Any]]
+    pandora_vehicles: List[Dict[str, Any]]
     satnogs_stations: List[Dict[str, Any]]
     satnogs_observations: List[Dict[str, Any]]
     tinygs_satellites: List[Dict[str, Any]]
@@ -125,6 +126,7 @@ latest_data: DashboardData = {
     "sk_weather": [],
     "rail_stations": [],
     "ba_transit": [],
+    "pandora_vehicles": [],
     "satnogs_stations": [],
     "satnogs_observations": [],
     "tinygs_satellites": [],
@@ -505,6 +507,7 @@ active_layers: dict[str, bool] = {
     "weather_radar": False,
     "rail_stations": False,
     "ba_transit": False,
+    "pandora": False,
     "satnogs": True,
     "tinygs": True,
     "ukraine_alerts": True,

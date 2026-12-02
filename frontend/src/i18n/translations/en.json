@@ -220,7 +220,8 @@
     "baTransit": "Buses & city transport (SK)",
     "energyStations": "Fuel & EV charging",
     "skWeather": "Weather & warnings (SK)",
-    "weatherRadar": "Precipitation radar"
+    "weatherRadar": "Precipitation radar",
+    "pandora": "My car (Pandora)"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",

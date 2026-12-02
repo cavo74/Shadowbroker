@@ -731,7 +731,7 @@ async def bootstrap_critical(request: Request):
             "private_jets", "tracked_flights", "ships", "uavs", "liveuamap", "gps_jamming",
             "satellites", "satellite_source", "satellite_analysis", "sigint", "sigint_totals",
             "trains", "news", "gdelt", "airports", "threat_level", "trending_markets",
-            "correlations", "fimi", "crowdthreat", "ba_transit",
+            "correlations", "fimi", "crowdthreat", "ba_transit", "pandora_vehicles",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -755,6 +755,7 @@ async def bootstrap_critical(request: Request):
             "sigint_totals": _sigint_totals_for_items(sigint_items),
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
             "ba_transit": (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else [],
+            "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
             "news": d.get("news") or [],
             "gdelt": (d.get("gdelt") or []) if active_layers.get("global_incidents", True) else [],
             "airports": d.get("airports") or [],
@@ -861,6 +862,7 @@ def _try_build_fast_delta(
         "sigint",
         "trains",
         "ba_transit",
+        "pandora_vehicles",
     )
     d = get_latest_data_subset_refs(*non_delta_keys, "satellite_source", "sigint_totals")
     full_layers: dict[str, Any] = {}
@@ -895,6 +897,8 @@ def _try_build_fast_delta(
             full_layers[key] = (d.get("trains") or []) if active_layers.get("trains", True) else []
         elif key == "ba_transit":
             full_layers[key] = (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else []
+        elif key == "pandora_vehicles":
+            full_layers[key] = (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else []
 
     if full_layers and _has_full_bbox(s, w, n, e):
         _apply_bbox_to_payload(full_layers, _FAST_BBOX_HEAVY_KEYS, s, w, n, e)
@@ -963,7 +967,7 @@ async def live_data_fast(
             "last_updated", "commercial_flights", "military_flights", "private_flights",
             "private_jets", "tracked_flights", "ships", "cctv", "uavs", "liveuamap",
             "gps_jamming", "satellites", "satellite_source", "satellite_analysis",
-            "sigint", "sigint_totals", "trains", "ba_transit",
+            "sigint", "sigint_totals", "trains", "ba_transit", "pandora_vehicles",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -990,6 +994,7 @@ async def live_data_fast(
             "cctv_total": cctv_total,
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
             "ba_transit": (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else [],
+            "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
             "freshness": freshness,
         }
         if initial:
@@ -1163,6 +1168,19 @@ def _overflight_max_hours() -> int:
     except (TypeError, ValueError):
         raw = 72
     return max(1, raw)
+
+
+@router.get("/api/energy/availability")
+@limiter.limit("30/minute")
+async def energy_availability(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+):
+    """Live availability of the EV charger at a point (TomTom); see ev_availability."""
+    from services.fetchers.ev_availability import charger_availability
+
+    return await asyncio.to_thread(charger_availability, lat, lng)
 
 
 @router.post("/api/satellites/overflights")
