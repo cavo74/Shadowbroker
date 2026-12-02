@@ -151,6 +151,12 @@ def _day(value: str) -> date | None:
         return None
 
 
+# Every feed here serves Slovakia and its neighbours (long-distance coaches
+# reach Prague, Budapest, Vienna...); anything outside is a placeholder.
+def _plausible(lat: float, lon: float) -> bool:
+    return 42.0 <= lat <= 55.0 and 9.0 <= lon <= 28.0
+
+
 def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
     """Parse a GTFS zip, keeping only trips that run yesterday, today or tomorrow."""
     zf = zipfile.ZipFile(io.BytesIO(blob))
@@ -161,6 +167,10 @@ def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
         try:
             lat, lon = float(r["stop_lat"]), float(r["stop_lon"])
         except (KeyError, ValueError):
+            continue
+        if not _plausible(lat, lon):
+            # Some transiq feeds mark unknown stops as (-1, -1); skipping them
+            # makes vehicles interpolate between the neighbouring known stops.
             continue
         stop_index[r["stop_id"]] = len(names)
         names.append(r["stop_name"].strip())

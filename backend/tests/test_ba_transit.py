@@ -78,3 +78,17 @@ def test_trips_after_midnight_run_on_the_previous_service_day(feed):
     late = bt.positions(_at(3, 0, 1))
     assert [v["line"] for v in late] == ["201"]
     assert late[0]["id"].startswith("dpb-20261202-")
+
+
+def test_placeholder_stop_coordinates_are_skipped():
+    files = dict(FILES)
+    files["stops.txt"] = FILES["stops.txt"].replace("B,Poštová,48.146,17.108", "B,Poštová,-1.0,-1.0")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in files.items():
+            zf.writestr(name, text)
+    f = bt.parse_feed("x", "X", buf.getvalue(), date(2026, 12, 2))
+    assert "Poštová" not in f.names
+    tram = next(t for t in f.trips if t.line == "1")
+    assert len(tram.times) == 6  # A and C only; the tram runs straight between them
+    assert all(48 < lat < 49 for lat in f.lats)
