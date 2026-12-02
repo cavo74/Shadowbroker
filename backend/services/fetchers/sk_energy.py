@@ -141,6 +141,8 @@ def _charger(el: dict[str, Any], tags: dict[str, str]) -> dict[str, Any] | None:
         "max_kw": max_kw,
         "capacity": _count(tags.get("capacity")) if tags.get("capacity") else None,
         "fee": None if fee is None else fee != "no",
+        # e.g. shopping-centre car parks: public chargers, but for customers
+        "customers_only": tags.get("access") == "customers",
         "opening_hours": tags.get("opening_hours") or "",
         "address": ", ".join(p for p in (tags.get("addr:street"), tags.get("addr:city")) if p),
         "source": "OpenStreetMap",
@@ -151,7 +153,7 @@ def parse_elements(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
     for el in elements:
         tags = el.get("tags") or {}
-        if tags.get("access") in ("private", "no", "customers") and tags.get("amenity") == "charging_station":
+        if tags.get("access") in ("private", "no") and tags.get("amenity") == "charging_station":
             continue
         rec = _fuel(el, tags) if tags.get("amenity") == "fuel" else _charger(el, tags)
         if rec:

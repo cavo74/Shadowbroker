@@ -16,8 +16,10 @@ def test_charger_sockets_power_and_access():
         _el(2, amenity="charging_station", **{"socket:type2": "2", "socket:type2:output": "22000 W"}),
         _el(3, amenity="charging_station", access="private"),
         _el(4, amenity="charging_station"),
+        _el(5, amenity="charging_station", access="customers", operator="ejoin"),
     ])
-    assert [i["id"] for i in items] == ["osm-node-1", "osm-node-2", "osm-node-4"]
+    assert [i["id"] for i in items] == ["osm-node-1", "osm-node-2", "osm-node-4", "osm-node-5"]
+    assert items[3]["customers_only"] and not items[0]["customers_only"]
     gw = items[0]
     assert gw["sockets"] == {"ccs": 2, "type2": 1, "chademo": 1}
     assert gw["max_kw"] == 150.0 and gw["brand"] == "GreenWay"

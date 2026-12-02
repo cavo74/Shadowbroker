@@ -5658,6 +5658,9 @@ const MaplibreViewer = ({
                       {tx('Address:')} <span className="text-white">{st.address}</span>
                     </div>
                   )}
+                  {ev && st.customers_only && (
+                    <div className="map-popup-row text-amber-300">{tx('Customers only (e.g. shopping centre car park)')}</div>
+                  )}
                   {ev && st.fee != null && (
                     <div className="map-popup-row">
                       {tx('Paid:')} <span className="text-white">{st.fee ? tx('yes') : tx('no')}</span>

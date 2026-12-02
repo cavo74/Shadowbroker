@@ -597,6 +597,7 @@ export interface EnergyStation {
   max_kw: number | null;
   capacity?: number | null;
   fee?: boolean | null;
+  customers_only?: boolean;
   opening_hours: string;
   shop?: boolean;
   address: string;
