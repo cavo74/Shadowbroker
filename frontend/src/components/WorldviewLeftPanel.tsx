@@ -1445,7 +1445,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'ba_transit',
           name: t('layers.baTransit'),
-          source: 'DPB Bratislava, DPMP Prešov (GTFS)',
+          source: 'DPB Bratislava, DPMP Prešov (GTFS), MHD Nitra (PDF)',
           count: data?.ba_transit?.filter((v) => (v.category ?? 'mhd') === 'mhd').length || 0,
           icon: Bus,
         },

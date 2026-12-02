@@ -22,6 +22,7 @@ COPY --chown=1001:0 backend/services/fetchers/_store.py /app/services/fetchers/_
 COPY --chown=1001:0 backend/services/fetchers/slovakia.py /app/services/fetchers/slovakia.py
 COPY --chown=1001:0 backend/services/fetchers/sk_rail.py /app/services/fetchers/sk_rail.py
 COPY --chown=1001:0 backend/services/fetchers/ba_transit.py /app/services/fetchers/ba_transit.py
+COPY --chown=1001:0 backend/services/fetchers/nitra_mhd.py /app/services/fetchers/nitra_mhd.py
 COPY --chown=1001:0 backend/services/fetchers/trains.py /app/services/fetchers/trains.py
 COPY --chown=1001:0 backend/services/fetchers/transitous_trains.py /app/services/fetchers/transitous_trains.py
 COPY --chown=1001:0 backend/services/fetchers/sk_energy.py /app/services/fetchers/sk_energy.py

@@ -217,7 +217,7 @@
     "derivedOsintSource": "Experimentálne · predvolene vypnuté",
     "airfields": "Letiská",
     "railStations": "Železničné stanice",
-    "baTransit": "MHD (Bratislava, Prešov)",
+    "baTransit": "MHD (Bratislava, Prešov, Nitra)",
     "energyStations": "Pumpy a nabíjačky",
     "skWeather": "Počasie a výstrahy SHMÚ",
     "weatherRadar": "Zrážkový radar",
@@ -1094,6 +1094,6 @@
     "lines_stopping_here_om0dmg": "Linky na zastávke",
     "show_route_on_map_u8mqxc": "Ukázať trasu na mape",
     "routes_from_openstreetmap_click_a_line_to_show_i_eo5bml": "Trasy z OpenStreetMap; kliknutím na linku ukážeš jej trasu.",
-    "no_timetable_departures_in_the_next_90_minutes_c_nqujgx": "V najbližších 90 minútach žiadne odchody podľa cestovného poriadku (MHD poriadky iba pre Bratislavu a Prešov)."
+    "no_timetable_departures_in_the_next_90_minutes_c_o1hlln": "V najbližších 90 minútach žiadne odchody podľa cestovného poriadku (MHD poriadky iba pre Bratislavu, Prešov a Nitru)."
   }
 }

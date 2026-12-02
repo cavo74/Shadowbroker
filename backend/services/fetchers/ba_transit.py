@@ -5,8 +5,8 @@
 * Regional and long-distance bus operators (ARRIVA, SAD, Slovak Lines...),
   IDS BK and DPMP Prešov city transport from the community "transiq" GTFS
   mirrors at transiq.xhyrom.dev, the same sources Transitous uses.
-  Most city transport outside Bratislava and Prešov (e.g. Nitra, Košice)
-  has no open timetable.
+* MHD Nitra, read from the operator's per-line PDF timetables (nitra_mhd).
+  Most other city transport (e.g. Košice) has no open timetable.
 
 Nobody publishes live vehicle positions, so vehicles are placed where the
 timetable says they are, interpolated between consecutive stops along a
@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from services.fetchers import nitra_mhd
 from services.fetchers._store import _data_lock, _mark_fresh, latest_data
 from services.network_utils import fetch_with_curl
 
@@ -70,9 +71,17 @@ for _key, _label in (
     ("slovak-lines-express-as", "Slovak Lines Express"),
 ):
     FEEDS[_key] = {"label": _label, "url": f"{_TRANSIQ}{_key}.zip"}
+# Built locally instead of downloaded: "build" returns the GTFS zip, "place"
+# positions a stop the timetable gives no coordinates for, near "region".
+FEEDS["nitra-mhd"] = {
+    "label": "MHD Nitra",
+    "build": nitra_mhd.download,
+    "place": nitra_mhd.place_stop,
+    "region": nitra_mhd.REGION,
+}
 # City transport (trams, trolleybuses, city buses); every other feed is regional
 # and long-distance buses. Each has its own map layer.
-CITY_FEEDS = frozenset({"dpb", "dpmp"})
+CITY_FEEDS = frozenset({"dpb", "dpmp", "nitra-mhd"})
 LAYER_CITY = "ba_transit"
 LAYER_REGIONAL = "sk_buses"
 
@@ -169,7 +178,7 @@ def _plausible(lat: float, lon: float) -> bool:
 
 
 def _place_stops(
-    unplaced: list[tuple[str, str]], region: tuple[float, float]
+    unplaced: list[tuple[str, str]], region: tuple[float, float], place: Any = None
 ) -> list[tuple[str, str, tuple[float, float]]]:
     """OSM positions for stops the feed leaves at (-1, -1); the rest stay skipped
     and vehicles interpolate between the neighbouring known stops."""
@@ -184,7 +193,7 @@ def _place_stops(
         return []
     out = []
     for stop_id, name in unplaced:
-        pt = index.resolve(name, region)
+        pt = place(index, name) if place else index.resolve(name, region)
         if pt and _plausible(*pt):
             out.append((stop_id, name, pt))
     return out
@@ -211,8 +220,10 @@ def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
         names.append(r["stop_name"].strip())
         lats.append(lat)
         lons.append(lon)
-    if unplaced and names:
-        placed = _place_stops(unplaced, (sum(lats) / len(lats), sum(lons) / len(lons)))
+    spec = FEEDS.get(key, {})
+    region = (sum(lats) / len(lats), sum(lons) / len(lons)) if names else spec.get("region")
+    if unplaced and region:
+        placed = _place_stops(unplaced, region, spec.get("place"))
         for stop_id, name, (lat, lon) in placed:
             stop_index[stop_id] = len(names)
             names.append(name)
@@ -287,6 +298,8 @@ def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
 def _download(key: str) -> bytes:
     from services.network_utils import outbound_user_agent
 
+    if "build" in FEEDS[key]:
+        return FEEDS[key]["build"]()
     resp = fetch_with_curl(
         FEEDS[key]["url"], timeout=180, headers={"User-Agent": outbound_user_agent("ba-transit")}, follow_redirects=True
     )

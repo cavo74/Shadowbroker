@@ -217,7 +217,7 @@
     "derivedOsintSource": "Experimental · off by default",
     "airfields": "Airfields",
     "railStations": "Rail stations",
-    "baTransit": "City transport (Bratislava, Prešov)",
+    "baTransit": "City transport (Bratislava, Prešov, Nitra)",
     "energyStations": "Fuel & EV charging",
     "skWeather": "Weather & warnings (SK)",
     "weatherRadar": "Precipitation radar",

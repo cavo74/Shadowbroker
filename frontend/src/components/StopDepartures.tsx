@@ -122,7 +122,7 @@ function Departures({ lat, lng, name }: { lat: number; lng: number; name: string
       <div className="map-popup-row text-[10px] text-[var(--text-muted)]">
         {loading
           ? tx('Loading timetables on the server, departures will appear in a minute…')
-          : tx('No timetable departures in the next 90 minutes (city timetables only for Bratislava and Prešov).')}
+          : tx('No timetable departures in the next 90 minutes (city timetables only for Bratislava, Prešov and Nitra).')}
       </div>
     );
   }
