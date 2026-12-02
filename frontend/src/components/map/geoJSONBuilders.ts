@@ -40,6 +40,7 @@ import type {
   MeshCoreNode,
   Airfield,
   RailStation,
+  EnergyStation,
   TransitVehicle,
   CorrelationAlert,
   UAPSighting,
@@ -1455,6 +1456,28 @@ export function buildAirfieldsGeoJSON(airfields: Airfield[] | undefined): FC {
 }
 
 // ─── Rail stations ─────────────────────────────────────────────────────────
+
+export function buildEnergyStationsGeoJSON(stations: EnergyStation[] | undefined): FC {
+  if (!stations?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: stations
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: s.id,
+          type: 'energy_station',
+          name: s.name,
+          kind: s.kind,
+          icon: s.kind === 'ev' ? ((s.max_kw ?? 0) >= 50 ? 'svgEvFast' : 'svgEvCharger') : 'svgFuelPump',
+          // fast chargers and branded stations win label collisions
+          rank: s.kind === 'ev' ? 100 - Math.min(99, Math.round((s.max_kw ?? 0) / 10)) : s.brand ? 50 : 80,
+        },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      })),
+  };
+}
 
 export function buildRailStationsGeoJSON(stations: RailStation[] | undefined): FC {
   if (!stations?.length) return null;

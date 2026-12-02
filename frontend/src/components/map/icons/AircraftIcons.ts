@@ -684,3 +684,14 @@ export const svgPolice = mapBadge(
 export const svgRailStation = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="6" fill="#0f172a" stroke="#f97316" stroke-width="2"/><rect x="10" y="7.5" width="12" height="13" rx="3" fill="#f97316"/><rect x="12" y="10" width="8" height="4.5" rx="1" fill="#0f172a"/><circle cx="13" cy="17.6" r="1.2" fill="#0f172a"/><circle cx="19" cy="17.6" r="1.2" fill="#0f172a"/><path d="M12 21 L9.5 25 M20 21 L22.5 25 M10.7 23.2 H21.3" stroke="#f97316" stroke-width="1.6" stroke-linecap="round"/>',
 );
+
+// Fuel stations and EV chargers (OpenStreetMap).
+export const svgFuelPump = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="2"/><rect x="9" y="8" width="9" height="16" rx="1.5" fill="#34d399"/><rect x="10.8" y="10" width="5.4" height="4.2" rx="0.8" fill="#064e3b"/><rect x="7.5" y="23" width="12" height="2" rx="1" fill="#34d399"/><path d="M18 12 H20.5 L23 14.5 V21.5 C23 22.6 21.4 22.6 21.4 21.5 V17.5 H18" fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+export const svgEvCharger = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#083344" stroke="#22d3ee" stroke-width="2"/><path d="M11 9 V13 M21 9 V13" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/><path d="M8.5 13 H23.5 V16 C23.5 19.6 20.4 22 16 22 C11.6 22 8.5 19.6 8.5 16 Z" fill="#22d3ee"/><path d="M16 22 V26" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/><path d="M16.8 14.2 L14.2 17.6 H16.4 L15.4 20.4 L18.2 16.8 H16 Z" fill="#083344"/>',
+);
+export const svgEvFast = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#0e7490" stroke="#fde047" stroke-width="2"/><path d="M18.5 5.5 L9.5 17.5 H15 L13 26.5 L22.5 13.8 H17 Z" fill="#fde047" stroke="#0e7490" stroke-width="0.8" stroke-linejoin="round"/>',
+);

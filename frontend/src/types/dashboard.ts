@@ -554,6 +554,25 @@ export interface RailDeparture {
   to: string;
 }
 
+export interface EnergyStation {
+  id: string;
+  kind: 'fuel' | 'ev';
+  name: string;
+  brand: string;
+  lat: number;
+  lng: number;
+  fuels: string[];
+  fuels_listed: boolean;
+  sockets: Record<string, number>;
+  max_kw: number | null;
+  capacity?: number | null;
+  fee?: boolean | null;
+  opening_hours: string;
+  shop?: boolean;
+  address: string;
+  source: string;
+}
+
 export interface RailStation {
   id: string;
   name: string;
@@ -998,6 +1017,7 @@ export interface DashboardData {
   meshcore_nodes?: MeshCoreNode[];
   airfields?: Airfield[];
   rail_stations?: RailStation[];
+  energy_stations?: EnergyStation[];
   ba_transit?: TransitVehicle[];
 
   // Cross-layer correlations
@@ -1389,6 +1409,7 @@ export interface ActiveLayers {
   meshcore: boolean;
   airfields: boolean;
   rail_stations: boolean;
+  energy_stations: boolean;
   ba_transit: boolean;
   sentinel_hub: boolean;
   trains: boolean;

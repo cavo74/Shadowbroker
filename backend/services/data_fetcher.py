@@ -92,6 +92,7 @@ from services.fetchers.geo import (  # noqa: F401
 from services.fetchers.prediction_markets import fetch_prediction_markets  # noqa: F401
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
+from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
 from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
@@ -928,6 +929,17 @@ def start_scheduler():
         id="ba_transit",
         max_instances=1,
         misfire_grace_time=60,
+    )
+
+    # Fuel stations and EV chargers in Slovakia (OSM) — daily; also read by MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_energy_stations, "fetch_energy_stations"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=150),
+        id="energy_stations",
+        max_instances=1,
+        misfire_grace_time=3600,
     )
 
     # Ukraine air raid alerts — every 2 minutes (time-critical)

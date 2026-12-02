@@ -217,7 +217,8 @@
     "derivedOsintSource": "Experimentálne · predvolene vypnuté",
     "airfields": "Letiská",
     "railStations": "Železničné stanice",
-    "baTransit": "Autobusy a MHD"
+    "baTransit": "Autobusy a MHD",
+    "energyStations": "Pumpy a nabíjačky"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1012,6 +1013,24 @@
     "position_from_the_timetable_without_delays_btag8m": "Poloha podľa cestovného poriadku, bez meškaní.",
     "tram_yk3sxl": "Električka",
     "trolleybus_nv3bmi": "Trolejbus",
-    "bus_376d67": "Autobus"
+    "bus_376d67": "Autobus",
+    "petrol_1k0icuz": "Benzín",
+    "diesel_1cbet0b": "Nafta",
+    "fuel_yjt3ch": "Palivo",
+    "electric_15kyfrk": "Elektro",
+    "power_3ut642": "Výkon",
+    "any_37731p": "všetky",
+    "no_live_prices_or_charger_availability_slovakia__1txf1rk": "Bez živých cien a obsadenosti nabíjačiek: Slovensko ich nezverejňuje ako otvorené dáta.",
+    "household_socket_5s3azd": "Zásuvka 230 V",
+    "ev_charging_nwsfyb": "Nabíjacia stanica",
+    "fuel_station_17pt8ab": "Čerpacia stanica",
+    "fuels_1duhabi": "Palivá:",
+    "assumed_not_listed_in_osm_15d90rj": "predpoklad, v OSM neuvedené",
+    "connectors_vxwjel": "Konektory:",
+    "max_power_1xsa982": "Max. výkon:",
+    "opening_hours_312bts": "Otváracie hodiny:",
+    "address_ybpzz9": "Adresa:",
+    "paid_3ui22l": "Spoplatnené:",
+    "openstreetmap_no_live_prices_or_availability_ak521e": "OpenStreetMap · bez živých cien a obsadenosti"
   }
 }

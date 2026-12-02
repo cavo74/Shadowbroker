@@ -31,6 +31,7 @@ import {
   Server,
   Shield,
   Zap,
+  Fuel,
   ToggleLeft,
   ToggleRight,
   Palette,
@@ -48,6 +49,7 @@ import {
   PlaneLanding,
 } from 'lucide-react';
 import RoadCorridorLayerControls from '@/components/RoadCorridorLayerControls';
+import EnergyFilterControls from '@/components/EnergyFilterControls';
 import { API_BASE } from '@/lib/api';
 import { useLiveUamapScraperOptIn } from '@/hooks/useLiveUamapScraperOptIn';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -118,6 +120,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   meshcore: 'meshcore_nodes',
   airfields: 'airfields',
   rail_stations: 'rail_stations',
+  energy_stations: 'energy_stations',
   ba_transit: 'ba_transit',
   shodan_overlay: '',
   correlations: 'correlations',
@@ -203,6 +206,7 @@ const WORLDVIEW_PANEL_DATA_KEYS = [
   'meshcore_nodes',
   'airfields',
   'rail_stations',
+  'energy_stations',
   'ba_transit',
   'malware_threats',
   'scm_suppliers',
@@ -1421,6 +1425,13 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
           icon: Truck,
         },
         {
+          id: 'energy_stations',
+          name: t('layers.energyStations'),
+          source: 'OpenStreetMap',
+          count: data?.energy_stations?.length || 0,
+          icon: Fuel,
+        },
+        {
           id: 'sk_roads',
           name: t('layers.skRoads'),
           source: 'SSC zjazdnost.sk + OSM',
@@ -2175,6 +2186,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                                     </div>
                                   )}
                                 {/* SAR inline controls — AOI editor button */}
+                                {active && layer.id === 'energy_stations' && <EnergyFilterControls />}
                                 {active && layer.id === 'road_corridor_trends' && (
                                   <RoadCorridorLayerControls viewBoundsRef={viewBoundsRef} />
                                 )}

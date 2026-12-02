@@ -234,7 +234,9 @@ server = MCPServer(
         "to find airports and airfields, `airport_traffic` for aircraft landing at, taking off from "
         "or flying low around an airport, `train_departures` / `train_connections` for train "
         "timetables and journeys in Slovakia and across Europe, and `bus_departures` for coaches and "
-        "long-distance buses (set include_buses=true on train_connections for mixed journeys)."
+        "long-distance buses (set include_buses=true on train_connections for mixed journeys), "
+        "`fuel_stations` for petrol stations and EV chargers in Slovakia (filter by fuel or connector) "
+        "and `weather` for current conditions and the forecast anywhere."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -952,6 +954,165 @@ async def train_connections(
         })
     return {"from": a.get("name"), "to": b.get("name"), "count": len(journeys), "journeys": journeys,
             "source": "Transitous (open European timetables)"}
+
+
+# --------------------------------------------------------------------------- fuel and charging
+
+EnergyFilter = Literal["petrol", "diesel", "lpg", "cng", "adblue", "electric", "ccs", "type2", "chademo", "tesla"]
+_ENERGY_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
+_CONNECTORS = {"ccs", "type2", "chademo", "tesla"}
+
+
+async def load_energy_stations() -> list[dict[str, Any]]:
+    if _ENERGY_CACHE["items"] and time.time() - _ENERGY_CACHE["at"] < 3600:
+        return _ENERGY_CACHE["items"]
+    data = await sb_command("get_layer_slice", {"layers": ["energy_stations"]})
+    items = (data.get("layers") or {}).get("energy_stations") or []
+    if items:
+        _ENERGY_CACHE.update(at=time.time(), items=items)
+    return items
+
+
+def energy_matches(st: dict[str, Any], wanted: set[str], min_kw: float) -> bool:
+    if min_kw and (st.get("max_kw") or 0) < min_kw:
+        return False
+    if not wanted:
+        return True
+    fuels = set(st.get("fuels") or [])
+    sockets = set((st.get("sockets") or {}).keys())
+    for w in wanted:
+        if w in _CONNECTORS and w in sockets:
+            return True
+        if w == "electric" and (st.get("kind") == "ev" or sockets):
+            return True
+        if w in fuels:
+            return True
+    return False
+
+
+@server.tool(annotations=READ_ONLY)
+async def fuel_stations(
+    lat: float,
+    lon: float,
+    radius_km: float = 10,
+    filters: list[EnergyFilter] | None = None,
+    min_kw: float = 0,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Petrol stations and EV charging points in Slovakia, nearest first (OpenStreetMap).
+
+    filters (any match): petrol, diesel, lpg, cng, adblue, electric, or a connector
+    ccs, type2, chademo, tesla. min_kw keeps chargers of at least that power (e.g.
+    50 for fast charging). Each result: name, brand/operator, fuels, sockets with
+    counts (0 = count unknown), max_kw, opening_hours, distance_km. There are no live
+    prices or live charger availability: Slovakia publishes neither as open data.
+    """
+    items = await load_energy_stations()
+    if not items:
+        return {"count": 0, "results": [], "note": "Station data is not loaded yet; try again in a few minutes."}
+    wanted = set(filters or [])
+    radius = max(0.5, min(300.0, float(radius_km)))
+    near = []
+    for st in items:
+        d = haversine_km(lat, lon, st["lat"], st["lng"])
+        if d <= radius and energy_matches(st, wanted, float(min_kw or 0)):
+            near.append((d, st))
+    near.sort(key=lambda pair: pair[0])
+    results = []
+    for d, st in near[: max(1, min(50, int(limit)))]:
+        results.append({
+            "name": st.get("name"),
+            "kind": "EV charger" if st.get("kind") == "ev" else "fuel station",
+            "brand": st.get("brand") or None,
+            "fuels": st.get("fuels"),
+            "fuels_listed_in_osm": st.get("fuels_listed"),
+            "sockets": st.get("sockets") or None,
+            "max_kw": st.get("max_kw"),
+            "opening_hours": st.get("opening_hours") or None,
+            "address": st.get("address") or None,
+            "lat": st["lat"],
+            "lon": st["lng"],
+            "distance_km": round(d, 1),
+            "bearing_deg": round(bearing_deg(lat, lon, st["lat"], st["lng"])),
+        })
+    return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
+            "source": "OpenStreetMap (static; no live prices or availability)"}
+
+
+# --------------------------------------------------------------------------- weather
+
+OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
+WMO = {
+    0: "jasno", 1: "prevažne jasno", 2: "polojasno", 3: "zamračené", 45: "hmla", 48: "námrazová hmla",
+    51: "slabé mrholenie", 53: "mrholenie", 55: "silné mrholenie", 56: "mrznúce mrholenie", 57: "mrznúce mrholenie",
+    61: "slabý dážď", 63: "dážď", 65: "silný dážď", 66: "mrznúci dážď", 67: "mrznúci dážď",
+    71: "slabé sneženie", 73: "sneženie", 75: "silné sneženie", 77: "snehové zrná",
+    80: "prehánky", 81: "prehánky", 82: "silné prehánky", 85: "snehové prehánky", 86: "silné snehové prehánky",
+    95: "búrka", 96: "búrka s krupobitím", 99: "silná búrka s krupobitím",
+}
+
+
+@server.tool(annotations=READ_ONLY)
+async def weather(place: str = "", lat: float | None = None, lon: float | None = None, days: int = 3) -> dict[str, Any]:
+    """Current weather and the daily forecast (up to 7 days) for a place name or lat/lon.
+
+    Data: Open-Meteo (national weather models, ICON-D2 / ALADIN for Central Europe).
+    Times are local. Temperatures in °C, wind in km/h, precipitation in mm.
+    """
+    name = None
+    if lat is None or lon is None:
+        if not place.strip():
+            raise ValueError("Give a place name or lat and lon.")
+        geo = await transit_http.get(GEOCODE, params={"name": place, "count": 1, "language": "sk"})
+        hits = (geo.json() or {}).get("results") or []
+        if not hits:
+            return {"error": f"Place not found: {place}"}
+        lat, lon = hits[0]["latitude"], hits[0]["longitude"]
+        name = ", ".join(p for p in (hits[0].get("name"), hits[0].get("admin1"), hits[0].get("country")) if p)
+    resp = await transit_http.get(OPEN_METEO, params={
+        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": max(1, min(7, int(days))),
+        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,"
+                   "wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,"
+                 "precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset",
+    })
+    if resp.status_code != 200:
+        raise RuntimeError(f"Open-Meteo returned {resp.status_code}")
+    data = resp.json()
+    cur = data.get("current") or {}
+    daily = data.get("daily") or {}
+    forecast = []
+    for i, day in enumerate(daily.get("time") or []):
+        forecast.append({
+            "date": day,
+            "summary": WMO.get(daily["weather_code"][i], str(daily["weather_code"][i])),
+            "temp_min": daily["temperature_2m_min"][i],
+            "temp_max": daily["temperature_2m_max"][i],
+            "precipitation_mm": daily["precipitation_sum"][i],
+            "precipitation_probability": daily["precipitation_probability_max"][i],
+            "gusts_kmh": daily["wind_gusts_10m_max"][i],
+            "sunrise": (daily["sunrise"][i] or "")[-5:],
+            "sunset": (daily["sunset"][i] or "")[-5:],
+        })
+    return {
+        "place": name or f"{lat:.3f}, {lon:.3f}",
+        "lat": lat,
+        "lon": lon,
+        "current": {
+            "time": cur.get("time"),
+            "summary": WMO.get(cur.get("weather_code"), str(cur.get("weather_code"))),
+            "temperature": cur.get("temperature_2m"),
+            "feels_like": cur.get("apparent_temperature"),
+            "humidity": cur.get("relative_humidity_2m"),
+            "precipitation_mm": cur.get("precipitation"),
+            "wind_kmh": cur.get("wind_speed_10m"),
+            "gusts_kmh": cur.get("wind_gusts_10m"),
+            "wind_direction_deg": cur.get("wind_direction_10m"),
+        },
+        "forecast": forecast,
+        "source": "Open-Meteo",
+    }
 
 
 @server.tool(annotations=READ_ONLY)

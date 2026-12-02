@@ -21,6 +21,7 @@ import {
   buildMeshcoreGeoJSON,
   buildAirfieldsGeoJSON,
   buildRailStationsGeoJSON,
+  buildEnergyStationsGeoJSON,
   buildTransitGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
@@ -51,6 +52,7 @@ import type {
   MeshCoreNode,
   Airfield,
   RailStation,
+  EnergyStation,
   TransitVehicle,
   UAPSighting,
   WastewaterPlant,
@@ -86,6 +88,7 @@ export type StaticMapLayersDataPayload = {
   meshcoreNodes?: MeshCoreNode[];
   airfields?: Airfield[];
   railStations?: RailStation[];
+  energyStations?: EnergyStation[];
   baTransit?: TransitVehicle[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
@@ -126,6 +129,7 @@ export type StaticMapLayersBuildPayload = {
     meshcore: boolean;
     airfields: boolean;
     rail_stations: boolean;
+    energy_stations: boolean;
     ba_transit: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
@@ -157,6 +161,7 @@ export type StaticMapLayersResult = {
   meshcoreGeoJSON: FC;
   airfieldsGeoJSON: FC;
   railStationsGeoJSON: FC;
+  energyStationsGeoJSON: FC;
   transitGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
@@ -236,6 +241,7 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
     meshcoreGeoJSON: payload.activeLayers.meshcore ? buildMeshcoreGeoJSON(staticData.meshcoreNodes) : null,
     airfieldsGeoJSON: payload.activeLayers.airfields ? buildAirfieldsGeoJSON(staticData.airfields) : null,
     railStationsGeoJSON: payload.activeLayers.rail_stations ? buildRailStationsGeoJSON(staticData.railStations) : null,
+    energyStationsGeoJSON: payload.activeLayers.energy_stations ? buildEnergyStationsGeoJSON(staticData.energyStations) : null,
     transitGeoJSON: payload.activeLayers.ba_transit ? buildTransitGeoJSON(staticData.baTransit) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,

@@ -58,6 +58,7 @@ class DashboardData(TypedDict, total=False):
     sk_roads: List[Dict[str, Any]]
     meshcore_nodes: List[Dict[str, Any]]
     airfields: List[Dict[str, Any]]
+    energy_stations: List[Dict[str, Any]]
     rail_stations: List[Dict[str, Any]]
     ba_transit: List[Dict[str, Any]]
     satnogs_stations: List[Dict[str, Any]]
@@ -119,6 +120,7 @@ latest_data: DashboardData = {
     "sk_roads": [],
     "meshcore_nodes": [],
     "airfields": [],
+    "energy_stations": [],
     "rail_stations": [],
     "ba_transit": [],
     "satnogs_stations": [],
@@ -496,6 +498,7 @@ active_layers: dict[str, bool] = {
     "sk_roads": True,
     "meshcore": True,
     "airfields": False,
+    "energy_stations": False,
     "rail_stations": False,
     "ba_transit": False,
     "satnogs": True,

@@ -102,6 +102,9 @@ import {
   svgSpeedCamera,
   svgPolice,
   svgRailStation,
+  svgFuelPump,
+  svgEvCharger,
+  svgEvFast,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -203,6 +206,7 @@ import {
 import type { DashboardData, Flight, KiwiSDR, MaplibreViewerProps, Scanner, Ship, SigintSignal } from '@/types/dashboard';
 import { useDataKeys } from '@/hooks/useDataStore';
 import { useTx } from '@/i18n';
+import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -365,6 +369,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'meshcore_nodes',
   'airfields',
   'rail_stations',
+  'energy_stations',
   'ba_transit',
   'military_bases',
   'power_plants',
@@ -1134,6 +1139,9 @@ const MaplibreViewer = ({
       loadImg('svgSpeedCamera', svgSpeedCamera);
       loadImg('svgPolice', svgPolice);
       loadImg('svgRailStation', svgRailStation);
+      loadImg('svgFuelPump', svgFuelPump);
+      loadImg('svgEvCharger', svgEvCharger);
+      loadImg('svgEvFast', svgEvFast);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1350,6 +1358,11 @@ const MaplibreViewer = ({
   const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
   const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
   const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
+  const energyFilter = useEnergyFilter();
+  const staticEnergyStations = useMemo(
+    () => (activeLayers.energy_stations ? filterEnergyStations(data?.energy_stations, energyFilter) : undefined),
+    [activeLayers.energy_stations, data?.energy_stations, energyFilter],
+  );
   const staticBaTransit = activeLayers.ba_transit ? data?.ba_transit : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
@@ -1502,6 +1515,7 @@ const MaplibreViewer = ({
       meshcoreNodes: staticMeshcoreNodes,
       airfields: staticAirfields,
       railStations: staticRailStations,
+      energyStations: staticEnergyStations,
       baTransit: staticBaTransit,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
@@ -1532,6 +1546,7 @@ const MaplibreViewer = ({
       staticMeshcoreNodes,
       staticAirfields,
       staticRailStations,
+      staticEnergyStations,
       staticBaTransit,
       staticUapSightings,
       staticWastewater,
@@ -1563,6 +1578,7 @@ const MaplibreViewer = ({
         meshcore: activeLayers.meshcore,
         airfields: activeLayers.airfields,
         rail_stations: activeLayers.rail_stations,
+        energy_stations: activeLayers.energy_stations,
         ba_transit: activeLayers.ba_transit,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
@@ -1593,6 +1609,7 @@ const MaplibreViewer = ({
       activeLayers.meshcore,
       activeLayers.airfields,
       activeLayers.rail_stations,
+      activeLayers.energy_stations,
       activeLayers.ba_transit,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
@@ -1624,6 +1641,7 @@ const MaplibreViewer = ({
     meshcoreGeoJSON,
     airfieldsGeoJSON,
     railStationsGeoJSON,
+    energyStationsGeoJSON,
     transitGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
@@ -1951,6 +1969,7 @@ const MaplibreViewer = ({
     airfieldsGeoJSON && 'airfields-medium',
     airfieldsGeoJSON && 'airfields-small',
     railStationsGeoJSON && 'rail-stations-layer',
+    energyStationsGeoJSON && 'energy-stations-layer',
     transitGeoJSON && 'transit-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
@@ -2048,6 +2067,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'meshcore-source', meshcoreGeoJSON, 120);
   useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
   useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'energy-stations-source', energyStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
@@ -5027,6 +5047,28 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Fuel stations and EV chargers (OpenStreetMap), filtered in the layer panel */}
+        <Source id="energy-stations-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="energy-stations-layer"
+            type="symbol"
+            minzoom={7}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.32, 11, 0.5, 14, 0.65],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#a7f3d0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Rail stations (ŽSR GTFS) */}
         <Source id="rail-stations-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -5421,6 +5463,85 @@ const MaplibreViewer = ({
           })()}
 
         {/* Rail station popup: next departures from the timetable */}
+        {selectedEntity?.type === 'energy_station' &&
+          (() => {
+            const st = data?.energy_stations?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            if (!st) return null;
+            const ev = st.kind === 'ev';
+            const color = ev ? '#22d3ee' : '#34d399';
+            const fuelNames: Record<string, string> = {
+              petrol: tx('Petrol'), diesel: tx('Diesel'), lpg: 'LPG', cng: 'CNG', adblue: 'AdBlue',
+            };
+            const socketNames: Record<string, string> = {
+              ccs: 'CCS', type2: 'Type 2', chademo: 'CHAdeMO', tesla: 'Tesla', schuko: tx('Household socket'),
+            };
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {st.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {ev ? tx('EV charging') : tx('Fuel station')}
+                    {st.brand && st.brand !== st.name ? ` · ${st.brand}` : ''}
+                  </div>
+                  {!ev && (
+                    <div className="map-popup-row">
+                      {tx('Fuels:')}{' '}
+                      <span className="text-white">{st.fuels.map((f) => fuelNames[f] || f).join(', ')}</span>
+                      {!st.fuels_listed && <span className="text-[var(--text-muted)]"> ({tx('assumed, not listed in OSM')})</span>}
+                    </div>
+                  )}
+                  {Object.keys(st.sockets || {}).length > 0 && (
+                    <div className="map-popup-row">
+                      {tx('Connectors:')}{' '}
+                      <span className="text-white">
+                        {Object.entries(st.sockets)
+                          .map(([k, n]) => (n > 0 ? `${socketNames[k] || k} ×${n}` : `${socketNames[k] || k} (?)`))
+                          .join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  {st.max_kw != null && (
+                    <div className="map-popup-row">
+                      {tx('Max power:')} <span className="text-white">{st.max_kw} kW</span>
+                    </div>
+                  )}
+                  {st.opening_hours && (
+                    <div className="map-popup-row">
+                      {tx('Opening hours:')} <span className="text-white">{st.opening_hours === '24/7' ? 'NONSTOP' : st.opening_hours}</span>
+                    </div>
+                  )}
+                  {st.address && (
+                    <div className="map-popup-row">
+                      {tx('Address:')} <span className="text-white">{st.address}</span>
+                    </div>
+                  )}
+                  {ev && st.fee != null && (
+                    <div className="map-popup-row">
+                      {tx('Paid:')} <span className="text-white">{st.fee ? tx('yes') : tx('no')}</span>
+                    </div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">
+                    {tx('OpenStreetMap · no live prices or availability')}
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
         {selectedEntity?.type === 'rail_station' &&
           (() => {
             const st = data?.rail_stations?.find((s) => sameEntityId(s.id, selectedEntity.id));
