@@ -128,6 +128,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   sk_weather: 'sk_weather',
   weather_radar: 'weather',
   ba_transit: 'ba_transit',
+  sk_buses: 'ba_transit',
   pandora: 'pandora_vehicles',
   shodan_overlay: '',
   correlations: 'correlations',
@@ -1444,8 +1445,22 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'ba_transit',
           name: t('layers.baTransit'),
-          source: 'DPB + ARRIVA, SAD… (GTFS)',
-          count: data?.ba_transit?.length || 0,
+          source: 'DPB Bratislava, DPMP Prešov (GTFS)',
+          count: data?.ba_transit?.filter((v) => (v.category ?? 'mhd') === 'mhd').length || 0,
+          icon: Bus,
+        },
+        {
+          id: 'sk_buses',
+          name: t('layers.skBuses'),
+          source: 'IDS BK, ARRIVA, SAD… (GTFS)',
+          count: data?.ba_transit?.filter((v) => v.category === 'regional').length || 0,
+          icon: Bus,
+        },
+        {
+          id: 'bus_stops',
+          name: t('layers.busStops'),
+          source: 'OpenStreetMap',
+          count: 0,
           icon: Bus,
         },
         {

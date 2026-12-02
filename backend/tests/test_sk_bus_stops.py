@@ -62,5 +62,27 @@ def test_parse_overpass_splits_stops_and_places():
         {"lat": 48.3, "lon": 18.0, "tags": {"name": "Braneckého", "highway": "bus_stop"}},
         {"lat": 48.3, "lon": 18.0, "tags": {"name": "Nitra", "place": "city"}},
         {"lat": 48.3, "lon": 18.0, "tags": {"highway": "bus_stop"}},
+        {"center": {"lat": 48.304, "lon": 18.084}, "tags": {"name": "AS Nitra", "amenity": "bus_station"}},
     ])
-    assert out == {"stops": [["Braneckého", 48.3, 18.0]], "places": [["Nitra", 48.3, 18.0]]}
+    assert out == {
+        "stops": [["Braneckého", 48.3, 18.0]],
+        "places": [["Nitra", 48.3, 18.0]],
+        "stations": [["AS Nitra", 48.304, 18.084]],
+    }
+
+
+def test_in_bbox_returns_deduped_stations_and_stops(monkeypatch):
+    from services.fetchers import sk_bus_stops as b
+
+    data = {
+        "stops": [["Braneckého", 48.30947, 18.07638], ["Braneckého", 48.30950, 18.07640], ["Far", 49.0, 20.0]],
+        "places": [["Nitra", 48.3076, 18.0845]],
+        "stations": [["Autobusová stanica Nitra", 48.3044, 18.0841]],
+    }
+    monkeypatch.setattr(b, "_index", {"stops": None, "display": None, "loaded_at": 0.0, "tried_at": 0.0})
+    b._use(data, 1.0)
+    box = (48.2, 18.0, 48.4, 18.2)
+    out = b.in_bbox(*box, include_stops=True)
+    assert [x["name"] for x in out["stations"]] == ["Autobusová stanica Nitra"]
+    assert len(out["stops"]) == 1 and not out["truncated"]
+    assert b.in_bbox(*box, include_stops=False)["stops"] == []

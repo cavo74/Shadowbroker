@@ -78,6 +78,8 @@ export function getDefaultActiveLayers(): ActiveLayers {
     sk_weather: false,
     weather_radar: false,
     ba_transit: false,
+    sk_buses: false,
+    bus_stops: false,
     pandora: false,
     kiwisdr: true,
     psk_reporter: false,

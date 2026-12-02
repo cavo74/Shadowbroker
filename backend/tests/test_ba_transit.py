@@ -110,3 +110,27 @@ def test_placeholder_stop_placed_from_osm_index(monkeypatch):
     feed = bt.parse_feed("t", "Test", buf.getvalue(), date(2026, 12, 2))
     i = feed.names.index("Bratislava,,Poštová")
     assert (feed.lats[i], feed.lons[i]) == (48.1462, 17.1081)
+
+
+def test_vehicles_carry_category_and_regional_filter_skips_city_feeds(feed):
+    v = bt.positions(_at(2, 7, 29))
+    assert v[0]["category"] == "mhd"
+    assert bt.positions(_at(2, 7, 29), categories={"regional"}) == []
+    assert bt.feed_category("arriva-nitra-as") == "regional"
+
+
+def test_departures_at_a_stop(feed):
+    deps = bt.departures(48.146, 17.108, "Poštová", now=_at(2, 7, 20))
+    assert [(d["time"], d["line"], d["headsign"], d["in_min"]) for d in deps] == [("07:31", "1", "Nám. SNP", 11)]
+    # nothing departs from the last stop, and the weekend bus does not run on Wednesday
+    assert bt.departures(48.144, 17.111, now=_at(2, 7, 20)) == []
+
+
+def test_transit_payload_filters_by_layer():
+    from routers.data import _transit_payload
+
+    d = {"ba_transit": [{"id": 1, "category": "mhd"}, {"id": 2, "category": "regional"}]}
+    assert _transit_payload(d, {"ba_transit": True}) == [{"id": 1, "category": "mhd"}]
+    assert _transit_payload(d, {"sk_buses": True}) == [{"id": 2, "category": "regional"}]
+    assert len(_transit_payload(d, {"ba_transit": True, "sk_buses": True})) == 2
+    assert _transit_payload(d, {}) == []

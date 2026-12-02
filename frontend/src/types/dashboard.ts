@@ -575,6 +575,7 @@ export interface TransitVehicle {
   heading: number | null;
   status: string;
   source: string;
+  category?: 'mhd' | 'regional';
 }
 
 // ─── RAIL STATIONS ──────────────────────────────────────────────────────
@@ -1478,6 +1479,8 @@ export interface ActiveLayers {
   sk_weather: boolean;
   weather_radar: boolean;
   ba_transit: boolean;
+  sk_buses: boolean;
+  bus_stops: boolean;
   pandora: boolean;
   sentinel_hub: boolean;
   trains: boolean;

@@ -217,11 +217,13 @@
     "derivedOsintSource": "Experimentálne · predvolene vypnuté",
     "airfields": "Letiská",
     "railStations": "Železničné stanice",
-    "baTransit": "Autobusy a MHD",
+    "baTransit": "MHD (Bratislava, Prešov)",
     "energyStations": "Pumpy a nabíjačky",
     "skWeather": "Počasie a výstrahy SHMÚ",
     "weatherRadar": "Zrážkový radar",
-    "pandora": "Moje auto (Pandora)"
+    "pandora": "Moje auto (Pandora)",
+    "skBuses": "Prímestské a diaľkové autobusy",
+    "busStops": "Zastávky a autobusové stanice"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1080,6 +1082,13 @@
     "charging_2llmi0": "nabíja sa",
     "plugged_in_2js2f8": "pripojené",
     "range_1l85eto": "Dojazd:",
-    "location_and_connectors_tomtom_missing_in_openst_1uity5u": "Poloha a konektory: TomTom (v OpenStreetMap chýba)"
+    "location_and_connectors_tomtom_missing_in_openst_1uity5u": "Poloha a konektory: TomTom (v OpenStreetMap chýba)",
+    "loading_departures_qesqnc": "Načítavam odchody…",
+    "departures_could_not_be_loaded_fdqp56": "Odchody sa nepodarilo načítať.",
+    "no_departures_in_the_next_90_minutes_in_the_load_1qn7vov": "V načítaných cestovných poriadkoch nie sú v najbližších 90 minútach žiadne odchody (zapni vrstvu autobusov alebo MHD, aby sa načítali).",
+    "now_377dzt": "teraz",
+    "timetable_times_without_delays_15aiyi6": "Časy podľa cestovného poriadku, bez meškaní.",
+    "bus_station_1btwoc1": "Autobusová stanica",
+    "stop_yk338r": "Zastávka"
   }
 }

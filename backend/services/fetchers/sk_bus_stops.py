@@ -38,8 +38,11 @@ QUERY = (
     "("
     'node["highway"="bus_stop"](area.sk);'
     'node["public_transport"="platform"]["bus"="yes"](area.sk);'
+    'node["public_transport"="platform"]["trolleybus"="yes"](area.sk);'
+    'node["railway"="tram_stop"](area.sk);'
+    'nwr["amenity"="bus_station"](area.sk);'
     'node["place"~"^(city|town|village|hamlet|suburb|quarter|neighbourhood|locality|isolated_dwelling)$"](area.sk);'
-    ");out;"
+    ");out center;"
 )
 _STOP_RADIUS_KM = 6.0
 _TOWN_FROM_REGION_KM = 80.0
@@ -60,7 +63,7 @@ _ABBREVIATIONS = (
 )
 
 _lock = threading.Lock()
-_index: dict[str, Any] = {"stops": None, "places": None, "loaded_at": 0.0, "tried_at": 0.0}
+_index: dict[str, Any] = {"stops": None, "display": None, "loaded_at": 0.0, "tried_at": 0.0}
 
 
 def norm(text: str) -> str:
@@ -185,15 +188,59 @@ class Index:
 
 
 def parse_overpass(elements: list[dict[str, Any]]) -> dict[str, list[list[Any]]]:
-    stops, places = [], []
+    stops, places, stations = [], [], []
     for el in elements:
         tags = el.get("tags") or {}
         name = (tags.get("name") or "").strip()
-        if not name or el.get("lat") is None:
+        lat = el.get("lat", (el.get("center") or {}).get("lat"))
+        lon = el.get("lon", (el.get("center") or {}).get("lon"))
+        if not name or lat is None or lon is None:
             continue
-        row = [name, round(float(el["lat"]), 6), round(float(el["lon"]), 6)]
-        (places if "place" in tags else stops).append(row)
-    return {"stops": stops, "places": places}
+        row = [name, round(float(lat), 6), round(float(lon), 6)]
+        if "place" in tags:
+            places.append(row)
+        elif tags.get("amenity") == "bus_station":
+            stations.append(row)
+        else:
+            stops.append(row)
+    return {"stops": stops, "places": places, "stations": stations}
+
+
+def _dedupe(rows: list[list[Any]], within_km: float = 0.04) -> list[list[Any]]:
+    """One point per stop: OSM often has a platform and a stop node side by side."""
+    seen: dict[tuple[str, int, int], list[list[Any]]] = {}
+    out = []
+    for row in rows:
+        name, lat, lon = row
+        key = (norm(name), *_cell(lat, lon))
+        if any(_km(lat, lon, o[1], o[2]) <= within_km for o in seen.get(key, ())):
+            continue
+        seen.setdefault(key, []).append(row)
+        out.append(row)
+    return out
+
+
+def in_bbox(s: float, w: float, n: float, e: float, include_stops: bool, limit: int = 4000) -> dict[str, Any]:
+    """Bus stations (always) and stops (when asked) inside a bounding box, for the map."""
+    data = _index["display"]
+    if data is None:
+        get_index()
+        data = _index["display"]
+    if data is None:
+        return {"stations": [], "stops": [], "truncated": False}
+
+    def pick(rows: list[list[Any]], cap: int) -> tuple[list[dict[str, Any]], bool]:
+        out = []
+        for name, lat, lon in rows:
+            if s <= lat <= n and w <= lon <= e:
+                if len(out) >= cap:
+                    return out, True
+                out.append({"name": name, "lat": lat, "lng": lon})
+        return out, False
+
+    stations, _ = pick(data["stations"], 500)
+    stops, truncated = pick(data["stops"], limit) if include_stops else ([], False)
+    return {"stations": stations, "stops": stops, "truncated": truncated}
 
 
 def _download() -> dict[str, list[list[Any]]]:
@@ -219,6 +266,14 @@ def _download() -> dict[str, list[list[Any]]]:
     raise ConnectionError("; ".join(errors))
 
 
+def _use(data: dict[str, Any], loaded_at: float) -> None:
+    _index.update(
+        stops=Index(data["stops"], data["places"]),
+        display={"stops": _dedupe(data["stops"]), "stations": _dedupe(data.get("stations") or [], 0.2)},
+        loaded_at=loaded_at,
+    )
+
+
 def get_index() -> Index | None:
     """The stop index, or None when OSM data is not available yet."""
     with _lock:
@@ -226,7 +281,7 @@ def get_index() -> Index | None:
         if _index["stops"] is None:
             try:
                 data = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
-                _index.update(stops=Index(data["stops"], data["places"]), loaded_at=float(data.get("fetched_at") or 0))
+                _use(data, float(data.get("fetched_at") or 0) if "stations" in data else 0.0)
             except (OSError, ValueError, KeyError):
                 pass
         stale = now - _index["loaded_at"] > _REFRESH_S
@@ -236,8 +291,11 @@ def get_index() -> Index | None:
                 data = _download()
                 _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
                 _CACHE_FILE.write_text(json.dumps({"fetched_at": now, **data}, ensure_ascii=False), encoding="utf-8")
-                _index.update(stops=Index(data["stops"], data["places"]), loaded_at=now)
-                logger.info("SK bus stops: %s stops, %s places from OSM", len(data["stops"]), len(data["places"]))
+                _use(data, now)
+                logger.info(
+                    "SK bus stops: %s stops, %s stations, %s places from OSM",
+                    len(data["stops"]), len(data["stations"]), len(data["places"]),
+                )
             except Exception as e:  # noqa: BLE001
                 logger.warning("SK bus stops: Overpass failed: %s", e)
         return _index["stops"]

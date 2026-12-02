@@ -147,6 +147,14 @@ _SLOW_BBOX_HEAVY_KEYS: tuple[str, ...] = (
 )
 
 
+def _transit_payload(d: dict, active_layers: dict) -> list:
+    """Timetable vehicles for the transit layers that are on: city (MHD) and/or regional buses."""
+    cats = {c for c, layer in (("mhd", "ba_transit"), ("regional", "sk_buses")) if active_layers.get(layer, False)}
+    if not cats:
+        return []
+    return [v for v in (d.get("ba_transit") or []) if v.get("category", "mhd") in cats]
+
+
 def _has_full_bbox(s, w, n, e) -> bool:
     return None not in (s, w, n, e)
 
@@ -754,7 +762,7 @@ async def bootstrap_critical(request: Request):
             "sigint": sigint_items if (active_layers.get("sigint_meshtastic", True) or active_layers.get("sigint_aprs", True)) else [],
             "sigint_totals": _sigint_totals_for_items(sigint_items),
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
-            "ba_transit": (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else [],
+            "ba_transit": _transit_payload(d, active_layers),
             "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
             "news": d.get("news") or [],
             "gdelt": (d.get("gdelt") or []) if active_layers.get("global_incidents", True) else [],
@@ -896,7 +904,7 @@ def _try_build_fast_delta(
         elif key == "trains":
             full_layers[key] = (d.get("trains") or []) if active_layers.get("trains", True) else []
         elif key == "ba_transit":
-            full_layers[key] = (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else []
+            full_layers[key] = _transit_payload(d, active_layers)
         elif key == "pandora_vehicles":
             full_layers[key] = (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else []
 
@@ -993,7 +1001,7 @@ async def live_data_fast(
             "sigint_totals": sigint_totals,
             "cctv_total": cctv_total,
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
-            "ba_transit": (d.get("ba_transit") or []) if active_layers.get("ba_transit", False) else [],
+            "ba_transit": _transit_payload(d, active_layers),
             "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
             "freshness": freshness,
         }
@@ -1182,6 +1190,36 @@ async def energy_availability(
     from services.fetchers.ev_availability import charger_availability
 
     return await asyncio.to_thread(charger_availability, lat, lng, operator)
+
+
+@router.get("/api/transit/stops")
+@limiter.limit("120/minute")
+async def transit_stops(
+    request: Request,  # noqa: ARG001
+    s: float = Query(..., ge=47.0, le=50.5),
+    w: float = Query(..., ge=16.0, le=23.5),
+    n: float = Query(..., ge=47.0, le=50.5),
+    e: float = Query(..., ge=16.0, le=23.5),
+    stops: bool = Query(False),
+):
+    """Bus stations, and with ``stops`` the bus/tram stops, inside a box (OpenStreetMap)."""
+    from services.fetchers.sk_bus_stops import in_bbox
+
+    return await asyncio.to_thread(in_bbox, s, w, n, e, stops)
+
+
+@router.get("/api/transit/departures")
+@limiter.limit("60/minute")
+async def transit_departures(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+    name: str = Query("", max_length=120),
+):
+    """Next timetable departures at a stop from the loaded bus/tram feeds."""
+    from services.fetchers.ba_transit import departures
+
+    return {"departures": await asyncio.to_thread(departures, lat, lng, name)}
 
 
 @router.get("/api/energy/tomtom-chargers")

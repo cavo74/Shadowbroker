@@ -709,3 +709,6 @@ export const svgTrolleybus = mapBadge(
 export const svgCar = mapBadge(
   '<circle cx="16" cy="16" r="13.5" fill="#7c3aed" stroke="#ffffff" stroke-width="2.5"/><path d="M8.3 19 V16.2 L10.4 11.6 C10.7 10.9 11.3 10.5 12 10.5 H20 C20.7 10.5 21.3 10.9 21.6 11.6 L23.7 16.2 V19 Z" fill="#ffffff"/><path d="M11.4 15.6 L12.7 12.4 H19.3 L20.6 15.6 Z" fill="#7c3aed"/><circle cx="11.2" cy="17.3" r="1" fill="#7c3aed"/><circle cx="20.8" cy="17.3" r="1" fill="#7c3aed"/><rect x="9.2" y="18.5" width="3" height="3" rx="1" fill="#ffffff"/><rect x="19.8" y="18.5" width="3" height="3" rx="1" fill="#ffffff"/>',
 );
+export const svgBusStation = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><rect x="9.5" y="7" width="13" height="14.5" rx="2.4" fill="#ffffff"/><rect x="11.1" y="9" width="9.8" height="5.8" rx="1" fill="#1e3a8a"/><circle cx="12.6" cy="18.2" r="1.2" fill="#1e3a8a"/><circle cx="19.4" cy="18.2" r="1.2" fill="#1e3a8a"/><rect x="7" y="23.5" width="18" height="2.2" rx="1.1" fill="#ffffff"/>',
+);

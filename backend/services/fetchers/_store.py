@@ -507,6 +507,7 @@ active_layers: dict[str, bool] = {
     "weather_radar": False,
     "rail_stations": False,
     "ba_transit": False,
+    "sk_buses": False,
     "pandora": False,
     "satnogs": True,
     "tinygs": True,

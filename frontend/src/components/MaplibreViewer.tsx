@@ -107,6 +107,7 @@ import {
   svgTram,
   svgTrolleybus,
   svgCar,
+  svgBusStation,
   svgEvCharger,
   svgEvFast,
   svgLoRaSat,
@@ -213,6 +214,8 @@ import { useTx } from '@/i18n';
 import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
 import EvAvailability from '@/components/EvAvailability';
 import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
+import { useBusStops } from '@/components/map/hooks/useBusStops';
+import StopDepartures from '@/components/StopDepartures';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -356,6 +359,18 @@ function flightPayloadHasKnownRoute(entity: ReturnType<typeof findSelectedEntity
     (flight.origin_loc && flight.dest_loc)
       || (hasKnownRouteName(flight.origin_name) && hasKnownRouteName(flight.dest_name)),
   );
+}
+
+function pointsGeoJSON(points: { name: string; lat: number; lng: number }[], type: string) {
+  if (!points.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: points.map((pt) => ({
+      type: 'Feature' as const,
+      properties: { id: `${type}-${pt.lat}-${pt.lng}`, type, name: pt.name, lat: pt.lat, lng: pt.lng },
+      geometry: { type: 'Point' as const, coordinates: [pt.lng, pt.lat] },
+    })),
+  };
 }
 
 const MAP_EXTRA_DATA_KEYS = [
@@ -600,6 +615,9 @@ const MaplibreViewer = ({
   // knows around the zoomed-in viewport.
   const energyFilter = useEnergyFilter();
   const tomtomChargers = useTomTomChargers(!!activeLayers.energy_stations, mapZoom, mapBounds);
+  const busStops = useBusStops(!!activeLayers.bus_stops, mapZoom, mapBounds);
+  const busStationsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stations, 'bus_station'), [busStops.stations]);
+  const busStopsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stops, 'bus_stop'), [busStops.stops]);
   const allEnergyStations = useMemo(
     () => (tomtomChargers.length ? [...(data?.energy_stations || []), ...tomtomChargers] : data?.energy_stations),
     [data?.energy_stations, tomtomChargers],
@@ -1167,6 +1185,7 @@ const MaplibreViewer = ({
       loadImg('svgTram', svgTram);
       loadImg('svgTrolleybus', svgTrolleybus);
       loadImg('svgCar', svgCar);
+      loadImg('svgBusStation', svgBusStation);
       loadImg('svgEvCharger', svgEvCharger);
       loadImg('svgEvFast', svgEvFast);
       loadImg('svgLoRaSat', svgLoRaSat);
@@ -1386,7 +1405,12 @@ const MaplibreViewer = ({
   const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
   const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
   const staticSkWeather = activeLayers.sk_weather ? data?.sk_weather : undefined;
-  const staticBaTransit = activeLayers.ba_transit ? data?.ba_transit : undefined;
+  const staticBaTransit = useMemo(() => {
+    if (!activeLayers.ba_transit && !activeLayers.sk_buses) return undefined;
+    return data?.ba_transit?.filter((v) =>
+      (v.category ?? 'mhd') === 'mhd' ? activeLayers.ba_transit : activeLayers.sk_buses,
+    );
+  }, [data?.ba_transit, activeLayers.ba_transit, activeLayers.sk_buses]);
   const staticPandora = activeLayers.pandora ? data?.pandora_vehicles : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
@@ -1608,7 +1632,7 @@ const MaplibreViewer = ({
         rail_stations: activeLayers.rail_stations,
         energy_stations: activeLayers.energy_stations,
         sk_weather: activeLayers.sk_weather,
-        ba_transit: activeLayers.ba_transit,
+        ba_transit: activeLayers.ba_transit || activeLayers.sk_buses,
         pandora: activeLayers.pandora,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
@@ -1642,6 +1666,7 @@ const MaplibreViewer = ({
       activeLayers.energy_stations,
       activeLayers.sk_weather,
       activeLayers.ba_transit,
+      activeLayers.sk_buses,
       activeLayers.pandora,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
@@ -2007,6 +2032,8 @@ const MaplibreViewer = ({
     skWeatherGeoJSON && 'sk-weather-warn',
     skWeatherGeoJSON && 'sk-weather-temp',
     transitGeoJSON && 'transit-layer',
+    busStationsGeoJSON && 'bus-stations-layer',
+    busStopsGeoJSON && 'bus-stops-layer',
     pandoraGeoJSON && 'pandora-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
@@ -2108,6 +2135,8 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
+  useImperativeSource(mapForHook, 'bus-stations-source', busStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'bus-stops-source', busStopsGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -5082,6 +5111,54 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Bus stops (from zoom 13) and bus stations (OpenStreetMap), below the vehicles */}
+        <Source id="bus-stops-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="bus-stops-layer"
+            type="circle"
+            minzoom={13}
+            paint={{
+              'circle-color': '#ffffff',
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 2.5, 16, 5],
+              'circle-stroke-color': '#1d4ed8',
+              'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 1, 16, 2],
+            }}
+          />
+          <Layer
+            id="bus-stops-labels"
+            type="symbol"
+            minzoom={15}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10,
+              'text-offset': [0, 0.9],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#bfdbfe', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+        <Source id="bus-stations-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="bus-stations-layer"
+            type="symbol"
+            minzoom={9}
+            layout={{
+              'icon-image': 'svgBusStation',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.35, 13, 0.6, 16, 0.8],
+              'icon-allow-overlap': false,
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.3],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#bfdbfe', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Own car from the Pandora alarm (read-only) */}
         <Source id="pandora-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -5525,6 +5602,38 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">
                     Key: <span className="text-white font-mono">{node.public_key.slice(0, 16)}…</span>
                   </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Bus stop / station popup with timetable departures */}
+        {(selectedEntity?.type === 'bus_stop' || selectedEntity?.type === 'bus_station') &&
+          (() => {
+            const ex = (selectedEntity.extra || {}) as { name?: string; lat?: number; lng?: number };
+            if (ex.lat == null || ex.lng == null) return null;
+            const station = selectedEntity.type === 'bus_station';
+            return (
+              <Popup
+                longitude={ex.lng}
+                latitude={ex.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={10}
+                maxWidth="320px"
+              >
+                <div className="map-popup" style={{ borderColor: '#3b82f666', minWidth: 230 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: '#93c5fd' }}>{ex.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {station ? tx('Bus station') : tx('Stop')}
+                  </div>
+                  <StopDepartures lat={ex.lat} lng={ex.lng} name={ex.name || ''} />
                 </div>
               </Popup>
             );

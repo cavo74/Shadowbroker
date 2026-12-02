@@ -70,6 +70,17 @@ for _key, _label in (
     ("slovak-lines-express-as", "Slovak Lines Express"),
 ):
     FEEDS[_key] = {"label": _label, "url": f"{_TRANSIQ}{_key}.zip"}
+# City transport (trams, trolleybuses, city buses); every other feed is regional
+# and long-distance buses. Each has its own map layer.
+CITY_FEEDS = frozenset({"dpb", "dpmp"})
+LAYER_CITY = "ba_transit"
+LAYER_REGIONAL = "sk_buses"
+
+
+def feed_category(key: str) -> str:
+    return "mhd" if key in CITY_FEEDS else "regional"
+
+
 _DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 _REFRESH_S = 24 * 60 * 60
 
@@ -363,12 +374,14 @@ def vehicle_position(feed: Feed, trip: Trip, t: int) -> dict[str, Any] | None:
             "next": feed.names[nstop], "next_time": narr}
 
 
-def positions(now: datetime | None = None) -> list[dict[str, Any]]:
+def positions(now: datetime | None = None, categories: set[str] | None = None) -> list[dict[str, Any]]:
     now = (now or datetime.now(TZ)).astimezone(TZ)
     today = now.date()
     out: list[dict[str, Any]] = []
     loads = 0
     for key in FEEDS:
+        if categories is not None and feed_category(key) not in categories:
+            continue
         feed = _feeds.get(key)
         usable = feed is not None and feed.built_for >= today - timedelta(days=1)
         if not _is_fresh(feed, today) and (loads < _MAX_LOADS_PER_RUN or not usable):
@@ -405,6 +418,7 @@ def positions(now: datetime | None = None) -> list[dict[str, Any]]:
                     "heading": pos["heading"],
                     "status": status,
                     "source": feed.label,
+                    "category": feed_category(key),
                 })
     return out
 
@@ -413,9 +427,10 @@ def fetch_ba_transit() -> None:
     """Refresh ``ba_transit`` (only while a dashboard has the layer on; the timetables are big)."""
     from services.fetchers._store import is_any_active
 
-    if not is_any_active("ba_transit"):
+    categories = {c for c, layer in (("mhd", LAYER_CITY), ("regional", LAYER_REGIONAL)) if is_any_active(layer)}
+    if not categories:
         return
-    vehicles = positions()
+    vehicles = positions(categories=categories)
     if not vehicles and latest_data.get("ba_transit"):
         logger.warning("BA transit: no vehicles computed, keeping the previous snapshot")
         return
@@ -426,3 +441,51 @@ def fetch_ba_transit() -> None:
     for v in vehicles:
         kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
     logger.info("BA transit: %s vehicles %s", len(vehicles), kinds)
+
+
+def departures(lat: float, lng: float, name: str = "", limit: int = 12, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Next departures (timetable, next 90 minutes) from loaded feeds at stops within
+    ~120 m of a point, preferring stops whose name ends like ``name``."""
+    now = (now or datetime.now(TZ)).astimezone(TZ)
+    today = now.date()
+    t_now = int((now - datetime(today.year, today.month, today.day, tzinfo=TZ)).total_seconds())
+    want = "".join(c for c in name.lower() if c.isalnum())
+    cos = math.cos(math.radians(lat))
+    out: list[dict[str, Any]] = []
+    for key, feed in list(_feeds.items()):
+        near = set()
+        for i, (slat, slon) in enumerate(zip(feed.lats, feed.lons)):
+            if abs(slat - lat) > 0.0015:
+                continue
+            d = math.hypot((slat - lat) * 111_320, (slon - lng) * 111_320 * cos)
+            if d <= 120:
+                near.add(i)
+        if not near:
+            continue
+        if want:
+            named = {i for i in near if "".join(c for c in feed.names[i].lower() if c.isalnum()).endswith(want[-12:])}
+            near = named or near
+        for trip in feed.trips:
+            if trip.first_dep > t_now + 5400 or trip.last_arr < t_now:
+                continue
+            times = trip.times
+            for j in range(0, len(times) - 3, 3):  # not the last stop: nothing departs there
+                if times[j] in near and t_now - 60 <= times[j + 2] <= t_now + 5400:
+                    if feed.runs_on(trip.service_id, today):
+                        out.append({
+                            "time": _hhmm(times[j + 2]),
+                            "in_min": max(0, (times[j + 2] - t_now) // 60),
+                            "line": trip.line,
+                            "kind": trip.kind,
+                            "headsign": trip.headsign,
+                            "operator": trip.agency or feed.label,
+                        })
+                    break
+    out.sort(key=lambda d: (d["in_min"], d["line"]))
+    seen, uniq = set(), []
+    for d in out:
+        k = (d["time"], d["line"], d["headsign"])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(d)
+    return uniq[:limit]
