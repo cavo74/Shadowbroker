@@ -26,6 +26,7 @@ COPY --chown=1001:0 backend/services/fetchers/trains.py /app/services/fetchers/t
 COPY --chown=1001:0 backend/services/fetchers/transitous_trains.py /app/services/fetchers/transitous_trains.py
 COPY --chown=1001:0 backend/services/fetchers/sk_energy.py /app/services/fetchers/sk_energy.py
 COPY --chown=1001:0 backend/services/fetchers/sk_bus_stops.py /app/services/fetchers/sk_bus_stops.py
+COPY --chown=1001:0 backend/services/fetchers/osm_transit_lines.py /app/services/fetchers/osm_transit_lines.py
 COPY --chown=1001:0 backend/services/fetchers/pandora.py /app/services/fetchers/pandora.py
 COPY --chown=1001:0 backend/services/fetchers/ev_availability.py /app/services/fetchers/ev_availability.py
 COPY --chown=1001:0 backend/services/fetchers/sk_weather.py /app/services/fetchers/sk_weather.py

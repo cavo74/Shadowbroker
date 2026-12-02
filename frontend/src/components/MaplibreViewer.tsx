@@ -216,6 +216,7 @@ import EvAvailability from '@/components/EvAvailability';
 import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
 import { useBusStops } from '@/components/map/hooks/useBusStops';
 import StopDepartures from '@/components/StopDepartures';
+import { useStopRoute } from '@/components/map/hooks/useStopRoute';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -618,6 +619,9 @@ const MaplibreViewer = ({
   const busStops = useBusStops(!!activeLayers.bus_stops, mapZoom, mapBounds);
   const busStationsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stations, 'bus_station'), [busStops.stations]);
   const busStopsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stops, 'bus_stop'), [busStops.stops]);
+  const stopRoute = useStopRoute(
+    selectedEntity?.type === 'bus_stop' || selectedEntity?.type === 'bus_station' ? String(selectedEntity.id) : '',
+  );
   const allEnergyStations = useMemo(
     () => (tomtomChargers.length ? [...(data?.energy_stations || []), ...tomtomChargers] : data?.energy_stations),
     [data?.energy_stations, tomtomChargers],
@@ -2137,6 +2141,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
   useImperativeSource(mapForHook, 'bus-stations-source', busStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'bus-stops-source', busStopsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'stop-route-source', stopRoute.geojson, 0);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -5111,6 +5116,47 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Route of the line picked in a stop popup (OpenStreetMap) */}
+        <Source id="stop-route-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="stop-route-line"
+            type="line"
+            filter={['==', ['get', 'kind'], 'path']}
+            layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+            paint={{
+              'line-color': ['get', 'color'],
+              'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 16, 6],
+              'line-opacity': 0.85,
+            }}
+          />
+          <Layer
+            id="stop-route-stops"
+            type="circle"
+            filter={['==', ['get', 'kind'], 'stop']}
+            paint={{
+              'circle-color': '#ffffff',
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 16, 5],
+              'circle-stroke-color': ['get', 'color'],
+              'circle-stroke-width': 2,
+            }}
+          />
+          <Layer
+            id="stop-route-labels"
+            type="symbol"
+            minzoom={13}
+            filter={['==', ['get', 'kind'], 'stop']}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10,
+              'text-offset': [0, 0.9],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Bus stops (from zoom 13) and bus stations (OpenStreetMap), below the vehicles */}
         <Source id="bus-stops-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -5633,7 +5679,7 @@ const MaplibreViewer = ({
                   <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
                     {station ? tx('Bus station') : tx('Stop')}
                   </div>
-                  <StopDepartures lat={ex.lat} lng={ex.lng} name={ex.name || ''} />
+                  <StopDepartures lat={ex.lat} lng={ex.lng} name={ex.name || ''} onShowRoute={stopRoute.show} />
                 </div>
               </Popup>
             );

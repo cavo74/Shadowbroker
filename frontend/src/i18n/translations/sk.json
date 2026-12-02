@@ -1090,6 +1090,10 @@
     "bus_station_1btwoc1": "Autobusová stanica",
     "stop_yk338r": "Zastávka",
     "loading_timetables_on_the_server_departures_will_1gw9b2m": "Server načítava cestovné poriadky, odchody sa objavia o minútu…",
-    "no_departures_in_the_next_90_minutes_city_transp_hs20wt": "V najbližších 90 minútach žiadne odchody (MHD iba pre Bratislavu a Prešov)."
+    "no_departures_in_the_next_90_minutes_city_transp_hs20wt": "V najbližších 90 minútach žiadne odchody (MHD iba pre Bratislavu a Prešov).",
+    "lines_stopping_here_om0dmg": "Linky na zastávke",
+    "show_route_on_map_u8mqxc": "Ukázať trasu na mape",
+    "routes_from_openstreetmap_click_a_line_to_show_i_eo5bml": "Trasy z OpenStreetMap; kliknutím na linku ukážeš jej trasu.",
+    "no_timetable_departures_in_the_next_90_minutes_c_nqujgx": "V najbližších 90 minútach žiadne odchody podľa cestovného poriadku (MHD poriadky iba pre Bratislavu a Prešov)."
   }
 }

@@ -1223,6 +1223,31 @@ async def transit_departures(
     return {"departures": await asyncio.to_thread(departures, lat, lng, name), "loading": not complete}
 
 
+@router.get("/api/transit/lines")
+@limiter.limit("60/minute")
+async def transit_lines(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+):
+    """City transport lines stopping near a point (OpenStreetMap route relations)."""
+    from services.fetchers.osm_transit_lines import lines_at
+
+    return await asyncio.to_thread(lines_at, lat, lng)
+
+
+@router.get("/api/transit/route")
+@limiter.limit("30/minute")
+async def transit_route(
+    request: Request,  # noqa: ARG001
+    ids: str = Query(..., max_length=200, pattern=r"^\d+(,\d+){0,11}$"),
+):
+    """The path and stops of OSM route relations, as GeoJSON."""
+    from services.fetchers.osm_transit_lines import route_shape
+
+    return await asyncio.to_thread(route_shape, [int(x) for x in ids.split(",")])
+
+
 @router.get("/api/energy/tomtom-chargers")
 @limiter.limit("60/minute")
 async def energy_tomtom_chargers(
