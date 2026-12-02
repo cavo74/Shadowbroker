@@ -1,0 +1,243 @@
+"""Coordinates for bus stops that Slovak timetables publish without them.
+
+The regional bus feeds converted from the national timetable system (CIS CP,
+via transiq) leave about a third of their stops at (-1, -1). Their names
+follow the CIS pattern "Town,Part,Stop" ("Nitra,,Braneckého",
+"Alekšince,,obchod", "Nitra,Mlynárce"), so a stop can be found again in
+OpenStreetMap: first the town (place nodes), then a bus stop with the same
+name near it, and failing that the town or town-part itself, which for a
+village stop is only a few hundred metres off.
+
+OSM bus stops and places for Slovakia are fetched weekly from Overpass and
+cached on disk.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import re
+import threading
+import time
+import unicodedata
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+from services.network_utils import fetch_with_curl
+
+logger = logging.getLogger(__name__)
+
+_CACHE_FILE = Path(__file__).resolve().parents[2] / "data" / "sk_bus_stops.json"
+_REFRESH_S = 7 * 24 * 60 * 60
+_RETRY_S = 6 * 60 * 60
+QUERY = (
+    "[out:json][timeout:180];"
+    'area["ISO3166-1"="SK"][admin_level=2]->.sk;'
+    "("
+    'node["highway"="bus_stop"](area.sk);'
+    'node["public_transport"="platform"]["bus"="yes"](area.sk);'
+    'node["place"~"^(city|town|village|hamlet|suburb|quarter|neighbourhood|locality|isolated_dwelling)$"](area.sk);'
+    ");out;"
+)
+_STOP_RADIUS_KM = 6.0
+_TOWN_FROM_REGION_KM = 80.0
+
+# CIS abbreviations -> the words OSM names use.
+_ABBREVIATIONS = (
+    (r"\bžst\b\.?", "železničná stanica"),
+    (r"\bžel\.\s*st\b\.?", "železničná stanica"),
+    (r"\bžel\.\s*zast\b\.?", "železničná zastávka"),
+    (r"\bas\b", "autobusová stanica"),
+    (r"\bauto\.\s*st\b\.?", "autobusová stanica"),
+    (r"\brázc\b\.?", "rázcestie"),
+    (r"\bnám\b\.", "námestie"),
+    (r"\bocú\b", "obecný úrad"),
+    (r"\bmsú\b", "mestský úrad"),
+    (r"\bzš\b", "základná škola"),
+    (r"\bžst\b", "železničná stanica"),
+)
+
+_lock = threading.Lock()
+_index: dict[str, Any] = {"stops": None, "places": None, "loaded_at": 0.0, "tried_at": 0.0}
+
+
+def norm(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in text if c.isalnum())
+
+
+def _expand(text: str) -> list[str]:
+    """The text plus its spelled-out form (abbreviations, "n." for nad/pod)."""
+    low = text.lower().strip()
+    out = {low}
+    full = low
+    for pattern, repl in _ABBREVIATIONS:
+        full = re.sub(pattern, repl, full)
+    out.add(full)
+    for word in ("nad", "pod", "pri"):
+        out.add(re.sub(r"\b(n|p)\.\s*", f"{word} ", full))
+    return [x for x in out if x]
+
+
+def split_cis(name: str) -> tuple[str, list[str]]:
+    """'Nitra,,Braneckého' -> ('Nitra', ['Braneckého']); 'Nitra,Mlynárce' -> ('Nitra', ['Mlynárce'])."""
+    parts = [p.strip() for p in name.split(",")]
+    return parts[0], [p for p in parts[1:] if p]
+
+
+def _cell(lat: float, lon: float) -> tuple[int, int]:
+    return int(math.floor(lat / 0.05)), int(math.floor(lon / 0.05))
+
+
+def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    dy = (lat2 - lat1) * 111.32
+    dx = (lon2 - lon1) * 111.32 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(dx, dy)
+
+
+class Index:
+    """Name lookups over OSM bus stops and places."""
+
+    def __init__(self, stops: list[list[Any]], places: list[list[Any]]):
+        # Stops bucketed on a 0.05-degree grid: (lookup keys, village prefix, lat, lon).
+        self.grid: dict[tuple[int, int], list[tuple[tuple[str, ...], str, float, float]]] = {}
+        for name, lat, lon in stops:
+            keys = {norm(name)}
+            prefix = ""
+            if "," in name:
+                head, tail = name.split(",", 1)
+                prefix = norm(head)
+                keys.add(norm(tail))  # "Alekšince, obchod" -> "obchod"
+            keys.discard("")
+            if keys:
+                self.grid.setdefault(_cell(lat, lon), []).append((tuple(keys), prefix, lat, lon))
+        self.places: dict[str, list[tuple[float, float]]] = {}
+        for name, lat, lon in places:
+            k = norm(name)
+            if k:
+                self.places.setdefault(k, []).append((lat, lon))
+
+    def place(self, name: str, near: tuple[float, float], max_km: float) -> tuple[float, float] | None:
+        best = None
+        for variant in _expand(name):
+            for pt in self.places.get(norm(variant), []):
+                d = _km(near[0], near[1], *pt)
+                if d <= max_km and (best is None or d < best[0]):
+                    best = (d, pt)
+        return best[1] if best else None
+
+    def stop(
+        self, names: list[str], near: tuple[float, float], max_km: float, town: str = ""
+    ) -> tuple[float, float] | None:
+        """Nearest OSM stop called like any of ``names``; exact names first, then containment.
+        A stop named "Village, ..." only counts for that village."""
+        town_key = norm(town)
+        wanted = {norm(v) for n in names for v in _expand(n)}
+        wanted.discard("")
+        if not wanted:
+            return None
+        ci, cj = _cell(*near)
+        span = int(max_km / 5.5) + 1  # a cell is ~5.5 km north-south, less east-west
+        nearby = [
+            (keys, lat, lon)
+            for i in range(ci - span, ci + span + 1)
+            for j in range(cj - span * 2, cj + span * 2 + 1)
+            for keys, prefix, lat, lon in self.grid.get((i, j), ())
+            if not (prefix and town_key and prefix != town_key and not prefix.startswith(town_key))
+        ]
+        for exact in (True, False):
+            best = None
+            for keys, lat, lon in nearby:
+                if exact:
+                    hit = any(k in wanted for k in keys)
+                else:
+                    hit = any(len(w) >= 5 and w in k for w in wanted for k in keys)
+                if not hit:
+                    continue
+                d = _km(near[0], near[1], lat, lon)
+                if d <= max_km and (best is None or d < best[0]):
+                    best = (d, (lat, lon))
+            if best:
+                return best[1]
+        return None
+
+    def resolve(self, cis_name: str, region: tuple[float, float]) -> tuple[float, float] | None:
+        """Coordinates for a CIS stop name, searching near ``region`` (the feed's known stops)."""
+        town, rest = split_cis(cis_name)
+        town_pt = self.place(town, region, _TOWN_FROM_REGION_KM)
+        if town_pt is None:
+            return None
+        if rest:
+            stop_names = [rest[-1], " ".join(rest), f"{town} {rest[-1]}"]
+            hit = self.stop(stop_names, town_pt, _STOP_RADIUS_KM, town)
+            if hit:
+                return hit
+            part = self.place(rest[0], town_pt, _STOP_RADIUS_KM)
+            if part:
+                return part
+        else:
+            hit = self.stop([town], town_pt, 2.0, town)
+            if hit:
+                return hit
+        return town_pt
+
+
+def parse_overpass(elements: list[dict[str, Any]]) -> dict[str, list[list[Any]]]:
+    stops, places = [], []
+    for el in elements:
+        tags = el.get("tags") or {}
+        name = (tags.get("name") or "").strip()
+        if not name or el.get("lat") is None:
+            continue
+        row = [name, round(float(el["lat"]), 6), round(float(el["lon"]), 6)]
+        (places if "place" in tags else stops).append(row)
+    return {"stops": stops, "places": places}
+
+
+def _download() -> dict[str, list[list[Any]]]:
+    from services.fetchers.slovakia import OVERPASS_URLS
+    from services.network_utils import outbound_user_agent
+
+    errors = []
+    for base in reversed(OVERPASS_URLS):  # the mirror is less often at capacity
+        try:
+            resp = fetch_with_curl(
+                f"{base}?data={quote(QUERY, safe='')}",
+                timeout=200,
+                headers={"User-Agent": outbound_user_agent("sk-bus-stops"), "Accept": "application/json"},
+            )
+            if resp.status_code != 200:
+                raise ConnectionError(f"HTTP {resp.status_code}")
+            data = parse_overpass(resp.json().get("elements") or [])
+            if len(data["stops"]) < 1000 or len(data["places"]) < 1000:
+                raise ValueError(f"only {len(data['stops'])} stops, {len(data['places'])} places")
+            return data
+        except Exception as e:  # noqa: BLE001 — try the next instance
+            errors.append(f"{base}: {e}")
+    raise ConnectionError("; ".join(errors))
+
+
+def get_index() -> Index | None:
+    """The stop index, or None when OSM data is not available yet."""
+    with _lock:
+        now = time.time()
+        if _index["stops"] is None:
+            try:
+                data = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
+                _index.update(stops=Index(data["stops"], data["places"]), loaded_at=float(data.get("fetched_at") or 0))
+            except (OSError, ValueError, KeyError):
+                pass
+        stale = now - _index["loaded_at"] > _REFRESH_S
+        if (stale or _index["stops"] is None) and now - _index["tried_at"] > _RETRY_S:
+            _index["tried_at"] = now
+            try:
+                data = _download()
+                _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+                _CACHE_FILE.write_text(json.dumps({"fetched_at": now, **data}, ensure_ascii=False), encoding="utf-8")
+                _index.update(stops=Index(data["stops"], data["places"]), loaded_at=now)
+                logger.info("SK bus stops: %s stops, %s places from OSM", len(data["stops"]), len(data["places"]))
+            except Exception as e:  # noqa: BLE001
+                logger.warning("SK bus stops: Overpass failed: %s", e)
+        return _index["stops"]

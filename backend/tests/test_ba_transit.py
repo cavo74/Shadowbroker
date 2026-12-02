@@ -80,7 +80,9 @@ def test_trips_after_midnight_run_on_the_previous_service_day(feed):
     assert late[0]["id"].startswith("dpb-20261202-")
 
 
-def test_placeholder_stop_coordinates_are_skipped():
+def test_placeholder_stop_coordinates_are_skipped(monkeypatch):
+    # No OSM stop index (offline): the stop is skipped and trips interpolate.
+    monkeypatch.setattr("services.fetchers.sk_bus_stops.get_index", lambda: None)
     files = dict(FILES)
     files["stops.txt"] = FILES["stops.txt"].replace("B,Poštová,48.146,17.108", "B,Poštová,-1.0,-1.0")
     buf = io.BytesIO()
@@ -92,3 +94,19 @@ def test_placeholder_stop_coordinates_are_skipped():
     tram = next(t for t in f.trips if t.line == "1")
     assert len(tram.times) == 6  # A and C only; the tram runs straight between them
     assert all(48 < lat < 49 for lat in f.lats)
+
+
+def test_placeholder_stop_placed_from_osm_index(monkeypatch):
+    from services.fetchers.sk_bus_stops import Index
+
+    idx = Index([["Poštová", 48.1462, 17.1081]], [["Bratislava", 48.1486, 17.1077]])
+    monkeypatch.setattr("services.fetchers.sk_bus_stops.get_index", lambda: idx)
+    files = dict(FILES)
+    files["stops.txt"] = FILES["stops.txt"].replace("B,Poštová,48.146,17.108", "B,\"Bratislava,,Poštová\",-1.0,-1.0")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in files.items():
+            zf.writestr(name, text)
+    feed = bt.parse_feed("t", "Test", buf.getvalue(), date(2026, 12, 2))
+    i = feed.names.index("Bratislava,,Poštová")
+    assert (feed.lats[i], feed.lons[i]) == (48.1462, 17.1081)

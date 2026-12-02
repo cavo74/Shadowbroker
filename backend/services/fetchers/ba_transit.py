@@ -157,25 +157,57 @@ def _plausible(lat: float, lon: float) -> bool:
     return 42.0 <= lat <= 55.0 and 9.0 <= lon <= 28.0
 
 
+def _place_stops(
+    unplaced: list[tuple[str, str]], region: tuple[float, float]
+) -> list[tuple[str, str, tuple[float, float]]]:
+    """OSM positions for stops the feed leaves at (-1, -1); the rest stay skipped
+    and vehicles interpolate between the neighbouring known stops."""
+    try:
+        from services.fetchers.sk_bus_stops import get_index
+
+        index = get_index()
+    except Exception as e:  # noqa: BLE001 — placing stops is a bonus
+        logger.warning("BA transit: stop index unavailable: %s", e)
+        return []
+    if index is None:
+        return []
+    out = []
+    for stop_id, name in unplaced:
+        pt = index.resolve(name, region)
+        if pt and _plausible(*pt):
+            out.append((stop_id, name, pt))
+    return out
+
+
 def parse_feed(key: str, label: str, blob: bytes, today: date) -> Feed:
     """Parse a GTFS zip, keeping only trips that run yesterday, today or tomorrow."""
     zf = zipfile.ZipFile(io.BytesIO(blob))
     names: list[str] = []
     lats, lons = array("d"), array("d")
     stop_index: dict[str, int] = {}
+    unplaced: list[tuple[str, str]] = []
     for r in _rows(zf, "stops.txt"):
         try:
             lat, lon = float(r["stop_lat"]), float(r["stop_lon"])
         except (KeyError, ValueError):
             continue
         if not _plausible(lat, lon):
-            # Some transiq feeds mark unknown stops as (-1, -1); skipping them
-            # makes vehicles interpolate between the neighbouring known stops.
+            # transiq feeds mark stops the national timetable has no position
+            # for as (-1, -1); place them from OSM below where possible.
+            unplaced.append((r["stop_id"], r["stop_name"].strip()))
             continue
         stop_index[r["stop_id"]] = len(names)
         names.append(r["stop_name"].strip())
         lats.append(lat)
         lons.append(lon)
+    if unplaced and names:
+        placed = _place_stops(unplaced, (sum(lats) / len(lats), sum(lons) / len(lons)))
+        for stop_id, name, (lat, lon) in placed:
+            stop_index[stop_id] = len(names)
+            names.append(name)
+            lats.append(lat)
+            lons.append(lon)
+        logger.info("BA transit: %s placed %s of %s stops without coordinates", key, len(placed), len(unplaced))
     agencies = {r.get("agency_id", ""): r.get("agency_name", "").strip() for r in _rows(zf, "agency.txt")}
     default_agency = next(iter(agencies.values()), label)
     routes = {}
