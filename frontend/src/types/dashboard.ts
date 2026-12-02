@@ -554,6 +554,36 @@ export interface RailDeparture {
   to: string;
 }
 
+export interface SkWeatherWarning {
+  event: string;
+  level: number;
+  color: string;
+  type: string;
+  onset: string | null;
+  expires: string | null;
+  description: string;
+  instruction: string;
+}
+
+export interface SkWeatherDistrict {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  temp?: number | null;
+  feels_like?: number | null;
+  precip_mm?: number | null;
+  weather_code?: number | null;
+  summary?: string;
+  wind_kmh?: number | null;
+  gusts_kmh?: number | null;
+  snow_cm?: number | null;
+  observed?: string | null;
+  warnings: SkWeatherWarning[];
+  max_level: number;
+  source: string;
+}
+
 export interface EnergyStation {
   id: string;
   kind: 'fuel' | 'ev';
@@ -850,6 +880,7 @@ export interface SpaceWeather {
 export interface Weather {
   time: number;
   host: string;
+  path?: string;
 }
 
 // ─── AIRPORTS ───────────────────────────────────────────────────────────────
@@ -1018,6 +1049,7 @@ export interface DashboardData {
   airfields?: Airfield[];
   rail_stations?: RailStation[];
   energy_stations?: EnergyStation[];
+  sk_weather?: SkWeatherDistrict[];
   ba_transit?: TransitVehicle[];
 
   // Cross-layer correlations
@@ -1410,6 +1442,8 @@ export interface ActiveLayers {
   airfields: boolean;
   rail_stations: boolean;
   energy_stations: boolean;
+  sk_weather: boolean;
+  weather_radar: boolean;
   ba_transit: boolean;
   sentinel_hub: boolean;
   trains: boolean;

@@ -41,6 +41,7 @@ import type {
   Airfield,
   RailStation,
   EnergyStation,
+  SkWeatherDistrict,
   TransitVehicle,
   CorrelationAlert,
   UAPSighting,
@@ -1456,6 +1457,45 @@ export function buildAirfieldsGeoJSON(airfields: Airfield[] | undefined): FC {
 }
 
 // ─── Rail stations ─────────────────────────────────────────────────────────
+
+const WARNING_COLORS: Record<number, string> = { 2: '#facc15', 3: '#f97316', 4: '#ef4444' };
+
+export function warningColor(level: number): string {
+  return WARNING_COLORS[level] || '#94a3b8';
+}
+
+export function temperatureColor(t: number | null | undefined): string {
+  if (t == null) return '#cbd5e1';
+  if (t <= -10) return '#a78bfa';
+  if (t <= 0) return '#7dd3fc';
+  if (t <= 10) return '#86efac';
+  if (t <= 20) return '#fde047';
+  if (t <= 30) return '#fb923c';
+  return '#f87171';
+}
+
+export function buildSkWeatherGeoJSON(districts: SkWeatherDistrict[] | undefined): FC {
+  if (!districts?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: districts
+      .filter((d) => Number.isFinite(d.lat) && Number.isFinite(d.lng))
+      .map((d) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: d.id,
+          type: 'sk_weather',
+          name: d.name,
+          label: d.temp == null ? d.name : `${Math.round(d.temp)}°`,
+          tempColor: temperatureColor(d.temp),
+          level: d.max_level,
+          warnColor: warningColor(d.max_level),
+          rank: 10 - d.max_level,
+        },
+        geometry: { type: 'Point' as const, coordinates: [d.lng, d.lat] },
+      })),
+  };
+}
 
 export function buildEnergyStationsGeoJSON(stations: EnergyStation[] | undefined): FC {
   if (!stations?.length) return null;

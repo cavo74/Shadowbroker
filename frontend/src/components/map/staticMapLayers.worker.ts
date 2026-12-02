@@ -22,6 +22,7 @@ import {
   buildAirfieldsGeoJSON,
   buildRailStationsGeoJSON,
   buildEnergyStationsGeoJSON,
+  buildSkWeatherGeoJSON,
   buildTransitGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
@@ -53,6 +54,7 @@ import type {
   Airfield,
   RailStation,
   EnergyStation,
+  SkWeatherDistrict,
   TransitVehicle,
   UAPSighting,
   WastewaterPlant,
@@ -89,6 +91,7 @@ export type StaticMapLayersDataPayload = {
   airfields?: Airfield[];
   railStations?: RailStation[];
   energyStations?: EnergyStation[];
+  skWeather?: SkWeatherDistrict[];
   baTransit?: TransitVehicle[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
@@ -130,6 +133,7 @@ export type StaticMapLayersBuildPayload = {
     airfields: boolean;
     rail_stations: boolean;
     energy_stations: boolean;
+    sk_weather: boolean;
     ba_transit: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
@@ -162,6 +166,7 @@ export type StaticMapLayersResult = {
   airfieldsGeoJSON: FC;
   railStationsGeoJSON: FC;
   energyStationsGeoJSON: FC;
+  skWeatherGeoJSON: FC;
   transitGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
@@ -242,6 +247,7 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
     airfieldsGeoJSON: payload.activeLayers.airfields ? buildAirfieldsGeoJSON(staticData.airfields) : null,
     railStationsGeoJSON: payload.activeLayers.rail_stations ? buildRailStationsGeoJSON(staticData.railStations) : null,
     energyStationsGeoJSON: payload.activeLayers.energy_stations ? buildEnergyStationsGeoJSON(staticData.energyStations) : null,
+    skWeatherGeoJSON: payload.activeLayers.sk_weather ? buildSkWeatherGeoJSON(staticData.skWeather) : null,
     transitGeoJSON: payload.activeLayers.ba_transit ? buildTransitGeoJSON(staticData.baTransit) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,

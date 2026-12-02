@@ -214,6 +214,7 @@ import { spreadAlertItems } from '@/utils/alertSpread';
 import {
   applyTelegramAlertAvoidance,
   meshcoreColor,
+  warningColor,
   airfieldColor,
   transitColor,
   skRoadColor,
@@ -370,6 +371,8 @@ const MAP_EXTRA_DATA_KEYS = [
   'airfields',
   'rail_stations',
   'energy_stations',
+  'sk_weather',
+  'weather',
   'ba_transit',
   'military_bases',
   'power_plants',
@@ -1358,6 +1361,7 @@ const MaplibreViewer = ({
   const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
   const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
   const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
+  const staticSkWeather = activeLayers.sk_weather ? data?.sk_weather : undefined;
   const energyFilter = useEnergyFilter();
   const staticEnergyStations = useMemo(
     () => (activeLayers.energy_stations ? filterEnergyStations(data?.energy_stations, energyFilter) : undefined),
@@ -1516,6 +1520,7 @@ const MaplibreViewer = ({
       airfields: staticAirfields,
       railStations: staticRailStations,
       energyStations: staticEnergyStations,
+      skWeather: staticSkWeather,
       baTransit: staticBaTransit,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
@@ -1547,6 +1552,7 @@ const MaplibreViewer = ({
       staticAirfields,
       staticRailStations,
       staticEnergyStations,
+      staticSkWeather,
       staticBaTransit,
       staticUapSightings,
       staticWastewater,
@@ -1579,6 +1585,7 @@ const MaplibreViewer = ({
         airfields: activeLayers.airfields,
         rail_stations: activeLayers.rail_stations,
         energy_stations: activeLayers.energy_stations,
+        sk_weather: activeLayers.sk_weather,
         ba_transit: activeLayers.ba_transit,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
@@ -1610,6 +1617,7 @@ const MaplibreViewer = ({
       activeLayers.airfields,
       activeLayers.rail_stations,
       activeLayers.energy_stations,
+      activeLayers.sk_weather,
       activeLayers.ba_transit,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
@@ -1642,6 +1650,7 @@ const MaplibreViewer = ({
     airfieldsGeoJSON,
     railStationsGeoJSON,
     energyStationsGeoJSON,
+    skWeatherGeoJSON,
     transitGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
@@ -1970,6 +1979,8 @@ const MaplibreViewer = ({
     airfieldsGeoJSON && 'airfields-small',
     railStationsGeoJSON && 'rail-stations-layer',
     energyStationsGeoJSON && 'energy-stations-layer',
+    skWeatherGeoJSON && 'sk-weather-warn',
+    skWeatherGeoJSON && 'sk-weather-temp',
     transitGeoJSON && 'transit-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
@@ -2068,6 +2079,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
   useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'energy-stations-source', energyStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
@@ -5047,6 +5059,51 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Precipitation radar (RainViewer composite; free tiles stop at zoom 7 and are upscaled) */}
+        {activeLayers.weather_radar && data?.weather?.path && (
+          <Source
+            key={data.weather.path}
+            id="weather-radar-source"
+            type="raster"
+            tiles={[`${data.weather.host}${data.weather.path}/256/{z}/{x}/{y}/2/1_1.png`]}
+            tileSize={256}
+            maxzoom={7}
+            attribution="RainViewer"
+          >
+            <Layer id="weather-radar-layer" type="raster" paint={{ 'raster-opacity': 0.65, 'raster-fade-duration': 0 }} />
+          </Source>
+        )}
+
+        {/* Slovak district weather: temperature labels, SHMÚ warning halos */}
+        <Source id="sk-weather-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="sk-weather-warn"
+            type="circle"
+            minzoom={5}
+            filter={['>=', ['get', 'level'], 2]}
+            paint={{
+              'circle-color': ['get', 'warnColor'],
+              'circle-opacity': 0.28,
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 10, 10, 26],
+              'circle-stroke-color': ['get', 'warnColor'],
+              'circle-stroke-width': 1.5,
+            }}
+          />
+          <Layer
+            id="sk-weather-temp"
+            type="symbol"
+            minzoom={5}
+            layout={{
+              'text-field': ['step', ['zoom'], ['get', 'label'], 9, ['concat', ['get', 'label'], ' ', ['get', 'name']]],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 6, 10, 10, 13],
+              'text-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+            }}
+            paint={{ 'text-color': ['get', 'tempColor'], 'text-halo-color': '#020617', 'text-halo-width': 1.6 }}
+          />
+        </Source>
+
         {/* Fuel stations and EV chargers (OpenStreetMap), filtered in the layer panel */}
         <Source id="energy-stations-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -5463,6 +5520,78 @@ const MaplibreViewer = ({
           })()}
 
         {/* Rail station popup: next departures from the timetable */}
+        {selectedEntity?.type === 'sk_weather' &&
+          (() => {
+            const d = data?.sk_weather?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!d) return null;
+            const color = d.max_level >= 2 ? warningColor(d.max_level) : '#7dd3fc';
+            const when = (iso: string | null) =>
+              iso ? new Date(iso).toLocaleString('sk-SK', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            return (
+              <Popup
+                longitude={d.lng}
+                latitude={d.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+                maxWidth="320px"
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 220 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {tx('District')} {d.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  {d.temp != null && (
+                    <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                      <span className="text-white text-sm font-bold">{Math.round(d.temp)} °C</span>
+                      {d.feels_like != null && ` · ${tx('feels like')} ${Math.round(d.feels_like)} °C`}
+                      {d.summary ? ` · ${d.summary}` : ''}
+                    </div>
+                  )}
+                  {d.wind_kmh != null && (
+                    <div className="map-popup-row">
+                      {tx('Wind:')} <span className="text-white">{Math.round(d.wind_kmh)} km/h</span>
+                      {d.gusts_kmh != null && <span className="text-[var(--text-secondary)]"> ({tx('gusts')} {Math.round(d.gusts_kmh)})</span>}
+                    </div>
+                  )}
+                  {!!d.precip_mm && (
+                    <div className="map-popup-row">
+                      {tx('Precipitation:')} <span className="text-white">{d.precip_mm} mm</span>
+                    </div>
+                  )}
+                  {!!d.snow_cm && (
+                    <div className="map-popup-row">
+                      {tx('Snow cover:')} <span className="text-white">{d.snow_cm} cm</span>
+                    </div>
+                  )}
+                  {d.warnings.length > 0 ? (
+                    <div className="mt-1 space-y-1">
+                      {d.warnings.map((w, i) => (
+                        <div key={`${w.event}-${i}`} className="border-l-2 pl-1.5" style={{ borderColor: warningColor(w.level) }}>
+                          <div className="font-bold" style={{ color: warningColor(w.level) }}>
+                            {w.event} ({w.level}. {tx('level')})
+                          </div>
+                          <div className="text-[10px] text-[var(--text-secondary)]">
+                            {when(w.onset)} – {when(w.expires)}
+                          </div>
+                          {w.description && <div className="text-[10px] text-white whitespace-pre-line">{w.description}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="map-popup-row">{tx('No weather warnings.')}</div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('Warnings SHMÚ (Meteoalarm), weather Open-Meteo')}</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
         {selectedEntity?.type === 'energy_station' &&
           (() => {
             const st = data?.energy_stations?.find((s) => sameEntityId(s.id, selectedEntity.id));

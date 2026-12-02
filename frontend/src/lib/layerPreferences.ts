@@ -75,6 +75,8 @@ export function getDefaultActiveLayers(): ActiveLayers {
     airfields: false,
     rail_stations: false,
     energy_stations: false,
+    sk_weather: false,
+    weather_radar: false,
     ba_transit: false,
     kiwisdr: true,
     psk_reporter: false,

@@ -218,7 +218,9 @@
     "airfields": "Letiská",
     "railStations": "Železničné stanice",
     "baTransit": "Autobusy a MHD",
-    "energyStations": "Pumpy a nabíjačky"
+    "energyStations": "Pumpy a nabíjačky",
+    "skWeather": "Počasie a výstrahy SHMÚ",
+    "weatherRadar": "Zrážkový radar"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1031,6 +1033,15 @@
     "opening_hours_312bts": "Otváracie hodiny:",
     "address_ybpzz9": "Adresa:",
     "paid_3ui22l": "Spoplatnené:",
-    "openstreetmap_no_live_prices_or_availability_ak521e": "OpenStreetMap · bez živých cien a obsadenosti"
+    "openstreetmap_no_live_prices_or_availability_ak521e": "OpenStreetMap · bez živých cien a obsadenosti",
+    "district_1repn0r": "Okres",
+    "feels_like_10zbgop": "pocitovo",
+    "wind_3zm9jl": "Vietor:",
+    "gusts_4b6by3": "nárazy",
+    "precipitation_86wcxm": "Zrážky:",
+    "snow_cover_1jgmdvp": "Snehová pokrývka:",
+    "level_4ed5q5": "stupeň",
+    "no_weather_warnings_10pstu1": "Bez výstrah.",
+    "warnings_shm_meteoalarm_weather_open_meteo_e6xnod": "Výstrahy SHMÚ (Meteoalarm), počasie Open-Meteo"
   }
 }

@@ -93,6 +93,7 @@ from services.fetchers.prediction_markets import fetch_prediction_markets  # noq
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
+from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
 from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
@@ -940,6 +941,17 @@ def start_scheduler():
         id="energy_stations",
         max_instances=1,
         misfire_grace_time=3600,
+    )
+
+    # Slovak district weather and SHMÚ warnings — every 10 minutes while the layer is on
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_sk_weather, "fetch_sk_weather"),
+        "interval",
+        minutes=10,
+        next_run_time=datetime.utcnow() + timedelta(seconds=60),
+        id="sk_weather",
+        max_instances=1,
+        misfire_grace_time=600,
     )
 
     # Ukraine air raid alerts — every 2 minutes (time-critical)

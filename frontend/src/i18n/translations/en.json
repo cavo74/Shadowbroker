@@ -218,7 +218,9 @@
     "airfields": "Airfields",
     "railStations": "Rail stations",
     "baTransit": "Buses & city transport (SK)",
-    "energyStations": "Fuel & EV charging"
+    "energyStations": "Fuel & EV charging",
+    "skWeather": "Weather & warnings (SK)",
+    "weatherRadar": "Precipitation radar"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",
