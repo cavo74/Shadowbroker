@@ -1040,16 +1040,20 @@ async def fuel_stations(
         })
     ev_rows = [r for r in results if r["kind"] == "EV charger"][:5]
     if ev_rows:
-        live = await asyncio.gather(*(charger_live(r["lat"], r["lon"]) for r in ev_rows))
+        live = await asyncio.gather(*(charger_live(r["lat"], r["lon"], r.get("brand") or r.get("name") or "") for r in ev_rows))
         for row, info in zip(ev_rows, live):
             row["availability"] = info
     return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
             "source": "OpenStreetMap (locations); TomTom (live charger availability where shared)"}
 
 
-async def charger_live(lat: float, lon: float) -> dict[str, Any] | str:
+async def charger_live(lat: float, lon: float, operator: str = "") -> dict[str, Any] | str:
     try:
-        resp = await http.get(f"{BACKEND_URL}/api/energy/availability", params={"lat": lat, "lng": lon}, timeout=20)
+        resp = await http.get(
+            f"{BACKEND_URL}/api/energy/availability",
+            params={"lat": lat, "lng": lon, "operator": operator[:80]},
+            timeout=20,
+        )
         info = resp.json() if resp.status_code == 200 else {"status": "error"}
     except (httpx.HTTPError, ValueError):
         info = {"status": "error"}

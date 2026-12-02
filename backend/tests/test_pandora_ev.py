@@ -48,6 +48,19 @@ def test_pick_station_takes_nearest_with_availability_id():
     assert st["distance_m"] < 20
 
 
+def test_pick_station_prefers_same_operator_further_away():
+    results = [
+        {"position": {"lat": 48.3214, "lon": 18.0940}, "poi": {"name": "GreenWay"},
+         "dataSources": {"chargingAvailability": {"id": "gw"}}},  # ~140 m
+        {"position": {"lat": 48.3226, "lon": 18.0943}, "poi": {"name": "ejoin", "brands": [{"name": "ejoin"}]},
+         "dataSources": {"chargingAvailability": {"id": "ej"}}},  # ~250 m
+    ]
+    assert pick_station(results, 48.3208, 18.0923, "ejoin")["availability_id"] == "ej"
+    # without an operator match only a charger within 150 m counts
+    assert pick_station(results, 48.3208, 18.0923, "ZSE Drive")["availability_id"] == "gw"
+    assert pick_station(results[1:], 48.3208, 18.0923, "") is None
+
+
 def test_parse_availability_counts_per_connector():
     body = {
         "connectors": [

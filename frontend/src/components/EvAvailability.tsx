@@ -44,21 +44,22 @@ export function availabilityColor(available: number, total: number): string {
   return available / total < 0.5 ? '#fbbf24' : '#34d399';
 }
 
-export default function EvAvailability({ lat, lng }: { lat: number; lng: number }) {
+export default function EvAvailability({ lat, lng, operator = '' }: { lat: number; lng: number; operator?: string }) {
   const tx = useTx();
   const [state, setState] = useState<Availability | 'loading'>('loading');
 
   useEffect(() => {
     let alive = true;
     setState('loading');
-    fetch(`${API_BASE}/api/energy/availability?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`, { cache: 'no-store' })
+    const q = new URLSearchParams({ lat: lat.toFixed(6), lng: lng.toFixed(6), operator });
+    fetch(`${API_BASE}/api/energy/availability?${q}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : { status: 'error' }))
       .then((j: Availability) => alive && setState(j))
       .catch(() => alive && setState({ status: 'error' }));
     return () => {
       alive = false;
     };
-  }, [lat, lng]);
+  }, [lat, lng, operator]);
 
   const mapsLink = (
     <a

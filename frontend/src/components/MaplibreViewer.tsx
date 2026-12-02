@@ -5785,7 +5785,7 @@ const MaplibreViewer = ({
                       {tx('Paid:')} <span className="text-white">{st.fee ? tx('yes') : tx('no')}</span>
                     </div>
                   )}
-                  {ev && <EvAvailability lat={st.lat} lng={st.lng} />}
+                  {ev && <EvAvailability lat={st.lat} lng={st.lng} operator={st.brand || st.name} />}
                   <div className="mt-1 text-[10px] text-[var(--text-muted)]">
                     {ev ? tx('Location and connectors: OpenStreetMap') : tx('OpenStreetMap · no live prices')}
                   </div>

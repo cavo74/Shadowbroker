@@ -26,13 +26,14 @@ logger = logging.getLogger(__name__)
 SEARCH_URL = "https://api.tomtom.com/search/2/nearbySearch/.json"
 AVAILABILITY_URL = "https://api.tomtom.com/search/2/chargingAvailability.json"
 EV_CATEGORY = "7309"
-_SEARCH_RADIUS_M = 150
+_SEARCH_RADIUS_M = 300  # OSM and TomTom points of one site can sit ~200 m apart
+_NEAREST_MAX_M = 150  # without an operator match, only trust a charger this close
 _ID_TTL_S = 24 * 60 * 60
 _STATUS_TTL_S = 3 * 60
 _TIMEOUT = 12
 
 _lock = threading.Lock()
-_ids: dict[tuple[float, float], tuple[float, dict[str, Any] | None]] = {}
+_ids: dict[tuple[float, float, str], tuple[float, dict[str, Any] | None]] = {}
 _answers: dict[str, tuple[float, dict[str, Any]]] = {}
 _http = requests.Session()
 
@@ -69,23 +70,47 @@ def _dist_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def pick_station(results: list[dict[str, Any]], lat: float, lng: float) -> dict[str, Any] | None:
-    """Nearest search result that carries a charging-availability id."""
-    best = None
+def _norm(text: str) -> str:
+    return "".join(ch for ch in text.lower() if ch.isalnum())
+
+
+def _same_operator(operator: str, names: list[str]) -> bool:
+    want = _norm(operator)
+    if len(want) < 3:
+        return False
+    return any(n and (want in n or n in want) for n in (_norm(x) for x in names) if len(n) >= 3)
+
+
+def pick_station(
+    results: list[dict[str, Any]], lat: float, lng: float, operator: str = ""
+) -> dict[str, Any] | None:
+    """The TomTom charger behind an OSM one: the nearest with the same operator
+    within the search radius, otherwise the nearest within _NEAREST_MAX_M."""
+    matched = [s for s in _candidates(results, lat, lng) if operator and _same_operator(operator, s["names"])]
+    pool = matched or [s for s in _candidates(results, lat, lng) if s["distance_m"] <= _NEAREST_MAX_M]
+    if not pool:
+        return None
+    best = min(pool, key=lambda s: s["distance_m"])
+    return {k: best[k] for k in ("availability_id", "name", "operator", "distance_m")}
+
+
+def _candidates(results: list[dict[str, Any]], lat: float, lng: float) -> list[dict[str, Any]]:
+    out = []
     for r in results:
         cid = ((r.get("dataSources") or {}).get("chargingAvailability") or {}).get("id")
         pos = r.get("position") or {}
         if not cid or pos.get("lat") is None:
             continue
-        d = _dist_m(lat, lng, float(pos["lat"]), float(pos["lon"]))
-        if best is None or d < best["distance_m"]:
-            best = {
-                "availability_id": cid,
-                "name": (r.get("poi") or {}).get("name") or "",
-                "operator": ", ".join(b.get("name", "") for b in (r.get("poi") or {}).get("brands") or []),
-                "distance_m": round(d),
-            }
-    return best
+        poi = r.get("poi") or {}
+        brands = [b.get("name", "") for b in poi.get("brands") or []]
+        out.append({
+            "availability_id": cid,
+            "name": poi.get("name") or "",
+            "operator": ", ".join(brands),
+            "names": [poi.get("name") or "", *brands],
+            "distance_m": round(_dist_m(lat, lng, float(pos["lat"]), float(pos["lon"]))),
+        })
+    return out
 
 
 def parse_availability(body: dict[str, Any]) -> list[dict[str, Any]]:
@@ -106,8 +131,8 @@ def parse_availability(body: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _station_for(lat: float, lng: float, key: str) -> dict[str, Any] | None:
-    cache_key = (round(lat, 4), round(lng, 4))
+def _station_for(lat: float, lng: float, operator: str, key: str) -> dict[str, Any] | None:
+    cache_key = (round(lat, 4), round(lng, 4), _norm(operator))
     hit = _ids.get(cache_key)
     if hit and time.time() - hit[0] < _ID_TTL_S:
         return hit[1]
@@ -119,18 +144,18 @@ def _station_for(lat: float, lng: float, key: str) -> dict[str, Any] | None:
     )
     if resp.status_code != 200:
         raise ConnectionError(f"TomTom search HTTP {resp.status_code}")
-    station = pick_station(resp.json().get("results") or [], lat, lng)
+    station = pick_station(resp.json().get("results") or [], lat, lng, operator)
     _ids[cache_key] = (time.time(), station)
     return station
 
 
-def charger_availability(lat: float, lng: float) -> dict[str, Any]:
+def charger_availability(lat: float, lng: float, operator: str = "") -> dict[str, Any]:
     key = _key()
     if not key:
         return {"status": "no_key"}
     try:
         with _lock:
-            station = _station_for(lat, lng, key)
+            station = _station_for(lat, lng, operator[:60], key)
             if not station:
                 return {"status": "not_found"}
             cid = station["availability_id"]

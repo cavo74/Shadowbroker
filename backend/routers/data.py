@@ -1176,11 +1176,12 @@ async def energy_availability(
     request: Request,  # noqa: ARG001
     lat: float = Query(..., ge=47.0, le=50.5),
     lng: float = Query(..., ge=16.0, le=23.5),
+    operator: str = Query("", max_length=80),
 ):
     """Live availability of the EV charger at a point (TomTom); see ev_availability."""
     from services.fetchers.ev_availability import charger_availability
 
-    return await asyncio.to_thread(charger_availability, lat, lng)
+    return await asyncio.to_thread(charger_availability, lat, lng, operator)
 
 
 @router.post("/api/satellites/overflights")
