@@ -1217,9 +1217,10 @@ async def transit_departures(
     name: str = Query("", max_length=120),
 ):
     """Next timetable departures at a stop from the loaded bus/tram feeds."""
-    from services.fetchers.ba_transit import departures
+    from services.fetchers.ba_transit import departures, ensure_feeds_loaded
 
-    return {"departures": await asyncio.to_thread(departures, lat, lng, name)}
+    complete = ensure_feeds_loaded()
+    return {"departures": await asyncio.to_thread(departures, lat, lng, name), "loading": not complete}
 
 
 @router.get("/api/energy/tomtom-chargers")

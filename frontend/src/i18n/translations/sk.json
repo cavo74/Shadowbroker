@@ -1085,10 +1085,11 @@
     "location_and_connectors_tomtom_missing_in_openst_1uity5u": "Poloha a konektory: TomTom (v OpenStreetMap chýba)",
     "loading_departures_qesqnc": "Načítavam odchody…",
     "departures_could_not_be_loaded_fdqp56": "Odchody sa nepodarilo načítať.",
-    "no_departures_in_the_next_90_minutes_in_the_load_1qn7vov": "V načítaných cestovných poriadkoch nie sú v najbližších 90 minútach žiadne odchody (zapni vrstvu autobusov alebo MHD, aby sa načítali).",
     "now_377dzt": "teraz",
     "timetable_times_without_delays_15aiyi6": "Časy podľa cestovného poriadku, bez meškaní.",
     "bus_station_1btwoc1": "Autobusová stanica",
-    "stop_yk338r": "Zastávka"
+    "stop_yk338r": "Zastávka",
+    "loading_timetables_on_the_server_departures_will_1gw9b2m": "Server načítava cestovné poriadky, odchody sa objavia o minútu…",
+    "no_departures_in_the_next_90_minutes_city_transp_hs20wt": "V najbližších 90 minútach žiadne odchody (MHD iba pre Bratislavu a Prešov)."
   }
 }

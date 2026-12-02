@@ -11,6 +11,8 @@ type Departure = { time: string; in_min: number; line: string; kind: string; hea
 export default function StopDepartures({ lat, lng, name }: { lat: number; lng: number; name: string }) {
   const tx = useTx();
   const [deps, setDeps] = useState<Departure[] | null | 'error'>(null);
+  const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -18,19 +20,32 @@ export default function StopDepartures({ lat, lng, name }: { lat: number; lng: n
     const q = new URLSearchParams({ lat: lat.toFixed(6), lng: lng.toFixed(6), name });
     fetch(`${API_BASE}/api/transit/departures?${q}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: { departures?: Departure[] }) => alive && setDeps(j.departures || []))
+      .then((j: { departures?: Departure[]; loading?: boolean }) => {
+        if (!alive) return;
+        setDeps(j.departures || []);
+        setLoading(!!j.loading);
+      })
       .catch(() => alive && setDeps('error'));
     return () => {
       alive = false;
     };
-  }, [lat, lng, name]);
+  }, [lat, lng, name, attempt]);
+
+  // Timetables still loading on the server: ask again in a little while.
+  useEffect(() => {
+    if (!loading || attempt >= 8) return;
+    const timer = setTimeout(() => setAttempt((a) => a + 1), 15000);
+    return () => clearTimeout(timer);
+  }, [loading, attempt]);
 
   if (deps === null) return <div className="map-popup-row text-[var(--text-muted)]">{tx('Loading departures…')}</div>;
   if (deps === 'error') return <div className="map-popup-row text-[var(--text-muted)]">{tx('Departures could not be loaded.')}</div>;
   if (!deps.length) {
     return (
       <div className="map-popup-row text-[10px] text-[var(--text-muted)]">
-        {tx('No departures in the next 90 minutes in the loaded timetables (turn on a bus layer to load them).')}
+        {loading
+          ? tx('Loading timetables on the server, departures will appear in a minute…')
+          : tx('No departures in the next 90 minutes (city transport only for Bratislava and Prešov).')}
       </div>
     );
   }

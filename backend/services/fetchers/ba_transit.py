@@ -443,6 +443,29 @@ def fetch_ba_transit() -> None:
     logger.info("BA transit: %s vehicles %s", len(vehicles), kinds)
 
 
+_warming = threading.Event()
+
+
+def ensure_feeds_loaded() -> bool:
+    """True when every feed is parsed for today; otherwise start loading them in the
+    background (once) so a stop popup works with the bus layers switched off."""
+    today = datetime.now(TZ).date()
+    if all(_is_fresh(_feeds.get(k), today) for k in FEEDS):
+        return True
+    if not _warming.is_set():
+        _warming.set()
+
+        def load() -> None:
+            try:
+                for key in FEEDS:
+                    get_feed(key, today)
+            finally:
+                _warming.clear()
+
+        threading.Thread(target=load, name="transit-warm", daemon=True).start()
+    return False
+
+
 def departures(lat: float, lng: float, name: str = "", limit: int = 12, now: datetime | None = None) -> list[dict[str, Any]]:
     """Next departures (timetable, next 90 minutes) from loaded feeds at stops within
     ~120 m of a point, preferring stops whose name ends like ``name``."""
