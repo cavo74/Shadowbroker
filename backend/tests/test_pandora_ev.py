@@ -110,3 +110,10 @@ def test_missing_chargers_drops_those_osm_has(monkeypatch):
     osm = [{"kind": "ev", "lat": 48.322932, "lng": 18.037248}, {"kind": "fuel", "lat": 48.32172, "lng": 18.035457}]
     out = ev_availability.missing_chargers(48.3218, 18.0368, 3000, osm)
     assert [s["id"] for s in out["stations"]] == ["tt-2"]
+
+
+def test_dedupe_sites_keeps_first_of_a_doubled_site():
+    a = {"id": "tt-a", "lat": 48.32172, "lng": 18.035457}
+    b = {"id": "tt-b", "lat": 48.321719, "lng": 18.035457}
+    c = {"id": "tt-c", "lat": 48.323013, "lng": 18.037134}
+    assert [s["id"] for s in ev_availability.dedupe_sites([a, b, c])] == ["tt-a", "tt-c"]

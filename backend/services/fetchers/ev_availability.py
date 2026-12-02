@@ -245,6 +245,15 @@ def tomtom_station(r: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def dedupe_sites(stations: list[dict[str, Any]], within_m: float = 15) -> list[dict[str, Any]]:
+    """TomTom often lists one site twice (network brand and operating company)."""
+    kept: list[dict[str, Any]] = []
+    for s in stations:
+        if not any(_dist_m(k["lat"], k["lng"], s["lat"], s["lng"]) <= within_m for k in kept):
+            kept.append(s)
+    return kept
+
+
 def missing_chargers(lat: float, lng: float, radius_m: int, osm: list[dict[str, Any]]) -> dict[str, Any]:
     """TomTom chargers around a point that the OSM layer lacks (live, not stored)."""
     key = _key()
@@ -268,7 +277,7 @@ def missing_chargers(lat: float, lng: float, radius_m: int, osm: list[dict[str, 
             )
             if resp.status_code != 200:
                 raise ConnectionError(f"TomTom search HTTP {resp.status_code}")
-            found = [s for s in (tomtom_station(r) for r in resp.json().get("results") or []) if s]
+            found = dedupe_sites([s for s in (tomtom_station(r) for r in resp.json().get("results") or []) if s])
         except Exception as e:  # noqa: BLE001
             logger.warning("EV area search: %s", str(e) if "key=" not in str(e) else type(e).__name__)
             return {"status": "error", "stations": []}
