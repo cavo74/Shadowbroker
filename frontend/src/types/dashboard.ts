@@ -551,6 +551,11 @@ export interface PandoraVehicle {
   outside_temp: number | null;
   voltage: number | null;
   fuel_pct: number | null;
+  battery_soc?: number | null;
+  ev_range_km?: number | null;
+  range_km?: number | null;
+  charging?: boolean;
+  plugged_in?: boolean;
   mileage_km: number | null;
   gsm_level: number | null;
   online: boolean;

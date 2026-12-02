@@ -1079,8 +1079,9 @@ async def my_car() -> dict[str, Any]:
     """Where the owner's own car is and its state, from the Pandora alarm (read-only).
 
     Each car: name, lat/lon, locked, alarm, engine_running, moving, speed_kmh,
-    cabin/outside/engine temperature, battery voltage, fuel_pct and mileage when the
-    car reports them, online, and age_s (seconds since the last report). Resolve the
+    cabin/outside/engine temperature, 12 V battery voltage, fuel_pct, plug-in hybrid
+    traction battery (battery_soc %, ev_range_km, charging, plugged_in), range_km and
+    mileage when the car reports them, online, and age_s (seconds since the last report). Resolve the
     address yourself from the coordinates if the user asks where it is.
     """
     data = await sb_command("get_layer_slice", {"layers": ["pandora_vehicles"]})
@@ -1091,7 +1092,8 @@ async def my_car() -> dict[str, Any]:
     for c in cars:
         row = {k: c.get(k) for k in (
             "name", "model", "lat", "lng", "locked", "alarm", "engine_running", "ignition", "moving", "speed_kmh",
-            "heading", "cabin_temp", "outside_temp", "engine_temp", "voltage", "fuel_pct", "mileage_km", "online",
+            "heading", "cabin_temp", "outside_temp", "engine_temp", "voltage", "fuel_pct", "battery_soc", "ev_range_km",
+            "range_km", "charging", "plugged_in", "mileage_km", "online",
             "updated", "age_s")}
         row["lon"] = row.pop("lng")
         if c.get("updated"):

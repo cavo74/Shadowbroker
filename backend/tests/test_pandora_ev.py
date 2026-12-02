@@ -12,8 +12,8 @@ def test_parse_vehicles_reads_position_and_status_bits():
                 "x": "48.3208", "y": "18.0923", "speed": 0, "rot": 270, "move": 0,
                 "bit_state_1": 1 | 4,  # locked, engine running
                 "engine_temp": 74, "cabin_temp": 18, "out_temp": -3, "voltage": 14.1,
-                "fuel": 55, "mileage": 123456.7, "gsm_level": 3, "online": 1, "dtime": 1000,
-                "can": {"mileage_CAN": 123460},
+                "fuel": 55, "mileage": 123456.7, "gsm_level": 3, "online": 1, "dtime": 8200, "dtime_rec": 1000,
+                "can": {"mileage_CAN": 123460, "SOC": 37.5, "CAN_mileage_by_battery": 4, "charging_connect": True},
             }
         },
         "time": {"123": {"onlined": 990}},
@@ -25,6 +25,8 @@ def test_parse_vehicles_reads_position_and_status_bits():
     assert car["mileage_km"] == 123460
     assert car["age_s"] == 60
     assert car["fuel_pct"] == 55
+    assert car["battery_soc"] == 37.5 and car["ev_range_km"] == 4
+    assert car["plugged_in"] and not car["charging"]
 
 
 def test_parse_vehicles_skips_devices_without_position():

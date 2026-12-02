@@ -120,7 +120,9 @@ def parse_vehicles(devices: dict[int, dict[str, Any]], updates: dict[str, Any], 
             continue
         bits = int(_num(st.get("bit_state_1")) or 0)
         t = times.get(str(dev_id)) or times.get(dev_id) or {}
-        updated = _num(st.get("dtime")) or _num(t.get("onlined")) or _num(t.get("online"))
+        # dtime is the unit's local clock; dtime_rec and time.online are UTC epochs.
+        updated = _num(st.get("dtime_rec")) or _num(t.get("online"))
+        soc = _num(st.get("SOC"))
         out.append({
             "id": f"pandora-{dev_id}",
             "name": dev.get("name") or dev.get("model") or "Auto",
@@ -138,12 +140,18 @@ def parse_vehicles(devices: dict[int, dict[str, Any]], updates: dict[str, Any], 
             "cabin_temp": _num(st.get("cabin_temp")),
             "outside_temp": _num(st.get("out_temp")),
             "voltage": _num(st.get("voltage")),
-            "fuel_pct": _num(st.get("fuel")),
+            "fuel_pct": _num(st.get("fuel")) or None,
+            # plug-in hybrids / EVs report the traction battery over CAN
+            "battery_soc": soc if soc else None,
+            "ev_range_km": _num(st.get("CAN_mileage_by_battery")) if soc else None,
+            "range_km": _num(st.get("CAN_mileage_to_empty")) or None,
+            "charging": bool(st.get("charging_slow") or st.get("charging_fast")),
+            "plugged_in": bool(st.get("charging_connect")),
             "mileage_km": _num(st.get("mileage_CAN")) or _num(st.get("mileage")),
             "gsm_level": _num(st.get("gsm_level")),
             "online": bool(st.get("online")),
             "updated": int(updated) if updated else None,
-            "age_s": int(now - updated) if updated else None,
+            "age_s": max(0, int(now - updated)) if updated else None,
             "source": "Pandora Online",
         })
     return out

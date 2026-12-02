@@ -5569,6 +5569,20 @@ const MaplibreViewer = ({
                       {tx('Battery:')} <span className="text-white">{v.voltage.toFixed(1)} V</span>
                     </div>
                   )}
+                  {v.battery_soc != null && (
+                    <div className="map-popup-row">
+                      {tx('Traction battery:')}{' '}
+                      <span className="text-white">{Math.round(v.battery_soc)} %</span>
+                      {v.ev_range_km != null && <span className="text-[var(--text-secondary)]"> · {tx('electric range')} {Math.round(v.ev_range_km)} km</span>}
+                      {v.charging ? <span className="text-emerald-300"> · {tx('charging')}</span>
+                        : v.plugged_in ? <span className="text-[var(--text-secondary)]"> · {tx('plugged in')}</span> : null}
+                    </div>
+                  )}
+                  {v.range_km != null && (
+                    <div className="map-popup-row">
+                      {tx('Range:')} <span className="text-white">{Math.round(v.range_km)} km</span>
+                    </div>
+                  )}
                   {v.fuel_pct != null && v.fuel_pct > 0 && (
                     <div className="map-popup-row">
                       {tx('Fuel:')} <span className="text-white">{Math.round(v.fuel_pct)} %</span>
