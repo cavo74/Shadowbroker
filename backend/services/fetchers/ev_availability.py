@@ -187,3 +187,102 @@ def charger_availability(lat: float, lng: float, operator: str = "") -> dict[str
     except Exception as e:  # noqa: BLE001 — never echo the URL, it holds the key
         logger.warning("EV availability: %s", str(e) if "key=" not in str(e) else type(e).__name__)
         return {"status": "error"}
+
+
+# --------------------------------------------------------------------------- chargers OSM lacks
+
+_AREA_TTL_S = 15 * 60
+_DAILY_SEARCH_BUDGET = 1500  # of the free 2,500 calls; the rest stay for availability lookups
+_OSM_MATCH_M = 60
+_areas: dict[tuple[float, float, int], tuple[float, list[dict[str, Any]]]] = {}
+_budget = {"day": "", "used": 0}
+
+
+def _spend_search() -> bool:
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    if _budget["day"] != day:
+        _budget.update(day=day, used=0)
+    if _budget["used"] >= _DAILY_SEARCH_BUDGET:
+        return False
+    _budget["used"] += 1
+    return True
+
+
+def tomtom_station(r: dict[str, Any]) -> dict[str, Any] | None:
+    """A TomTom EV search result in the energy layer's station shape."""
+    pos = r.get("position") or {}
+    if pos.get("lat") is None:
+        return None
+    poi = r.get("poi") or {}
+    sockets: dict[str, int] = {}
+    max_kw = None
+    for c in (r.get("chargingPark") or {}).get("connectors") or []:
+        group = CONNECTOR_GROUPS.get(c.get("connectorType") or "", "")
+        if group:
+            sockets[group] = sockets.get(group, 0) + 1
+        kw = c.get("ratedPowerKW")
+        if kw and (max_kw is None or kw > max_kw):
+            max_kw = round(float(kw), 1)
+    brands = [b.get("name", "") for b in poi.get("brands") or []]
+    addr = r.get("address") or {}
+    return {
+        "id": f"tt-{r.get('id')}",
+        "kind": "ev",
+        "name": poi.get("name") or (brands[0] if brands else "Nabíjacia stanica"),
+        "brand": ", ".join(brands) or poi.get("name") or "",
+        "lat": round(float(pos["lat"]), 6),
+        "lng": round(float(pos["lon"]), 6),
+        "fuels": ["electric"],
+        "fuels_listed": True,
+        "sockets": sockets or {"type2": 0},
+        "max_kw": max_kw,
+        "capacity": None,
+        "fee": None,
+        "customers_only": False,
+        "opening_hours": "",
+        "address": ", ".join(p for p in (" ".join(x for x in (addr.get("streetName"), addr.get("streetNumber")) if x), addr.get("municipality")) if p),
+        "source": "TomTom",
+    }
+
+
+def missing_chargers(lat: float, lng: float, radius_m: int, osm: list[dict[str, Any]]) -> dict[str, Any]:
+    """TomTom chargers around a point that the OSM layer lacks (live, not stored)."""
+    key = _key()
+    if not key:
+        return {"status": "no_key", "stations": []}
+    radius_m = max(500, min(10000, int(radius_m)))
+    cache_key = (round(lat, 2), round(lng, 2), -(-radius_m // 1000))
+    hit = _areas.get(cache_key)
+    if hit and time.time() - hit[0] < _AREA_TTL_S:
+        found = hit[1]
+    else:
+        if not _spend_search():
+            return {"status": "budget", "stations": []}
+        try:
+            resp = _http.get(
+                SEARCH_URL,
+                params={"key": key, "lat": lat, "lon": lng, "radius": cache_key[2] * 1000,
+                        "categorySet": EV_CATEGORY, "limit": 100},
+                headers=_headers(),
+                timeout=_TIMEOUT,
+            )
+            if resp.status_code != 200:
+                raise ConnectionError(f"TomTom search HTTP {resp.status_code}")
+            found = [s for s in (tomtom_station(r) for r in resp.json().get("results") or []) if s]
+        except Exception as e:  # noqa: BLE001
+            logger.warning("EV area search: %s", str(e) if "key=" not in str(e) else type(e).__name__)
+            return {"status": "error", "stations": []}
+        _areas[cache_key] = (time.time(), found)
+        if len(_areas) > 2000:
+            for k in sorted(_areas, key=lambda k: _areas[k][0])[:500]:
+                _areas.pop(k, None)
+    osm_ev = [s for s in osm if s.get("kind") == "ev"]
+    extra = []
+    for s in found:
+        near = any(
+            abs(o["lat"] - s["lat"]) < 0.001 and _dist_m(o["lat"], o["lng"], s["lat"], s["lng"]) <= _OSM_MATCH_M
+            for o in osm_ev
+        )
+        if not near:
+            extra.append(s)
+    return {"status": "ok", "stations": extra}

@@ -212,6 +212,7 @@ import { useDataKeys } from '@/hooks/useDataStore';
 import { useTx } from '@/i18n';
 import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
 import EvAvailability from '@/components/EvAvailability';
+import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -593,6 +594,19 @@ const MaplibreViewer = ({
     mapRef,
     viewBoundsRef as React.MutableRefObject<ViewBounds | null> | undefined,
     backendViewportSyncEnabled,
+  );
+
+  // Fuel stations and chargers: OSM for the whole country, plus chargers only TomTom
+  // knows around the zoomed-in viewport.
+  const energyFilter = useEnergyFilter();
+  const tomtomChargers = useTomTomChargers(!!activeLayers.energy_stations, mapZoom, mapBounds);
+  const allEnergyStations = useMemo(
+    () => (tomtomChargers.length ? [...(data?.energy_stations || []), ...tomtomChargers] : data?.energy_stations),
+    [data?.energy_stations, tomtomChargers],
+  );
+  const staticEnergyStations = useMemo(
+    () => (activeLayers.energy_stations ? filterEnergyStations(allEnergyStations, energyFilter) : undefined),
+    [activeLayers.energy_stations, allEnergyStations, energyFilter],
   );
 
   useEffect(() => {
@@ -1372,11 +1386,6 @@ const MaplibreViewer = ({
   const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
   const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
   const staticSkWeather = activeLayers.sk_weather ? data?.sk_weather : undefined;
-  const energyFilter = useEnergyFilter();
-  const staticEnergyStations = useMemo(
-    () => (activeLayers.energy_stations ? filterEnergyStations(data?.energy_stations, energyFilter) : undefined),
-    [activeLayers.energy_stations, data?.energy_stations, energyFilter],
-  );
   const staticBaTransit = activeLayers.ba_transit ? data?.ba_transit : undefined;
   const staticPandora = activeLayers.pandora ? data?.pandora_vehicles : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
@@ -5713,7 +5722,7 @@ const MaplibreViewer = ({
 
         {selectedEntity?.type === 'energy_station' &&
           (() => {
-            const st = data?.energy_stations?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            const st = allEnergyStations?.find((s) => sameEntityId(s.id, selectedEntity.id));
             if (!st) return null;
             const ev = st.kind === 'ev';
             const color = ev ? '#22d3ee' : '#34d399';
@@ -5787,7 +5796,8 @@ const MaplibreViewer = ({
                   )}
                   {ev && <EvAvailability lat={st.lat} lng={st.lng} operator={st.brand || st.name} />}
                   <div className="mt-1 text-[10px] text-[var(--text-muted)]">
-                    {ev ? tx('Location and connectors: OpenStreetMap') : tx('OpenStreetMap · no live prices')}
+                    {st.source === 'TomTom' ? tx('Location and connectors: TomTom (missing in OpenStreetMap)')
+                      : ev ? tx('Location and connectors: OpenStreetMap') : tx('OpenStreetMap · no live prices')}
                   </div>
                 </div>
               </Popup>

@@ -1015,6 +1015,9 @@ async def fuel_stations(
         return {"count": 0, "results": [], "note": "Station data is not loaded yet; try again in a few minutes."}
     wanted = set(filters or [])
     radius = max(0.5, min(300.0, float(radius_km)))
+    if radius <= 10:
+        # chargers TomTom knows that OpenStreetMap lacks
+        items = items + await tomtom_extra(lat, lon, int(radius * 1000))
     near = []
     for st in items:
         d = haversine_km(lat, lon, st["lat"], st["lng"])
@@ -1033,6 +1036,7 @@ async def fuel_stations(
             "max_kw": st.get("max_kw"),
             "opening_hours": st.get("opening_hours") or None,
             "address": st.get("address") or None,
+            "listed_by": st.get("source") or "OpenStreetMap",
             "lat": st["lat"],
             "lon": st["lng"],
             "distance_km": round(d, 1),
@@ -1044,7 +1048,19 @@ async def fuel_stations(
         for row, info in zip(ev_rows, live):
             row["availability"] = info
     return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
-            "source": "OpenStreetMap (locations); TomTom (live charger availability where shared)"}
+            "source": "OpenStreetMap and TomTom (locations); TomTom (live charger availability where shared)"}
+
+
+async def tomtom_extra(lat: float, lon: float, radius_m: int) -> list[dict[str, Any]]:
+    try:
+        resp = await http.get(
+            f"{BACKEND_URL}/api/energy/tomtom-chargers",
+            params={"lat": lat, "lng": lon, "radius": max(500, min(10000, radius_m))},
+            timeout=20,
+        )
+        return (resp.json().get("stations") or []) if resp.status_code == 200 else []
+    except (httpx.HTTPError, ValueError):
+        return []
 
 
 async def charger_live(lat: float, lon: float, operator: str = "") -> dict[str, Any] | str:

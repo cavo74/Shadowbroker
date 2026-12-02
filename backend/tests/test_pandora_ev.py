@@ -1,6 +1,7 @@
 """Pandora vehicle parsing and TomTom charger availability parsing."""
 
-from services.fetchers.ev_availability import parse_availability, pick_station
+from services.fetchers import ev_availability
+from services.fetchers.ev_availability import parse_availability, pick_station, tomtom_station
 from services.fetchers.pandora import parse_vehicles
 
 
@@ -79,3 +80,33 @@ def test_parse_availability_counts_per_connector():
     assert ccs["group"] == "ccs" and ccs["available"] == 1 and ccs["occupied"] == 1
     assert ccs["power_kw"] == [50.0, 150.0]
     assert t2["group"] == "type2" and t2["out_of_service"] == 1 and t2["available"] == 0
+
+
+def test_tomtom_station_maps_connectors_and_power():
+    st = tomtom_station({
+        "id": "abc",
+        "position": {"lat": 48.32172, "lon": 18.035457},
+        "poi": {"name": "ZSE Drive", "brands": [{"name": "ZSE Drive"}]},
+        "address": {"streetName": "Hlohovecká", "municipality": "Nitra"},
+        "chargingPark": {"connectors": [
+            {"connectorType": "Chademo", "ratedPowerKW": 50},
+            {"connectorType": "IEC62196Type2CCS", "ratedPowerKW": 50},
+            {"connectorType": "IEC62196Type2Outlet", "ratedPowerKW": 22},
+        ]},
+    })
+    assert st["id"] == "tt-abc" and st["source"] == "TomTom" and st["kind"] == "ev"
+    assert st["sockets"] == {"chademo": 1, "ccs": 1, "type2": 1}
+    assert st["max_kw"] == 50
+    assert st["address"] == "Hlohovecká, Nitra"
+
+
+def test_missing_chargers_drops_those_osm_has(monkeypatch):
+    monkeypatch.setenv("TOMTOM_API_KEY", "x" * 32)
+    found = [
+        {"id": "tt-1", "kind": "ev", "lat": 48.32293, "lng": 18.03725},  # OSM "e.on", 10 m away
+        {"id": "tt-2", "kind": "ev", "lat": 48.32172, "lng": 18.035457},
+    ]
+    ev_availability._areas[(48.32, 18.04, 3)] = (ev_availability.time.time(), found)
+    osm = [{"kind": "ev", "lat": 48.322932, "lng": 18.037248}, {"kind": "fuel", "lat": 48.32172, "lng": 18.035457}]
+    out = ev_availability.missing_chargers(48.3218, 18.0368, 3000, osm)
+    assert [s["id"] for s in out["stations"]] == ["tt-2"]

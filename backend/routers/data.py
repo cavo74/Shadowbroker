@@ -1184,6 +1184,22 @@ async def energy_availability(
     return await asyncio.to_thread(charger_availability, lat, lng, operator)
 
 
+@router.get("/api/energy/tomtom-chargers")
+@limiter.limit("60/minute")
+async def energy_tomtom_chargers(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+    radius: int = Query(3000, ge=500, le=10000),
+):
+    """EV chargers TomTom knows near a point that OpenStreetMap lacks (zoomed-in map only)."""
+    from services.fetchers._store import latest_data
+    from services.fetchers.ev_availability import missing_chargers
+
+    osm = list(latest_data.get("energy_stations") or [])
+    return await asyncio.to_thread(missing_chargers, lat, lng, radius, osm)
+
+
 @router.post("/api/satellites/overflights")
 @limiter.limit("10/minute")
 async def satellite_overflights(request: Request, body: OverflightRequest):
