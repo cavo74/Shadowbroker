@@ -787,6 +787,130 @@ async def airport_traffic(
     }
 
 
+# --------------------------------------------------------------------------- airport boards (AeroDataBox)
+# Departure/arrival boards with delays from AeroDataBox via RapidAPI. The free
+# Basic plan has 400 API units a month (a board costs 2), so boards are cached
+# and only fetched when asked. Attribution to AeroDataBox is required.
+
+AERODATABOX_KEY = os.environ.get("AERODATABOX_RAPIDAPI_KEY", "").strip()
+AERODATABOX_URL = "https://aerodatabox.p.rapidapi.com"
+BOARD_TTL = 15 * 60
+_boards: dict[str, tuple[float, dict[str, Any]]] = {}
+_boards_lock = asyncio.Lock()
+
+
+def _adb_time(movement: dict[str, Any], key: str) -> datetime | None:
+    raw = ((movement.get(key) or {}).get("utc") or "").strip()
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def board_row(flight: dict[str, Any], direction: str, tz: ZoneInfo) -> dict[str, Any]:
+    """One board line: the other airport, scheduled and expected local times and the delay."""
+    here = flight.get("departure" if direction == "departures" else "arrival") or {}
+    there = flight.get("arrival" if direction == "departures" else "departure") or {}
+    other = there.get("airport") or {}
+    scheduled = _adb_time(here, "scheduledTime")
+    expected = _adb_time(here, "runwayTime") or _adb_time(here, "revisedTime")
+    delay = round((expected - scheduled).total_seconds() / 60) if scheduled and expected else None
+    airline = flight.get("airline") or {}
+    aircraft = flight.get("aircraft") or {}
+    return {
+        "flight": flight.get("number"),
+        "airline": airline.get("name"),
+        "to" if direction == "departures" else "from": other.get("name") or other.get("municipalityName"),
+        "airport_code": other.get("iata") or other.get("icao"),
+        "scheduled": scheduled.astimezone(tz).strftime("%H:%M") if scheduled else None,
+        "expected": expected.astimezone(tz).strftime("%H:%M") if expected else None,
+        "delay_min": delay,
+        "status": flight.get("status"),
+        "terminal": here.get("terminal"),
+        "gate": here.get("gate"),
+        "aircraft": aircraft.get("model"),
+        "registration": aircraft.get("reg"),
+        "_sched": scheduled.timestamp() if scheduled else 0,
+    }
+
+
+async def fetch_board(icao: str) -> dict[str, Any]:
+    """The airport's flights from 1.5 h ago to 10.5 h ahead (one call, cached 15 min)."""
+    async with _boards_lock:
+        hit = _boards.get(icao)
+        if hit and time.time() - hit[0] < BOARD_TTL:
+            return hit[1]
+        resp = await http.get(
+            f"{AERODATABOX_URL}/flights/airports/icao/{icao}",
+            params={
+                "offsetMinutes": -90, "durationMinutes": 720, "withLeg": "true", "direction": "Both",
+                "withCancelled": "true", "withCodeshared": "false", "withCargo": "false",
+                "withPrivate": "true", "withLocation": "false",
+            },
+            headers={"X-RapidAPI-Key": AERODATABOX_KEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com"},
+            timeout=30,
+        )
+        if resp.status_code == 204:
+            data: dict[str, Any] = {}
+        elif resp.status_code == 429:
+            raise RuntimeError("AeroDataBox monthly quota or rate limit reached")
+        else:
+            resp.raise_for_status()
+            data = resp.json()
+        _boards[icao] = (time.time(), data)
+        return data
+
+
+@server.tool(annotations=READ_ONLY)
+async def airport_board(
+    airport: str,
+    direction: Literal["departures", "arrivals", "both"] = "both",
+    hours_ahead: float = 4,
+    limit: int = 25,
+) -> dict[str, Any]:
+    """Departure and arrival boards of an airport with delays (scheduled flights).
+
+    airport: ICAO, IATA or name ("LZIB", "BTS", "Košice", "Vienna"). Covers airports
+    with scheduled traffic; small airfields usually have no board. Shows flights from
+    90 minutes ago up to ``hours_ahead`` (max 10). Each flight: flight number, airline,
+    destination/origin, scheduled and expected local time, delay_min (positive = late),
+    status (Expected, Departed, Arrived, Delayed, Canceled...), terminal, gate, aircraft.
+    The board is cached for 15 minutes. Data: AeroDataBox (cite it when you show it).
+    """
+    if not AERODATABOX_KEY:
+        return {"error": "Airport boards are not configured (AERODATABOX_RAPIDAPI_KEY missing)."}
+    items = await load_airfields()
+    candidates = [a for a in match_airfields(items, airport) if str(a.get("icao") or a.get("ident") or "").strip()]
+    if not candidates:
+        return {"airport": airport, "found": False, "note": "No airport with an ICAO code matches that."}
+    apt = candidates[0]
+    icao = str(apt.get("icao") or apt.get("ident")).upper()
+    data = await fetch_board(icao)
+    tz = LOCAL_TZ
+    now = time.time()
+    until = now + max(0.5, min(10.0, float(hours_ahead))) * 3600
+    out: dict[str, Any] = {"airport": airfield_summary(apt)}
+    for d in ("departures", "arrivals"):
+        if direction not in (d, "both"):
+            continue
+        rows = [board_row(f, d, tz) for f in data.get(d) or []]
+        rows = sorted((r for r in rows if r["_sched"] <= until), key=lambda r: r["_sched"])
+        delays = [r["delay_min"] for r in rows if r["delay_min"] is not None and r["_sched"] <= now + 3600]
+        for r in rows:
+            r.pop("_sched")
+        out[d] = rows[: max(1, min(60, int(limit)))]
+        out[f"{d}_summary"] = {
+            "flights": len(rows),
+            "canceled": sum(1 for r in rows if str(r["status"] or "").lower().startswith("cancel")),
+            "late_15_plus": sum(1 for x in delays if x >= 15),
+            "avg_delay_min_now": round(sum(delays) / len(delays)) if delays else None,
+        }
+    out["source"] = "AeroDataBox (aerodatabox.com)"
+    return out
+
+
 # --------------------------------------------------------------------------- trains (Transitous)
 # Transitous (transitous.org) is a community-run, MOTIS-based journey planner
 # over open timetables from across Europe, including the ŽSR GTFS feed. Free
