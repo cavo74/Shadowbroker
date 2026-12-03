@@ -500,18 +500,21 @@ def departures(
     cos = math.cos(math.radians(lat))
     out: list[dict[str, Any]] = []
     for key, feed in list(_feeds.items()):
-        near = set()
+        near, named = set(), set()
         for i, (slat, slon) in enumerate(zip(feed.lats, feed.lons)):
-            if abs(slat - lat) > 0.0015:
+            if abs(slat - lat) > 0.004:
                 continue
             d = math.hypot((slat - lat) * 111_320, (slon - lng) * 111_320 * cos)
-            if d <= 120:
+            if d > 400:
+                continue
+            # Feeds and OSM place a stop's platforms apart: a stop of the same name counts up to 400 m away.
+            if want and "".join(c for c in feed.names[i].lower() if c.isalnum()).endswith(want[-12:]):
+                named.add(i)
+            elif d <= 120:
                 near.add(i)
+        near = named or near
         if not near:
             continue
-        if want:
-            named = {i for i in near if "".join(c for c in feed.names[i].lower() if c.isalnum()).endswith(want[-12:])}
-            near = named or near
         for trip in feed.trips:
             if trip.first_dep > t_to or trip.last_arr < t_from:
                 continue

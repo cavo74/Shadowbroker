@@ -144,3 +144,9 @@ def test_departures_whole_day_and_longer_window(feed):
     # From 05:00 a 3-hour window reaches it, a 90-minute one does not.
     assert bt.departures(48.146, 17.108, now=_at(2, 5, 0)) == []
     assert [d["time"] for d in bt.departures(48.146, 17.108, now=_at(2, 5, 0), window_min=180)] == ["07:31"]
+
+
+def test_departures_match_same_named_stop_further_away(feed):
+    # OSM puts the stop ~220 m from the feed's platform: the name still finds it, a bare point does not.
+    assert bt.departures(48.148, 17.108, now=_at(2, 7, 0)) == []
+    assert [d["time"] for d in bt.departures(48.148, 17.108, "Poštová", now=_at(2, 7, 0))] == ["07:31"]
