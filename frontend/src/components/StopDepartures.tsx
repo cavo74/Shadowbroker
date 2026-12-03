@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { useTx } from '@/i18n';
 import { API_BASE } from '@/lib/api';
 import { transitColor } from '@/components/map/geoJSONBuilders';
+import StopTimetable from '@/components/StopTimetable';
 
 type Departure = { time: string; in_min: number; line: string; kind: string; headsign: string; operator: string };
 export type StopLine = { ref: string; mode: string; network: string; colour: string; to: string[]; route_ids: number[] };
@@ -80,6 +81,7 @@ export default function StopDepartures({ lat, lng, name, onShowRoute }: {
   return (
     <>
       <Departures lat={lat} lng={lng} name={name} />
+      <StopTimetable lat={lat} lng={lng} name={name} />
       <StopLines lat={lat} lng={lng} onShowRoute={onShowRoute} />
     </>
   );

@@ -134,3 +134,13 @@ def test_transit_payload_filters_by_layer():
     assert _transit_payload(d, {"sk_buses": True}) == [{"id": 2, "category": "regional"}]
     assert len(_transit_payload(d, {"ba_transit": True, "sk_buses": True})) == 2
     assert _transit_payload(d, {}) == []
+
+
+def test_departures_whole_day_and_longer_window(feed):
+    # At 10:00 the 07:31 tram is gone from the next-90-min view but listed (past) for the whole day.
+    assert bt.departures(48.146, 17.108, "Poštová", now=_at(2, 10, 0)) == []
+    day = bt.departures(48.146, 17.108, "Poštová", now=_at(2, 10, 0), whole_day=True)
+    assert [(d["time"], d["line"], d["past"]) for d in day] == [("07:31", "1", True)]
+    # From 05:00 a 3-hour window reaches it, a 90-minute one does not.
+    assert bt.departures(48.146, 17.108, now=_at(2, 5, 0)) == []
+    assert [d["time"] for d in bt.departures(48.146, 17.108, now=_at(2, 5, 0), window_min=180)] == ["07:31"]

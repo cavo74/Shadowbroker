@@ -276,6 +276,50 @@ def _use(data: dict[str, Any], loaded_at: float) -> None:
     )
 
 
+def _words_match(words: list[str], name: str) -> bool:
+    """Every query word starts a word of the name, or an abbreviated name word starts it."""
+    have = [norm(w) for w in re.split(r"[\s,.]+", name) if norm(w)]
+    return all(any(h.startswith(w) or (len(h) >= 3 and w.startswith(h)) for h in have) for w in words)
+
+
+def find_stops(query: str, town: str = "", limit: int = 8) -> list[dict[str, Any]]:
+    """OSM stops whose name matches ``query`` (accents and case ignored), exact names first;
+    with ``town`` only stops within 10 km of that place. Platforms of one stop are merged."""
+    if _index["display"] is None:
+        get_index()
+    display, index = _index["display"], _index["stops"]
+    want = norm(query)
+    if not display or not want:
+        return []
+    centres = index.places.get(norm(town), []) if (town and index) else []
+    if town and not centres:
+        return []
+    words = [norm(w) for w in re.split(r"[\s,.]+", query) if norm(w)]
+    hits: list[tuple[int, float, list[Any]]] = []
+    for row in display["stops"]:
+        key = norm(row[0])
+        tail = norm(row[0].split(",", 1)[1]) if "," in row[0] else key
+        if want in key:
+            rank = 0 if want in (key, tail) else 1
+        elif words and _words_match(words, row[0]):
+            rank = 2  # "Hodžovo námestie" finds "Hodžovo nám."
+        else:
+            continue
+        dist = min((_km(row[1], row[2], *c) for c in centres), default=0.0)
+        if centres and dist > 10:
+            continue
+        hits.append((rank, dist, row))
+    hits.sort(key=lambda h: (h[0], h[1], h[2][0]))
+    out: list[dict[str, Any]] = []
+    for _rank, _dist, (name, lat, lon) in hits:
+        if any(o["name"] == name and _km(lat, lon, o["lat"], o["lng"]) < 0.3 for o in out):
+            continue
+        out.append({"name": name, "lat": lat, "lng": lon})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def nearest_names(lat: float, lon: float, stop_km: float = 0.4, place_km: float = 3.0) -> dict[str, Any]:
     """The closest OSM stop (within ``stop_km``) and place (within ``place_km``) to a point."""
     if _index["display"] is None:

@@ -1197,6 +1197,22 @@ async def energy_availability(
     return await asyncio.to_thread(charger_availability, lat, lng, operator)
 
 
+@router.get("/api/airports/board")
+@limiter.limit("30/minute")
+async def airport_board(
+    request: Request,  # noqa: ARG001
+    icao: str = Query(..., min_length=4, max_length=4, pattern=r"^[A-Za-z0-9]{4}$"),
+    hours: float = Query(4, gt=0, le=10),
+):
+    """Departures and arrivals with delays (AeroDataBox, cached 15 min, fetched on request)."""
+    from services.fetchers.airport_boards import BoardError, board
+
+    try:
+        return await asyncio.to_thread(board, icao, hours)
+    except BoardError as e:
+        return JSONResponse({"detail": str(e)}, status_code=503)
+
+
 @router.post("/api/owntracks")
 @limiter.limit("300/minute")
 async def owntracks_post(request: Request):
@@ -1288,6 +1304,20 @@ async def transit_stops(
     return await asyncio.to_thread(in_bbox, s, w, n, e, stops)
 
 
+@router.get("/api/transit/stops/search")
+@limiter.limit("60/minute")
+async def transit_stop_search(
+    request: Request,  # noqa: ARG001
+    q: str = Query(..., min_length=2, max_length=80),
+    town: str = Query("", max_length=80),
+    limit: int = Query(8, ge=1, le=30),
+):
+    """Bus/tram stops by name (OpenStreetMap), optionally within a town."""
+    from services.fetchers.sk_bus_stops import find_stops
+
+    return {"stops": await asyncio.to_thread(find_stops, q, town, limit)}
+
+
 @router.get("/api/transit/departures")
 @limiter.limit("60/minute")
 async def transit_departures(
@@ -1295,12 +1325,17 @@ async def transit_departures(
     lat: float = Query(..., ge=47.0, le=50.5),
     lng: float = Query(..., ge=16.0, le=23.5),
     name: str = Query("", max_length=120),
+    window: int = Query(90, ge=15, le=1440),
+    day: bool = Query(False),
+    limit: int = Query(12, ge=1, le=600),
 ):
-    """Next timetable departures at a stop from the loaded bus/tram feeds."""
+    """Timetable departures at a stop from the loaded bus/tram feeds: the next ``window``
+    minutes, or with ``day`` the whole of today's service."""
     from services.fetchers.ba_transit import departures, ensure_feeds_loaded
 
     complete = ensure_feeds_loaded()
-    return {"departures": await asyncio.to_thread(departures, lat, lng, name), "loading": not complete}
+    deps = await asyncio.to_thread(departures, lat, lng, name, limit, None, window, day)
+    return {"departures": deps, "loading": not complete}
 
 
 @router.get("/api/transit/lines")

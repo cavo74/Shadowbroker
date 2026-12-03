@@ -479,12 +479,23 @@ def ensure_feeds_loaded() -> bool:
     return False
 
 
-def departures(lat: float, lng: float, name: str = "", limit: int = 12, now: datetime | None = None) -> list[dict[str, Any]]:
-    """Next departures (timetable, next 90 minutes) from loaded feeds at stops within
-    ~120 m of a point, preferring stops whose name ends like ``name``."""
+def departures(
+    lat: float,
+    lng: float,
+    name: str = "",
+    limit: int = 12,
+    now: datetime | None = None,
+    window_min: int = 90,
+    whole_day: bool = False,
+) -> list[dict[str, Any]]:
+    """Departures (timetable) from loaded feeds at stops within ~120 m of a point,
+    preferring stops whose name ends like ``name``: the next ``window_min`` minutes, or
+    with ``whole_day`` today's whole service day (past ones marked ``past``)."""
     now = (now or datetime.now(TZ)).astimezone(TZ)
     today = now.date()
     t_now = int((now - datetime(today.year, today.month, today.day, tzinfo=TZ)).total_seconds())
+    t_from = 0 if whole_day else t_now - 60
+    t_to = 30 * 3600 if whole_day else t_now + max(1, window_min) * 60
     want = "".join(c for c in name.lower() if c.isalnum())
     cos = math.cos(math.radians(lat))
     out: list[dict[str, Any]] = []
@@ -502,25 +513,27 @@ def departures(lat: float, lng: float, name: str = "", limit: int = 12, now: dat
             named = {i for i in near if "".join(c for c in feed.names[i].lower() if c.isalnum()).endswith(want[-12:])}
             near = named or near
         for trip in feed.trips:
-            if trip.first_dep > t_now + 5400 or trip.last_arr < t_now:
+            if trip.first_dep > t_to or trip.last_arr < t_from:
                 continue
             times = trip.times
             for j in range(0, len(times) - 3, 3):  # not the last stop: nothing departs there
-                if times[j] in near and t_now - 60 <= times[j + 2] <= t_now + 5400:
+                if times[j] in near and t_from <= times[j + 2] <= t_to:
                     if feed.runs_on(trip.service_id, today):
                         out.append({
                             "time": _hhmm(times[j + 2]),
                             "in_min": max(0, (times[j + 2] - t_now) // 60),
+                            "past": times[j + 2] < t_now - 60,
+                            "_t": times[j + 2],
                             "line": trip.line,
                             "kind": trip.kind,
                             "headsign": trip.headsign,
                             "operator": trip.agency or feed.label,
                         })
                     break
-    out.sort(key=lambda d: (d["in_min"], d["line"]))
+    out.sort(key=lambda d: (d["_t"], d["line"]))
     seen, uniq = set(), []
     for d in out:
-        k = (d["time"], d["line"], d["headsign"])
+        k = (d.pop("_t"), d["line"], d["headsign"])
         if k not in seen:
             seen.add(k)
             uniq.append(d)

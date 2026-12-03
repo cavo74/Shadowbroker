@@ -788,79 +788,9 @@ async def airport_traffic(
 
 
 # --------------------------------------------------------------------------- airport boards (AeroDataBox)
-# Departure/arrival boards with delays from AeroDataBox via RapidAPI. The free
-# Basic plan has 400 API units a month (a board costs 2), so boards are cached
-# and only fetched when asked. Attribution to AeroDataBox is required.
-
-AERODATABOX_KEY = os.environ.get("AERODATABOX_RAPIDAPI_KEY", "").strip()
-AERODATABOX_URL = "https://aerodatabox.p.rapidapi.com"
-BOARD_TTL = 15 * 60
-_boards: dict[str, tuple[float, dict[str, Any]]] = {}
-_boards_lock = asyncio.Lock()
-
-
-def _adb_time(movement: dict[str, Any], key: str) -> datetime | None:
-    raw = ((movement.get(key) or {}).get("utc") or "").strip()
-    if not raw:
-        return None
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-def board_row(flight: dict[str, Any], direction: str, tz: ZoneInfo) -> dict[str, Any]:
-    """One board line: the other airport, scheduled and expected local times and the delay."""
-    here = flight.get("departure" if direction == "departures" else "arrival") or {}
-    there = flight.get("arrival" if direction == "departures" else "departure") or {}
-    other = there.get("airport") or {}
-    scheduled = _adb_time(here, "scheduledTime")
-    expected = _adb_time(here, "runwayTime") or _adb_time(here, "revisedTime")
-    delay = round((expected - scheduled).total_seconds() / 60) if scheduled and expected else None
-    airline = flight.get("airline") or {}
-    aircraft = flight.get("aircraft") or {}
-    return {
-        "flight": flight.get("number"),
-        "airline": airline.get("name"),
-        "to" if direction == "departures" else "from": other.get("name") or other.get("municipalityName"),
-        "airport_code": other.get("iata") or other.get("icao"),
-        "scheduled": scheduled.astimezone(tz).strftime("%H:%M") if scheduled else None,
-        "expected": expected.astimezone(tz).strftime("%H:%M") if expected else None,
-        "delay_min": delay,
-        "status": flight.get("status"),
-        "terminal": here.get("terminal"),
-        "gate": here.get("gate"),
-        "aircraft": aircraft.get("model"),
-        "registration": aircraft.get("reg"),
-        "_sched": scheduled.timestamp() if scheduled else 0,
-    }
-
-
-async def fetch_board(icao: str) -> dict[str, Any]:
-    """The airport's flights from 1.5 h ago to 10.5 h ahead (one call, cached 15 min)."""
-    async with _boards_lock:
-        hit = _boards.get(icao)
-        if hit and time.time() - hit[0] < BOARD_TTL:
-            return hit[1]
-        resp = await http.get(
-            f"{AERODATABOX_URL}/flights/airports/icao/{icao}",
-            params={
-                "offsetMinutes": -90, "durationMinutes": 720, "withLeg": "true", "direction": "Both",
-                "withCancelled": "true", "withCodeshared": "false", "withCargo": "false",
-                "withPrivate": "true", "withLocation": "false",
-            },
-            headers={"X-RapidAPI-Key": AERODATABOX_KEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com"},
-            timeout=30,
-        )
-        if resp.status_code == 204:
-            data: dict[str, Any] = {}
-        elif resp.status_code == 429:
-            raise RuntimeError("AeroDataBox monthly quota or rate limit reached")
-        else:
-            resp.raise_for_status()
-            data = resp.json()
-        _boards[icao] = (time.time(), data)
-        return data
+# Departure/arrival boards with delays. The backend fetches them from AeroDataBox
+# (RapidAPI, free plan: 400 units a month, a board costs 2) and caches them for
+# 15 minutes, shared with the map's airport popup. Attribution is required.
 
 
 @server.tool(annotations=READ_ONLY)
@@ -875,39 +805,29 @@ async def airport_board(
     airport: ICAO, IATA or name ("LZIB", "BTS", "Košice", "Vienna"). Covers airports
     with scheduled traffic; small airfields usually have no board. Shows flights from
     90 minutes ago up to ``hours_ahead`` (max 10). Each flight: flight number, airline,
-    destination/origin, scheduled and expected local time, delay_min (positive = late),
-    status (Expected, Departed, Arrived, Delayed, Canceled...), terminal, gate, aircraft.
-    The board is cached for 15 minutes. Data: AeroDataBox (cite it when you show it).
+    place (destination or origin), scheduled and expected local time, delay_min
+    (positive = late), status (Expected, Departed, Arrived, Delayed, Canceled...),
+    terminal, gate, aircraft. Cached for 15 minutes. Data: AeroDataBox (cite it).
     """
-    if not AERODATABOX_KEY:
-        return {"error": "Airport boards are not configured (AERODATABOX_RAPIDAPI_KEY missing)."}
     items = await load_airfields()
-    candidates = [a for a in match_airfields(items, airport) if str(a.get("icao") or a.get("ident") or "").strip()]
+    candidates = [a for a in match_airfields(items, airport) if str(a.get("icao") or "").strip()]
     if not candidates:
         return {"airport": airport, "found": False, "note": "No airport with an ICAO code matches that."}
     apt = candidates[0]
-    icao = str(apt.get("icao") or apt.get("ident")).upper()
-    data = await fetch_board(icao)
-    tz = LOCAL_TZ
-    now = time.time()
-    until = now + max(0.5, min(10.0, float(hours_ahead))) * 3600
+    resp = await http.get(
+        f"{BACKEND_URL}/api/airports/board",
+        params={"icao": str(apt["icao"]).upper(), "hours": max(0.5, min(10.0, float(hours_ahead)))},
+        timeout=40,
+    )
+    data = resp.json()
+    if resp.status_code != 200:
+        return {"airport": airfield_summary(apt), "error": data.get("detail") or f"HTTP {resp.status_code}"}
     out: dict[str, Any] = {"airport": airfield_summary(apt)}
     for d in ("departures", "arrivals"):
-        if direction not in (d, "both"):
-            continue
-        rows = [board_row(f, d, tz) for f in data.get(d) or []]
-        rows = sorted((r for r in rows if r["_sched"] <= until), key=lambda r: r["_sched"])
-        delays = [r["delay_min"] for r in rows if r["delay_min"] is not None and r["_sched"] <= now + 3600]
-        for r in rows:
-            r.pop("_sched")
-        out[d] = rows[: max(1, min(60, int(limit)))]
-        out[f"{d}_summary"] = {
-            "flights": len(rows),
-            "canceled": sum(1 for r in rows if str(r["status"] or "").lower().startswith("cancel")),
-            "late_15_plus": sum(1 for x in delays if x >= 15),
-            "avg_delay_min_now": round(sum(delays) / len(delays)) if delays else None,
-        }
-    out["source"] = "AeroDataBox (aerodatabox.com)"
+        if direction in (d, "both"):
+            out[d] = [{k: v for k, v in r.items() if k != "ts"} for r in data.get(d) or []][: max(1, min(60, int(limit)))]
+            out[f"{d}_summary"] = data.get(f"{d}_summary")
+    out["source"] = data.get("source")
     return out
 
 
@@ -1034,6 +954,51 @@ async def bus_departures(station: str, when: str = "", limit: int = 10) -> dict[
     and Bratislava region; many local Slovak regional buses have no open timetable.
     """
     return await stop_departures(station, when, limit, BUS_MODES)
+
+
+@server.tool(annotations=READ_ONLY)
+async def city_stop_departures(
+    stop: str,
+    town: str = "",
+    hours: float = 1.5,
+    whole_day: bool = False,
+    limit: int = 40,
+) -> dict[str, Any]:
+    """Timetable departures at a city transport / bus stop from ShadowBroker's own timetables.
+
+    Covers MHD Bratislava (DPB), Prešov (DPMP), Nitra (Transdev) and regional buses
+    (IDS BK, ARRIVA, SAD... from the national timetables). stop: stop name as on the
+    sign ("CENTRUM, Mlyny", "Hodžovo nám.", "Palárikova"); town narrows it ("Nitra").
+    hours: how far ahead (max 24), or whole_day for today's full timetable (past
+    departures marked past). Each departure: time, in_min, line, kind (bus/tram/
+    trolleybus), headsign, operator. Timetable times only, not live positions. Use
+    bus_departures for long-distance coaches outside these feeds.
+    """
+    found = await http.get(f"{BACKEND_URL}/api/transit/stops/search",
+                           params={"q": stop[:80], "town": town[:80], "limit": 5}, timeout=30)
+    stops = (found.json().get("stops") or []) if found.status_code == 200 else []
+    if not stops:
+        return {"stop": stop, "found": False, "note": "No stop with that name" + (f" in {town}" if town else "") + "."}
+    s = stops[0]
+    window = max(15, min(1440, round(float(hours) * 60)))
+    resp = await http.get(
+        f"{BACKEND_URL}/api/transit/departures",
+        params={"lat": s["lat"], "lng": s["lng"], "name": s["name"], "window": window,
+                "day": "true" if whole_day else "false", "limit": max(1, min(300, int(limit)))},
+        timeout=60,
+    )
+    data = resp.json() if resp.status_code == 200 else {}
+    out: dict[str, Any] = {
+        "stop": s["name"],
+        "lat": s["lat"],
+        "lon": s["lng"],
+        "departures": data.get("departures") or [],
+        "other_matches": [x["name"] for x in stops[1:]],
+        "source": "ShadowBroker timetables (DPB, DPMP, Transdev Nitra, CIS/transiq GTFS)",
+    }
+    if data.get("loading"):
+        out["note"] = "Timetables are still loading after a restart (a few minutes); the list may be incomplete."
+    return out
 
 
 @server.tool(annotations=READ_ONLY)

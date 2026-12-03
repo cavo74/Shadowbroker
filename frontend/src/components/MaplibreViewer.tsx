@@ -218,6 +218,7 @@ import { useBusStops } from '@/components/map/hooks/useBusStops';
 import StopDepartures from '@/components/StopDepartures';
 import { useStopRoute } from '@/components/map/hooks/useStopRoute';
 import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
+import AirportBoard from '@/components/AirportBoard';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -6227,6 +6228,7 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">
                     {tx('Scheduled flights:')} <span className="text-white">{apt.scheduled_service ? tx('yes') : tx('no')}</span>
                   </div>
+                  {apt.icao && apt.scheduled_service && <AirportBoard key={apt.icao} icao={apt.icao} name={apt.name} />}
                   {apt.wikipedia && (
                     <div className="map-popup-row">
                       <a href={apt.wikipedia} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
