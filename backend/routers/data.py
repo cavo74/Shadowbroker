@@ -1327,7 +1327,7 @@ async def transit_departures(
     name: str = Query("", max_length=120),
     window: int = Query(90, ge=15, le=1440),
     day: bool = Query(False),
-    limit: int = Query(12, ge=1, le=600),
+    limit: int = Query(12, ge=1, le=3000),
 ):
     """Timetable departures at a stop from the loaded bus/tram feeds: the next ``window``
     minutes, or with ``day`` the whole of today's service."""

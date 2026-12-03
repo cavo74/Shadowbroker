@@ -37,7 +37,7 @@ function TimetableModal({ lat, lng, name, onClose }: { lat: number; lng: number;
     setError('');
     const q = new URLSearchParams({
       lat: lat.toFixed(6), lng: lng.toFixed(6), name,
-      window: range === '3h' ? '180' : '90', day: range === 'day' ? 'true' : 'false', limit: '600',
+      window: range === '3h' ? '180' : '90', day: range === 'day' ? 'true' : 'false', limit: '3000',
     });
     fetch(`${API_BASE}/api/transit/departures?${q}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
