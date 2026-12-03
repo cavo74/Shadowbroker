@@ -69,10 +69,11 @@ REFRESH_TTL = 90 * 86400
 CODE_TTL = 300
 PENDING_TTL = 600
 
-# Only Claude's OAuth callbacks and loopback redirects (Claude Code) may register.
+# Only the OAuth callbacks of Claude and ChatGPT and loopback redirects (Claude Code, Codex) may register.
 ALLOWED_REDIRECT_PREFIXES = (
     "https://claude.ai/api/mcp/auth_callback",
     "https://claude.com/api/mcp/auth_callback",
+    "https://chatgpt.com/connector_platform_oauth_redirect",
 )
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 
@@ -127,7 +128,10 @@ class ShadowBrokerOAuth:
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         uris = [str(u) for u in (client_info.redirect_uris or [])]
         if not uris or not all(redirect_allowed(u) for u in uris):
-            raise RegistrationError("invalid_redirect_uri", "Only Claude callbacks and loopback redirects are accepted")
+            log.warning("registration refused for %r: redirect_uris %s", client_info.client_name, uris)
+            raise RegistrationError(
+                "invalid_redirect_uri", "Only Claude and ChatGPT callbacks and loopback redirects are accepted"
+            )
         with self.store.lock:
             self.store.data["clients"][client_info.client_id] = client_info.model_dump(mode="json")
             self.store.save()
