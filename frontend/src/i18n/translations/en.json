@@ -224,7 +224,11 @@
     "pandora": "My car (Pandora)",
     "skBuses": "Regional & long-distance buses",
     "family": "Family (OwnTracks)",
-    "busStops": "Bus stops & stations"
+    "busStops": "Bus stops & stations",
+    "fireStations": "Fire stations (SK)",
+    "hospitals": "Hospitals (SK)",
+    "pharmacies": "Pharmacies (SK)",
+    "embassies": "Embassies & consulates (SK)"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",

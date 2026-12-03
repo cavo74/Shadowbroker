@@ -642,6 +642,29 @@ export interface SkWeatherDistrict {
   source: string;
 }
 
+/** Fire station, hospital, pharmacy or embassy in Slovakia (OpenStreetMap). */
+export interface PublicService {
+  id: string;
+  kind: 'fire' | 'hospital' | 'pharmacy' | 'embassy';
+  /** fire: professional | volunteer | industrial | other; embassy: embassy | consulate | ... */
+  subtype: string;
+  name: string;
+  operator: string;
+  lat: number;
+  lng: number;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  opening_hours: string;
+  emergency?: boolean | null;
+  beds?: number | null;
+  speciality?: string;
+  brand?: string;
+  country?: string;
+  source: string;
+}
+
 export interface EnergyStation {
   id: string;
   kind: 'fuel' | 'ev';
@@ -1108,6 +1131,10 @@ export interface DashboardData {
   airfields?: Airfield[];
   rail_stations?: RailStation[];
   energy_stations?: EnergyStation[];
+  fire_stations?: PublicService[];
+  hospitals?: PublicService[];
+  pharmacies?: PublicService[];
+  embassies?: PublicService[];
   sk_weather?: SkWeatherDistrict[];
   ba_transit?: TransitVehicle[];
   pandora_vehicles?: PandoraVehicle[];
@@ -1503,6 +1530,10 @@ export interface ActiveLayers {
   airfields: boolean;
   rail_stations: boolean;
   energy_stations: boolean;
+  fire_stations: boolean;
+  hospitals: boolean;
+  pharmacies: boolean;
+  embassies: boolean;
   sk_weather: boolean;
   weather_radar: boolean;
   ba_transit: boolean;

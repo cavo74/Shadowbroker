@@ -224,7 +224,11 @@
     "pandora": "Moje auto (Pandora)",
     "skBuses": "Prímestské a diaľkové autobusy",
     "family": "Rodina (OwnTracks)",
-    "busStops": "Zastávky a autobusové stanice"
+    "busStops": "Zastávky a autobusové stanice",
+    "fireStations": "Hasiči",
+    "hospitals": "Nemocnice",
+    "pharmacies": "Lekárne",
+    "embassies": "Veľvyslanectvá a konzuláty"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1144,6 +1148,28 @@
     "time_yk3lo4": "Čas",
     "line_yjxfv1": "Linka",
     "direction_18h3hi": "Smer",
-    "operator_1hlk29": "Dopravca"
+    "operator_1hlk29": "Dopravca",
+    "fire_and_rescue_service_hazz_v6fi10": "Hasičský a záchranný zbor",
+    "volunteer_fire_brigade_ogrhdp": "Dobrovoľný hasičský zbor",
+    "company_fire_brigade_8l6upc": "Závodný hasičský útvar",
+    "fire_station_rad13h": "Hasičská stanica",
+    "hospital_ri3e21": "Nemocnica",
+    "pharmacy_znir16": "Lekáreň",
+    "embassy_1jnpgux": "Veľvyslanectvo",
+    "consulate_230zgz": "Konzulát",
+    "honorary_consulate_yqyscl": "Honorárny konzulát",
+    "consulate_general_1bkqp9t": "Generálny konzulát",
+    "delegation_hluirl": "Delegácia",
+    "permanent_mission_1a89d8x": "Stála misia",
+    "liaison_office_1uyemcg": "Styčná kancelária",
+    "emergency_department_62v5ua": "Urgentný príjem:",
+    "beds_3kp6al": "Lôžka:",
+    "specialities_10kxota": "Odbornosti:",
+    "phone_1k2inqx": "Telefón:",
+    "e_mail_eg95x0": "E-mail:",
+    "web_yk5t6l": "Web:",
+    "contact_1mod15d": "kontakt",
+    "find_contact_x2osy": "Hľadať kontakt",
+    "no_contact_listed_in_osm_45oyih": "kontakt v OSM chýba"
   }
 }

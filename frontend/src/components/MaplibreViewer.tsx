@@ -110,6 +110,13 @@ import {
   svgBusStation,
   svgEvCharger,
   svgEvFast,
+  svgFireStation,
+  svgFireVolunteer,
+  svgHospital,
+  svgHospitalEr,
+  svgPharmacy,
+  svgEmbassy,
+  makeTrainBadge,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -188,7 +195,7 @@ import {
   WEATHER_ICON_SPECS,
   CT_ICON_SPECS,
 } from '@/components/map/icons/AircraftIcons';
-import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/SatelliteIcons';
+import { makeSatSvg, makeISSSvg } from '@/components/map/icons/SatelliteIcons';
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
@@ -219,6 +226,7 @@ import StopDepartures from '@/components/StopDepartures';
 import { useStopRoute } from '@/components/map/hooks/useStopRoute';
 import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
 import AirportBoard from '@/components/AirportBoard';
+import PublicServiceDetails, { PUBLIC_SERVICE_COLORS } from '@/components/PublicServiceDetails';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -234,6 +242,7 @@ import {
   telegramClusterNearNewsAlert,
   telegramMapPinCoords,
   buildFamilyGeoJSON,
+  buildPublicServicesGeoJSON,
   FAMILY_STALE_S,
 } from '@/components/map/geoJSONBuilders';
 
@@ -402,6 +411,10 @@ const MAP_EXTRA_DATA_KEYS = [
   'ba_transit',
   'pandora_vehicles',
   'family_members',
+  'fire_stations',
+  'hospitals',
+  'pharmacies',
+  'embassies',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -626,6 +639,17 @@ const MaplibreViewer = ({
   const busStopsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stops, 'bus_stop'), [busStops.stops]);
   const stopRoute = useStopRoute(
     selectedEntity?.type === 'bus_stop' || selectedEntity?.type === 'bus_station' ? String(selectedEntity.id) : '',
+  );
+  const publicServicesGeoJSON = useMemo(
+    () =>
+      buildPublicServicesGeoJSON(
+        activeLayers.fire_stations ? data?.fire_stations : undefined,
+        activeLayers.hospitals ? data?.hospitals : undefined,
+        activeLayers.pharmacies ? data?.pharmacies : undefined,
+        activeLayers.embassies ? data?.embassies : undefined,
+      ),
+    [activeLayers.fire_stations, activeLayers.hospitals, activeLayers.pharmacies, activeLayers.embassies,
+      data?.fire_stations, data?.hospitals, data?.pharmacies, data?.embassies],
   );
   const familyGeoJSON = useMemo(
     () => (activeLayers.family ? buildFamilyGeoJSON(data?.family_members) : null),
@@ -1207,6 +1231,12 @@ const MaplibreViewer = ({
       loadImg('svgBusStation', svgBusStation);
       loadImg('svgEvCharger', svgEvCharger);
       loadImg('svgEvFast', svgEvFast);
+      loadImg('svgFireStation', svgFireStation);
+      loadImg('svgFireVolunteer', svgFireVolunteer);
+      loadImg('svgHospital', svgHospital);
+      loadImg('svgHospitalEr', svgHospitalEr);
+      loadImg('svgPharmacy', svgPharmacy);
+      loadImg('svgEmbassy', svgEmbassy);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1273,8 +1303,8 @@ const MaplibreViewer = ({
       // ISS special icon (larger, with built-in halo ring)
       loadImg('sat-iss', makeISSSvg());
       // Train icons
-      loadImg('train-amtrak', makeTrainSvg('#ffffff'));
-      loadImg('train-fin', makeTrainSvg('#ffffff'));
+      loadImg('train-amtrak', makeTrainBadge('#f97316'));
+      loadImg('train-fin', makeTrainBadge('#38bdf8'));
       // Military base icons (square with X or circle)
       for (const spec of MILBASE_ICON_SPECS) {
         loadImg(
@@ -2055,6 +2085,8 @@ const MaplibreViewer = ({
     busStopsGeoJSON && 'bus-stops-layer',
     pandoraGeoJSON && 'pandora-layer',
     familyGeoJSON && 'family-layer',
+    publicServicesGeoJSON && 'public-services-layer',
+    publicServicesGeoJSON && 'public-services-minor',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -2156,6 +2188,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
   useImperativeSource(mapForHook, 'family-source', familyGeoJSON, 30);
+  useImperativeSource(mapForHook, 'public-services-source', publicServicesGeoJSON, 120);
   useImperativeSource(mapForHook, 'family-track-source', familyTrack, 0);
   useImperativeSource(mapForHook, 'bus-stations-source', busStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'bus-stops-source', busStopsGeoJSON, 120);
@@ -4944,7 +4977,7 @@ const MaplibreViewer = ({
             type="symbol"
             layout={{
               'icon-image': ['get', 'iconId'],
-              'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 4, 0.5, 8, 0.8, 12, 1.0],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 5, 0.4, 8, 0.6, 12, 0.85],
               'icon-allow-overlap': true,
             }}
           />
@@ -5283,6 +5316,48 @@ const MaplibreViewer = ({
               'text-optional': true,
             }}
             paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Fire stations, hospitals, pharmacies, embassies (OpenStreetMap); volunteer brigades and pharmacies from zoom 11 */}
+        <Source id="public-services-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="public-services-minor"
+            type="symbol"
+            minzoom={11}
+            filter={['==', ['get', 'minor'], 1]}
+            layout={{
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.4, 15, 0.6],
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e5e7eb', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+          <Layer
+            id="public-services-layer"
+            type="symbol"
+            minzoom={6}
+            filter={['==', ['get', 'minor'], 0]}
+            layout={{
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 11, 0.55, 15, 0.7],
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#f1f5f9', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
           />
         </Source>
 
@@ -6176,6 +6251,37 @@ const MaplibreViewer = ({
           })()}
 
         {/* Airfield popup */}
+        {selectedEntity?.type === 'public_service' &&
+          (() => {
+            const all = [
+              ...(data?.fire_stations || []), ...(data?.hospitals || []),
+              ...(data?.pharmacies || []), ...(data?.embassies || []),
+            ];
+            const ps = all.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!ps) return null;
+            const color = PUBLIC_SERVICE_COLORS[ps.kind] || '#e5e7eb';
+            return (
+              <Popup
+                longitude={ps.lng}
+                latitude={ps.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 220, maxWidth: 320 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>{ps.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <PublicServiceDetails s={ps} />
+                </div>
+              </Popup>
+            );
+          })()}
+
         {selectedEntity?.type === 'airfield' &&
           (() => {
             const apt = data?.airfields?.find((a) => sameEntityId(a.id, selectedEntity.id));

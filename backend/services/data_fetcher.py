@@ -93,6 +93,7 @@ from services.fetchers.prediction_markets import fetch_prediction_markets  # noq
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
+from services.fetchers.sk_public_services import fetch_public_services  # noqa: F401
 from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
@@ -963,6 +964,17 @@ def start_scheduler():
         hours=24,
         next_run_time=datetime.utcnow() + timedelta(seconds=150),
         id="energy_stations",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Fire stations, hospitals, pharmacies, embassies in Slovakia (OSM) — weekly cache, daily check; also read by MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_public_services, "fetch_public_services"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=210),
+        id="public_services",
         max_instances=1,
         misfire_grace_time=3600,
     )

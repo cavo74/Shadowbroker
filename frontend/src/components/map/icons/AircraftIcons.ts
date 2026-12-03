@@ -712,3 +712,35 @@ export const svgCar = mapBadge(
 export const svgBusStation = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><rect x="9.5" y="7" width="13" height="14.5" rx="2.4" fill="#ffffff"/><rect x="11.1" y="9" width="9.8" height="5.8" rx="1" fill="#1e3a8a"/><circle cx="12.6" cy="18.2" r="1.2" fill="#1e3a8a"/><circle cx="19.4" cy="18.2" r="1.2" fill="#1e3a8a"/><rect x="7" y="23.5" width="18" height="2.2" rx="1.1" fill="#ffffff"/>',
 );
+
+// Fire stations, hospitals, pharmacies and embassies (OpenStreetMap).
+const FLAME = 'M16 6 C17.5 10 22 12 22 18 C22 22 19.3 25 16 25 C12.7 25 10 22 10 18 C10 15.5 11.5 13.6 12.8 12.4 C12.8 15 14 16.4 15.2 16.8 C14.6 13 15.2 9 16 6 Z';
+export const svgFireStation = mapBadge(
+  `<rect x="3" y="3" width="26" height="26" rx="6" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/><path d="${FLAME}" fill="#fb923c"/><path d="M16 15 C17 17 19 18 19 20.5 C19 22.4 17.7 23.6 16 23.6 C14.3 23.6 13 22.4 13 20.5 C13 19 14.2 18 15 17.2 C15.3 18.5 16 19 16.5 19 C16 17.5 15.8 16.3 16 15 Z" fill="#fde047"/>`,
+);
+export const svgFireVolunteer = mapBadge(
+  `<rect x="3" y="3" width="26" height="26" rx="6" fill="#1f2937" stroke="#f97316" stroke-width="2"/><path d="${FLAME}" fill="#f97316"/>`,
+);
+export const svgHospital = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#bfdbfe" stroke-width="2"/><path d="M10.5 8.5 V23.5 M21.5 8.5 V23.5 M10.5 16 H21.5" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>',
+);
+export const svgHospitalEr = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#ef4444" stroke-width="3"/><path d="M10.5 8.5 V23.5 M21.5 8.5 V23.5 M10.5 16 H21.5" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>',
+);
+export const svgPharmacy = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/><path d="M13.2 8 H18.8 V13.2 H24 V18.8 H18.8 V24 H13.2 V18.8 H8 V13.2 H13.2 Z" fill="#16a34a"/>',
+);
+export const svgEmbassy = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#3b0764" stroke="#c084fc" stroke-width="2"/><path d="M10 7 V25" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/><path d="M11 8 C14 6.5 16.5 9.5 19.5 8.2 C21 7.6 22 7.5 23 8 V16.5 C22 16 21 16.1 19.5 16.7 C16.5 18 14 15 11 16.5 Z" fill="#c084fc"/>',
+);
+
+// Moving train: front view of a modern unit in a round badge (ring colour per source).
+export const makeTrainBadge = (ring: string) =>
+  mapBadge(
+    `<circle cx="16" cy="16" r="14" fill="#0b1220" stroke="${ring}" stroke-width="2.5"/>` +
+      '<path d="M10.5 7.5 Q16 5.8 21.5 7.5 Q23.2 8.2 23.2 10 V20.2 Q23.2 22.6 20.8 22.6 H11.2 Q8.8 22.6 8.8 20.2 V10 Q8.8 8.2 10.5 7.5 Z" fill="#f8fafc"/>' +
+      `<rect x="10.6" y="9.6" width="10.8" height="5.6" rx="1.3" fill="${ring}"/>` +
+      '<circle cx="12.4" cy="19.2" r="1.25" fill="#fde047"/><circle cx="19.6" cy="19.2" r="1.25" fill="#fde047"/>' +
+      '<rect x="14.2" y="17.6" width="3.6" height="1.4" rx="0.7" fill="#94a3b8"/>' +
+      '<path d="M11.6 22.6 L9.4 26 M20.4 22.6 L22.6 26" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round"/>',
+  );

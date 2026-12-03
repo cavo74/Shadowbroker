@@ -1058,6 +1058,147 @@ async def train_connections(
 
 # --------------------------------------------------------------------------- fuel and charging
 
+# --------------------------------------------------------------------------- fire stations, hospitals, pharmacies, embassies
+PUBLIC_SERVICE_LAYERS = {"fire_station": "fire_stations", "hospital": "hospitals", "pharmacy": "pharmacies",
+                         "embassy": "embassies"}
+_PS_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+_OH_DAYS = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+_OH_RULE = re.compile(r"^\s*(?:(?P<days>[A-Za-z]{2}(?:\s*[-,]\s*[A-Za-z]{2})*)\s+)?(?P<times>off|closed|\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)\s*$", re.I)
+
+
+def open_now(hours: str, now: datetime) -> bool | None:
+    """Whether simple OSM opening_hours ("Mo-Fr 08:00-18:00; Sa 08:00-12:00", "24/7") say open now.
+    None when the value is missing or too complex (public holidays, months, weeks)."""
+    hours = (hours or "").strip()
+    if not hours:
+        return None
+    if hours == "24/7":
+        return True
+    today, minute = now.weekday(), now.hour * 60 + now.minute
+    state: bool | None = False
+    for rule in hours.split(";"):
+        if not rule.strip() or rule.strip().upper().startswith("PH"):
+            continue  # public-holiday rules: today is treated as an ordinary day
+        m = _OH_RULE.match(rule)
+        if not m:
+            return None
+        days: set[int] = set(range(7)) if not m["days"] else set()
+        for part in (m["days"] or "").split(","):
+            ends = [d.strip().lower() for d in part.split("-")]
+            if not ends[0] or ends == ["ph"]:
+                continue
+            if any(d not in _OH_DAYS for d in ends):
+                return None
+            a, b = _OH_DAYS.index(ends[0]), _OH_DAYS.index(ends[-1])
+            days.update(range(a, b + 1) if a <= b else [*range(a, 7), *range(0, b + 1)])
+        if today not in days:
+            continue
+        if m["times"].lower() in ("off", "closed"):
+            state = False  # later rules override earlier ones for the same day
+            continue
+        state = False
+        for span in m["times"].split(","):
+            start, end = (int(h) * 60 + int(mm) for h, mm in (t.strip().split(":") for t in span.split("-")))
+            if start <= minute < (end if end > start else end + 1440):
+                state = True
+    return state
+
+
+async def load_public_services(kind: str) -> list[dict[str, Any]]:
+    layer = PUBLIC_SERVICE_LAYERS[kind]
+    hit = _PS_CACHE.get(layer)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    data = await sb_command("get_layer_slice", {"layers": [layer]})
+    items = (data.get("layers") or {}).get(layer) or []
+    if items:
+        _PS_CACHE[layer] = (time.time(), items)
+    return items
+
+
+def _fold(text: str) -> str:
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFKD", (text or "").lower()) if c.isalnum() or c == " ")
+
+
+@server.tool(annotations=READ_ONLY)
+async def public_services(
+    kind: Literal["fire_station", "hospital", "pharmacy", "embassy"],
+    lat: float | None = None,
+    lon: float | None = None,
+    query: str = "",
+    country: str = "",
+    radius_km: float = 15,
+    emergency_only: bool = False,
+    open_now_only: bool = False,
+    include_volunteer: bool = True,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Fire stations, hospitals, pharmacies and embassies/consulates in Slovakia (OpenStreetMap), with contacts.
+
+    Give lat/lon for the nearest ones (within radius_km), and/or query to match the name,
+    operator or address ("Dr.Max", "FN Nitra", "Palisády"). country: ISO code of an embassy's
+    country ("DE", "US"). emergency_only: hospitals OSM marks with an emergency department.
+    open_now_only: places whose opening hours say open now (Slovak time; places without parsable
+    hours are left out). include_volunteer=False keeps only professional (HaZZ) and company fire
+    stations. Each result: name, type, operator, address, phone, email, website, opening_hours,
+    open_now (true/false/null), and distance_km when lat/lon is given. Contacts are as complete as
+    OpenStreetMap is (embassies about 40 %).
+    """
+    items = await load_public_services(kind)
+    if not items:
+        return {"count": 0, "results": [], "note": "Data is not loaded yet; try again in a few minutes."}
+    now = datetime.now(LOCAL_TZ)
+    q = _fold(query)
+    want_country = country.strip().upper()[:2]
+    near_point = lat is not None and lon is not None
+    radius = max(0.5, min(400.0, float(radius_km)))
+    rows = []
+    for it in items:
+        if q and not all(w in _fold(" ".join((it.get("name") or "", it.get("operator") or "", it.get("address") or "",
+                                              it.get("brand") or ""))) for w in q.split()):
+            continue
+        if want_country and (it.get("country") or "") != want_country:
+            continue
+        if kind == "hospital" and emergency_only and not it.get("emergency"):
+            continue
+        if kind == "fire_station" and not include_volunteer and it.get("subtype") in ("volunteer", "other"):
+            continue
+        is_open = open_now(it.get("opening_hours") or "", now)
+        if open_now_only and is_open is not True:
+            continue
+        d = haversine_km(lat, lon, it["lat"], it["lng"]) if near_point else None
+        if d is not None and d > radius and not (q or want_country):
+            continue
+        rows.append((d if d is not None else 0.0, it, is_open))
+    rows.sort(key=lambda r: r[0])
+    results = []
+    for d, it, is_open in rows[: max(1, min(50, int(limit)))]:
+        row = {
+            "name": it.get("name"),
+            "type": it.get("subtype"),
+            "operator": it.get("operator") or None,
+            "address": it.get("address") or None,
+            "phone": it.get("phone") or None,
+            "email": it.get("email") or None,
+            "website": it.get("website") or None,
+            "opening_hours": it.get("opening_hours") or None,
+            "open_now": is_open,
+            "lat": it["lat"],
+            "lon": it["lng"],
+        }
+        if kind == "hospital":
+            row.update(emergency=it.get("emergency"), beds=it.get("beds"), speciality=it.get("speciality") or None)
+        if kind == "embassy":
+            row["country"] = it.get("country") or None
+        if near_point:
+            row.update(distance_km=round(d, 1), bearing_deg=round(bearing_deg(lat, lon, it["lat"], it["lng"])))
+        results.append(row)
+    return {"kind": kind, "count": len(rows), "results": results, "local_time": now.strftime("%a %H:%M"),
+            "source": "OpenStreetMap"}
+
+
 EnergyFilter = Literal["petrol", "diesel", "lpg", "cng", "adblue", "electric", "ccs", "type2", "chademo", "tesla"]
 _ENERGY_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
 _CONNECTORS = {"ccs", "type2", "chademo", "tesla"}

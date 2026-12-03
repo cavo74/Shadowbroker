@@ -41,6 +41,7 @@ import type {
   Airfield,
   RailStation,
   EnergyStation,
+  PublicService,
   SkWeatherDistrict,
   TransitVehicle,
   PandoraVehicle,
@@ -2309,3 +2310,37 @@ type GTRiskHeatmapFeatureLike = {
     coordinates?: [number, number];
   };
 };
+
+// ─── Fire stations, hospitals, pharmacies, embassies ──────────────────────
+
+/** Map icon of a public service; volunteer fire brigades and pharmacies are "minor" (shown zoomed in). */
+export function publicServiceIcon(s: Pick<PublicService, 'kind' | 'subtype' | 'emergency'>): { icon: string; minor: boolean; rank: number } {
+  switch (s.kind) {
+    case 'fire':
+      return s.subtype === 'professional'
+        ? { icon: 'svgFireStation', minor: false, rank: 10 }
+        : { icon: 'svgFireVolunteer', minor: s.subtype !== 'industrial', rank: 60 };
+    case 'hospital':
+      return { icon: s.emergency ? 'svgHospitalEr' : 'svgHospital', minor: false, rank: s.emergency ? 5 : 20 };
+    case 'pharmacy':
+      return { icon: 'svgPharmacy', minor: true, rank: 70 };
+    default:
+      return { icon: 'svgEmbassy', minor: false, rank: s.subtype === 'embassy' ? 15 : 30 };
+  }
+}
+
+export function buildPublicServicesGeoJSON(...lists: (PublicService[] | undefined)[]): FC {
+  const items = lists.flatMap((l) => l || []).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+  if (!items.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: items.map((s) => {
+      const { icon, minor, rank } = publicServiceIcon(s);
+      return {
+        type: 'Feature' as const,
+        properties: { id: s.id, type: 'public_service', kind: s.kind, name: s.name, icon, minor: minor ? 1 : 0, rank },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      };
+    }),
+  };
+}
