@@ -1139,7 +1139,8 @@ async def public_services(
 
     Give lat/lon for the nearest ones (within radius_km), and/or query to match the name,
     operator or address ("Dr.Max", "FN Nitra", "Palisády"). country: ISO code of an embassy's
-    country ("DE", "US"). emergency_only: hospitals OSM marks with an emergency department.
+    country ("DE", "US"). emergency_only: leaves out hospitals OSM says have no emergency department
+(emergency true = confirmed, null = not stated in OSM; big hospitals often are not tagged).
     open_now_only: places whose opening hours say open now (Slovak time; places without parsable
     hours are left out). include_volunteer=False keeps only professional (HaZZ) and company fire
     stations. Each result: name, type, operator, address, phone, email, website, opening_hours,
@@ -1161,7 +1162,7 @@ async def public_services(
             continue
         if want_country and (it.get("country") or "") != want_country:
             continue
-        if kind == "hospital" and emergency_only and not it.get("emergency"):
+        if kind == "hospital" and emergency_only and it.get("emergency") is False:
             continue
         if kind == "fire_station" and not include_volunteer and it.get("subtype") in ("volunteer", "other"):
             continue
