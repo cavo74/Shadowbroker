@@ -35,12 +35,47 @@ def test_parse_kinds_types_and_contacts():
 
 def test_fetch_splits_layers(monkeypatch, tmp_path):
     monkeypatch.setattr(ps, "_CACHE_FILE", tmp_path / "c.json")
-    monkeypatch.setattr(ps, "_cache", {"fetched_at": 0.0, "items": []})
+    monkeypatch.setattr(ps, "_cache", {"fetched_at": 0.0, "items": [], "abroad_fetched_at": 0.0, "abroad": []})
     monkeypatch.setattr(ps, "_download", lambda: ps.parse_elements([
         _el(1, amenity="hospital", name="H"), _el(2, amenity="pharmacy", name="P"),
         _el(3, amenity="embassy", embassy="yes", country="AT", name="E"),
     ]))
+    monkeypatch.setattr(ps, "_download_abroad", lambda: [{"id": "osm-node-9", "kind": "embassy", "host": "AT"}])
     ps.fetch_public_services()
     from services.fetchers._store import latest_data
-    assert [len(latest_data[k]) for k in ("fire_stations", "hospitals", "pharmacies", "embassies")] == [0, 1, 1, 1]
+    assert [len(latest_data[k]) for k in ("fire_stations", "hospitals", "pharmacies", "embassies")] == [0, 1, 1, 2]
     assert latest_data["embassies"][0]["subtype"] == "embassy"
+    assert [e["host"] for e in latest_data["embassies"]] == ["SK", "AT"]
+
+
+def test_fetch_keeps_home_layers_when_abroad_query_fails(monkeypatch, tmp_path):
+    monkeypatch.setattr(ps, "_CACHE_FILE", tmp_path / "c.json")
+    monkeypatch.setattr(ps, "_cache", {"fetched_at": 0.0, "items": [], "abroad_fetched_at": 0.0, "abroad": []})
+    monkeypatch.setattr(ps, "_download", lambda: ps.parse_elements([_el(1, amenity="hospital", name="H")]))
+
+    def boom():
+        raise ConnectionError("busy")
+
+    monkeypatch.setattr(ps, "_download_abroad", boom)
+    ps.fetch_public_services()
+    from services.fetchers._store import latest_data
+    assert len(latest_data["hospitals"]) == 1 and latest_data["embassies"] == []
+
+
+def test_parse_abroad_keeps_european_missions_outside_slovakia():
+    def host(iso):
+        return {"type": "host", "tags": {"iso": iso}}
+
+    elements = [
+        _el(1, office="diplomatic", diplomatic="embassy", country="SK", name="Botschaft"), host("AT"),
+        _el(2, office="diplomatic", diplomatic="consulate", consulate="honorary_consulate", country="SK"), host("TR"),
+        _el(3, office="diplomatic", diplomatic="embassy", country="SK", name="Embajada"), host("MX"),
+        _el(4, office="diplomatic", diplomatic="embassy", country="SK", name="Unknown place"), host(""),
+        _el(5, office="diplomatic", diplomatic="residence", country="SK"), host("DE"),
+        _el(6, office="diplomatic", diplomatic="embassy", country="SK", name="Botschaft"), host("AT"),
+        _el(1, office="diplomatic", diplomatic="embassy", country="SK", name="Botschaft"), host("AT"),
+    ]
+    got = ps.parse_abroad(elements)
+    assert [(m["id"], m["host"], m["subtype"]) for m in got] == [
+        ("osm-node-1", "AT", "embassy"), ("osm-node-2", "TR", "honorary_consulate"), ("osm-node-6", "AT", "embassy"),
+    ]

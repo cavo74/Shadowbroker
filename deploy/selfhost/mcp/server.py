@@ -1129,6 +1129,7 @@ async def public_services(
     lon: float | None = None,
     query: str = "",
     country: str = "",
+    in_country: str = "",
     radius_km: float = 15,
     emergency_only: bool = False,
     open_now_only: bool = False,
@@ -1137,15 +1138,19 @@ async def public_services(
 ) -> dict[str, Any]:
     """Fire stations, hospitals, pharmacies and embassies/consulates in Slovakia (OpenStreetMap), with contacts.
 
+    Embassies also include Slovakia's own embassies and consulates elsewhere in Europe (Slovak
+    embassy in Vienna, honorary consulates in Turkey...): use country="SK" with in_country, or
+    with lat/lon of a foreign city.
     Give lat/lon for the nearest ones (within radius_km), and/or query to match the name,
-    operator or address ("Dr.Max", "FN Nitra", "Palisády"). country: ISO code of an embassy's
-    country ("DE", "US"). emergency_only: leaves out hospitals OSM says have no emergency department
+    operator or address ("Dr.Max", "FN Nitra", "Palisády"). country: ISO code of the country an
+    embassy represents ("DE", "US"). in_country: ISO code of the country the office is in ("AT",
+    "SK" for foreign embassies in Slovakia). emergency_only: leaves out hospitals OSM says have no emergency department
 (emergency true = confirmed, null = not stated in OSM; big hospitals often are not tagged).
     open_now_only: places whose opening hours say open now (Slovak time; places without parsable
     hours are left out). include_volunteer=False keeps only professional (HaZZ) and company fire
     stations. Each result: name, type, operator, address, phone, email, website, opening_hours,
     open_now (true/false/null), and distance_km when lat/lon is given. Contacts are as complete as
-    OpenStreetMap is (embassies about 40 %).
+    OpenStreetMap is (foreign embassies in Slovakia about 40 %, Slovak missions abroad about 70 %).
     """
     items = await load_public_services(kind)
     if not items:
@@ -1153,6 +1158,7 @@ async def public_services(
     now = datetime.now(LOCAL_TZ)
     q = _fold(query)
     want_country = country.strip().upper()[:2]
+    want_host = in_country.strip().upper()[:2]
     near_point = lat is not None and lon is not None
     radius = max(0.5, min(400.0, float(radius_km)))
     rows = []
@@ -1162,6 +1168,8 @@ async def public_services(
             continue
         if want_country and (it.get("country") or "") != want_country:
             continue
+        if want_host and (it.get("host") or "SK") != want_host:
+            continue
         if kind == "hospital" and emergency_only and it.get("emergency") is False:
             continue
         if kind == "fire_station" and not include_volunteer and it.get("subtype") in ("volunteer", "other"):
@@ -1170,7 +1178,7 @@ async def public_services(
         if open_now_only and is_open is not True:
             continue
         d = haversine_km(lat, lon, it["lat"], it["lng"]) if near_point else None
-        if d is not None and d > radius and not (q or want_country):
+        if d is not None and d > radius and not (q or want_country or want_host):
             continue
         rows.append((d if d is not None else 0.0, it, is_open))
     rows.sort(key=lambda r: r[0])
@@ -1192,7 +1200,7 @@ async def public_services(
         if kind == "hospital":
             row.update(emergency=it.get("emergency"), beds=it.get("beds"), speciality=it.get("speciality") or None)
         if kind == "embassy":
-            row["country"] = it.get("country") or None
+            row.update(country=it.get("country") or None, in_country=it.get("host") or "SK")
         if near_point:
             row.update(distance_km=round(d, 1), bearing_deg=round(bearing_deg(lat, lon, it["lat"], it["lng"])))
         results.append(row)

@@ -80,6 +80,11 @@ export default function PublicServiceDetails({ s }: { s: PublicService }) {
       {s.address && (
         <div className="map-popup-row">{tx('Address:')} <span className="text-white">{s.address}</span></div>
       )}
+      {s.kind === 'embassy' && s.host && s.host !== 'SK' && (
+        <div className="map-popup-row">
+          {tx('Country:')} <span className="text-white">{flagEmoji(s.host)} {countryName(s.host)}</span>
+        </div>
+      )}
       {s.opening_hours && (
         <div className="map-popup-row">
           {tx('Opening hours:')}{' '}

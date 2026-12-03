@@ -662,6 +662,8 @@ export interface PublicService {
   speciality?: string;
   brand?: string;
   country?: string;
+  /** embassy: ISO code of the country it is in (SK, or abroad for Slovak missions) */
+  host?: string;
   source: string;
 }
 
