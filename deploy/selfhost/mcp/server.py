@@ -810,13 +810,13 @@ async def airport_board(
     terminal, gate, aircraft. Cached for 15 minutes. Data: AeroDataBox (cite it).
     """
     items = await load_airfields()
-    candidates = [a for a in match_airfields(items, airport) if str(a.get("icao") or "").strip()]
+    candidates = [a for a in match_airfields(items, airport) if str(a.get("icao") or a.get("ident") or "").strip()]
     if not candidates:
         return {"airport": airport, "found": False, "note": "No airport with an ICAO code matches that."}
     apt = candidates[0]
     resp = await http.get(
         f"{BACKEND_URL}/api/airports/board",
-        params={"icao": str(apt["icao"]).upper(), "hours": max(0.5, min(10.0, float(hours_ahead)))},
+        params={"icao": str(apt.get("icao") or apt.get("ident")).upper(), "hours": max(0.5, min(10.0, float(hours_ahead)))},
         timeout=40,
     )
     data = resp.json()
