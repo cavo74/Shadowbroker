@@ -739,7 +739,7 @@ async def bootstrap_critical(request: Request):
             "private_jets", "tracked_flights", "ships", "uavs", "liveuamap", "gps_jamming",
             "satellites", "satellite_source", "satellite_analysis", "sigint", "sigint_totals",
             "trains", "news", "gdelt", "airports", "threat_level", "trending_markets",
-            "correlations", "fimi", "crowdthreat", "ba_transit", "pandora_vehicles",
+            "correlations", "fimi", "crowdthreat", "ba_transit", "pandora_vehicles", "family_members",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -764,6 +764,7 @@ async def bootstrap_critical(request: Request):
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
             "ba_transit": _transit_payload(d, active_layers),
             "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
+            "family_members": (d.get("family_members") or []) if active_layers.get("family", False) else [],
             "news": d.get("news") or [],
             "gdelt": (d.get("gdelt") or []) if active_layers.get("global_incidents", True) else [],
             "airports": d.get("airports") or [],
@@ -871,6 +872,7 @@ def _try_build_fast_delta(
         "trains",
         "ba_transit",
         "pandora_vehicles",
+        "family_members",
     )
     d = get_latest_data_subset_refs(*non_delta_keys, "satellite_source", "sigint_totals")
     full_layers: dict[str, Any] = {}
@@ -907,6 +909,8 @@ def _try_build_fast_delta(
             full_layers[key] = _transit_payload(d, active_layers)
         elif key == "pandora_vehicles":
             full_layers[key] = (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else []
+        elif key == "family_members":
+            full_layers[key] = (d.get("family_members") or []) if active_layers.get("family", False) else []
 
     if full_layers and _has_full_bbox(s, w, n, e):
         _apply_bbox_to_payload(full_layers, _FAST_BBOX_HEAVY_KEYS, s, w, n, e)
@@ -975,7 +979,7 @@ async def live_data_fast(
             "last_updated", "commercial_flights", "military_flights", "private_flights",
             "private_jets", "tracked_flights", "ships", "cctv", "uavs", "liveuamap",
             "gps_jamming", "satellites", "satellite_source", "satellite_analysis",
-            "sigint", "sigint_totals", "trains", "ba_transit", "pandora_vehicles",
+            "sigint", "sigint_totals", "trains", "ba_transit", "pandora_vehicles", "family_members",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -1003,6 +1007,7 @@ async def live_data_fast(
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
             "ba_transit": _transit_payload(d, active_layers),
             "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
+            "family_members": (d.get("family_members") or []) if active_layers.get("family", False) else [],
             "freshness": freshness,
         }
         if initial:
@@ -1190,6 +1195,81 @@ async def energy_availability(
     from services.fetchers.ev_availability import charger_availability
 
     return await asyncio.to_thread(charger_availability, lat, lng, operator)
+
+
+@router.post("/api/owntracks")
+@limiter.limit("300/minute")
+async def owntracks_post(request: Request):
+    """Location from a family member's OwnTracks app (HTTP mode, Basic auth per member)."""
+    import base64
+    import binascii
+
+    from services.fetchers import family
+
+    unauthorized = JSONResponse({"detail": "unauthorized"}, status_code=401,
+                                headers={"WWW-Authenticate": 'Basic realm="owntracks"'})
+    header = request.headers.get("authorization") or ""
+    if not header.lower().startswith("basic "):
+        return unauthorized
+    try:
+        user, _, password = base64.b64decode(header[6:].strip()).decode("utf-8").partition(":")
+    except (binascii.Error, UnicodeDecodeError):
+        return unauthorized
+    who = await asyncio.to_thread(family.check_password, user, password)
+    if who is None:
+        return unauthorized
+    body = await request.body()
+    if len(body) > 64_000:
+        return JSONResponse({"detail": "too large"}, status_code=413)
+    try:
+        msg = json_mod.loads(body or b"{}")
+    except ValueError:
+        return JSONResponse({"detail": "bad json"}, status_code=400)
+    stored = 0
+    for item in msg if isinstance(msg, list) else [msg]:
+        if isinstance(item, dict) and await asyncio.to_thread(family.record, who["user"], item):
+            stored += 1
+    if stored:
+        await asyncio.to_thread(family.publish)
+    return JSONResponse(await asyncio.to_thread(family.friends_for, who["user"]))
+
+
+@router.get("/api/family/track")
+@limiter.limit("60/minute")
+async def family_track(
+    request: Request,  # noqa: ARG001
+    member: str = Query(..., max_length=40),
+    hours: float = Query(24, gt=0, le=168),
+):
+    """A family member's path over the last hours, as GeoJSON."""
+    import time as _time
+
+    from services.fetchers import family
+
+    m = family.find_member(member)
+    if m is None:
+        return JSONResponse({"detail": "unknown member"}, status_code=404)
+    now = _time.time()
+    return await asyncio.to_thread(family.track_geojson, m["user"], now - hours * 3600, now)
+
+
+@router.get("/api/family/history")
+@limiter.limit("60/minute")
+async def family_history(
+    request: Request,  # noqa: ARG001
+    member: str = Query(..., max_length=40),
+    since: float = Query(..., ge=0),
+    until: float = Query(..., ge=0),
+):
+    """Where a family member stayed between two Unix times, with zone arrivals and departures."""
+    from services.fetchers import family
+
+    m = family.find_member(member)
+    if m is None:
+        return JSONResponse({"detail": "unknown member",
+                             "members": [x["name"] for x in family.config()["members"]]}, status_code=404)
+    result = await asyncio.to_thread(family.history, m["user"], since, until)
+    return {"member": m["name"], **result}
 
 
 @router.get("/api/transit/stops")

@@ -217,6 +217,7 @@ import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
 import { useBusStops } from '@/components/map/hooks/useBusStops';
 import StopDepartures from '@/components/StopDepartures';
 import { useStopRoute } from '@/components/map/hooks/useStopRoute';
+import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -231,6 +232,8 @@ import {
   telegramClusterKey,
   telegramClusterNearNewsAlert,
   telegramMapPinCoords,
+  buildFamilyGeoJSON,
+  FAMILY_STALE_S,
 } from '@/components/map/geoJSONBuilders';
 
 import { useViewportBounds } from '@/components/map/hooks/useViewportBounds';
@@ -397,6 +400,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'weather',
   'ba_transit',
   'pandora_vehicles',
+  'family_members',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -622,6 +626,16 @@ const MaplibreViewer = ({
   const stopRoute = useStopRoute(
     selectedEntity?.type === 'bus_stop' || selectedEntity?.type === 'bus_station' ? String(selectedEntity.id) : '',
   );
+  const familyGeoJSON = useMemo(
+    () => (activeLayers.family ? buildFamilyGeoJSON(data?.family_members) : null),
+    [activeLayers.family, data?.family_members],
+  );
+  const [familyTrackHours, setFamilyTrackHours] = useState(24);
+  const selectedFamily =
+    selectedEntity?.type === 'family_member'
+      ? data?.family_members?.find((m) => sameEntityId(m.id, selectedEntity.id))
+      : undefined;
+  const familyTrack = useFamilyTrack(selectedFamily?.user ?? null, familyTrackHours, selectedFamily?.color ?? '#22d3ee');
   const allEnergyStations = useMemo(
     () => (tomtomChargers.length ? [...(data?.energy_stations || []), ...tomtomChargers] : data?.energy_stations),
     [data?.energy_stations, tomtomChargers],
@@ -2039,6 +2053,7 @@ const MaplibreViewer = ({
     busStationsGeoJSON && 'bus-stations-layer',
     busStopsGeoJSON && 'bus-stops-layer',
     pandoraGeoJSON && 'pandora-layer',
+    familyGeoJSON && 'family-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -2139,6 +2154,8 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
+  useImperativeSource(mapForHook, 'family-source', familyGeoJSON, 30);
+  useImperativeSource(mapForHook, 'family-track-source', familyTrack, 0);
   useImperativeSource(mapForHook, 'bus-stations-source', busStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'bus-stops-source', busStopsGeoJSON, 120);
   useImperativeSource(mapForHook, 'stop-route-source', stopRoute.geojson, 0);
@@ -5226,6 +5243,90 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Family track (OwnTracks fixes of the member whose popup is open) */}
+        <Source id="family-track-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="family-track-line"
+            type="line"
+            filter={['==', ['get', 'kind'], 'line']}
+            layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+            paint={{
+              'line-color': ['get', 'color'],
+              'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 16, 4],
+              'line-opacity': 0.8,
+            }}
+          />
+          <Layer
+            id="family-track-fixes"
+            type="circle"
+            minzoom={11}
+            filter={['==', ['get', 'kind'], 'fix']}
+            paint={{
+              'circle-color': '#ffffff',
+              'circle-radius': 2.5,
+              'circle-stroke-color': ['get', 'color'],
+              'circle-stroke-width': 1.5,
+            }}
+          />
+          <Layer
+            id="family-track-times"
+            type="symbol"
+            minzoom={15}
+            filter={['==', ['get', 'kind'], 'fix']}
+            layout={{
+              'text-field': ['get', 'time'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10,
+              'text-offset': [0, 0.8],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Family members (OwnTracks) */}
+        <Source id="family-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="family-layer"
+            type="circle"
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 8, 14, 12],
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': 2.5,
+              'circle-opacity': ['case', ['==', ['get', 'stale'], 1], 0.45, 1],
+              'circle-stroke-opacity': ['case', ['==', ['get', 'stale'], 1], 0.5, 1],
+            }}
+          />
+          <Layer
+            id="family-labels"
+            type="symbol"
+            layout={{
+              'text-field': ['get', 'tid'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 5, 8, 14, 11],
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            }}
+            paint={{ 'text-color': '#020617' }}
+          />
+          <Layer
+            id="family-names"
+            type="symbol"
+            minzoom={9}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 11,
+              'text-offset': [0, 1.5],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': ['get', 'color'], 'text-halo-color': '#020617', 'text-halo-width': 1.4 }}
+          />
+        </Source>
+
         {/* Precipitation radar (RainViewer composite; free tiles stop at zoom 7 and are upscaled) */}
         {activeLayers.weather_radar && data?.weather?.path && (
           <Source
@@ -5680,6 +5781,76 @@ const MaplibreViewer = ({
                     {station ? tx('Bus station') : tx('Stop')}
                   </div>
                   <StopDepartures lat={ex.lat} lng={ex.lng} name={ex.name || ''} onShowRoute={stopRoute.show} />
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Family member popup */}
+        {selectedFamily &&
+          (() => {
+            const m = selectedFamily;
+            const age = Math.max(0, Date.now() / 1000 - m.updated);
+            const ago = age < 90 ? tx('just now') : age < 5400 ? `${Math.round(age / 60)} min` : age < 172800
+              ? `${Math.round(age / 3600)} h` : `${Math.round(age / 86400)} d`;
+            const clock = (ts: number) =>
+              new Date(ts * 1000).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
+            const where = [
+              m.near_stop && `${tx('near stop')} ${m.near_stop}${m.near_stop_m != null ? ` (${m.near_stop_m} m)` : ''}`,
+              m.near_place,
+            ].filter(Boolean).join(', ');
+            return (
+              <Popup
+                longitude={m.lng}
+                latitude={m.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={16}
+              >
+                <div className="map-popup" style={{ borderColor: `${m.color}66`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: m.color }}>{m.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {m.zone
+                      ? `${m.zone}${m.since ? ` · ${tx('since')} ${clock(m.since)}` : ''}`
+                      : m.left_zone && m.since
+                        ? `${tx('Away')} · ${m.left_zone}: ${tx('left at')} ${clock(m.since)}`
+                        : tx('Away')}
+                    {m.speed_kmh != null && m.speed_kmh >= 5 ? ` · ${m.speed_kmh} km/h` : ''}
+                  </div>
+                  {where && <div className="map-popup-row text-white">{where}</div>}
+                  {m.battery != null && m.battery >= 0 && (
+                    <div className="map-popup-row">
+                      {tx('Battery:')} <span className={m.battery <= 15 ? 'text-red-400' : 'text-white'}>{m.battery} %</span>
+                      {m.charging && <span className="text-emerald-300"> · {tx('charging')}</span>}
+                    </div>
+                  )}
+                  {m.acc_m != null && (
+                    <div className="map-popup-row">
+                      {tx('Accuracy:')} <span className="text-white">±{m.acc_m} m</span>
+                    </div>
+                  )}
+                  <div className="map-popup-row flex gap-2 items-center">
+                    {tx('Track:')}
+                    {[6, 24, 72].map((h) => (
+                      <button key={h} onClick={() => setFamilyTrackHours(h)}
+                        className={h === familyTrackHours ? 'text-cyan-300 font-bold' : 'text-cyan-500 hover:text-cyan-300 underline'}>
+                        {h < 48 ? `${h} h` : `${h / 24} d`}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="map-popup-row">
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`} target="_blank"
+                      rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300 underline">{tx('Navigate')}</a>
+                  </div>
+                  <div className={`mt-1 text-[10px] ${age > FAMILY_STALE_S ? 'text-amber-400' : 'text-[var(--text-muted)]'}`}>
+                    OwnTracks · {tx('updated')} {ago}
+                  </div>
                 </div>
               </Popup>
             );

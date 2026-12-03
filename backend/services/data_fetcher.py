@@ -98,6 +98,7 @@ from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fe
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
 from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
 from services.fetchers.pandora import fetch_pandora  # noqa: F401
+from services.fetchers.family import fetch_family  # noqa: F401
 from services.fetchers.ukraine_alerts import fetch_ukraine_air_raid_alerts  # noqa: F401
 from services.fetchers.meshtastic_map import (
     fetch_meshtastic_nodes,
@@ -942,6 +943,17 @@ def start_scheduler():
         id="pandora",
         max_instances=1,
         misfire_grace_time=30,
+    )
+
+    # Family locations (OwnTracks pushes them); refreshes ages and loads the layer after a restart
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_family, "fetch_family"),
+        "interval",
+        seconds=60,
+        next_run_time=datetime.utcnow() + timedelta(seconds=15),
+        id="family",
+        max_instances=1,
+        misfire_grace_time=60,
     )
 
     # Fuel stations and EV chargers in Slovakia (OSM) — daily; also read by MCP

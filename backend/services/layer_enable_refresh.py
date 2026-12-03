@@ -31,6 +31,7 @@ _SLOW_LAYER_KEYS: frozenset[str] = frozenset(
         "ba_transit",
         "sk_buses",
         "pandora",
+        "family",
         "uap_sightings",
         "malware_c2",
         "cyber_threats",
@@ -121,6 +122,11 @@ def _slow_fetch(key: str) -> None:
         from services.fetchers.pandora import fetch_pandora
 
         fetch_pandora()
+        return
+    if key == "family":
+        from services.fetchers.family import fetch_family
+
+        fetch_family()
         return
     if key in ("ba_transit", "sk_buses"):
         from services.fetchers.ba_transit import fetch_ba_transit

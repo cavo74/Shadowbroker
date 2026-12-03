@@ -564,6 +564,32 @@ export interface PandoraVehicle {
   source: string;
 }
 
+// ─── FAMILY (OwnTracks) ─────────────────────────────────────────────────
+
+export interface FamilyMember {
+  id: string;
+  user: string;
+  name: string;
+  tid: string;
+  color: string;
+  lat: number;
+  lng: number;
+  acc_m: number | null;
+  speed_kmh: number | null;
+  heading: number | null;
+  battery: number | null;
+  charging: boolean;
+  zone: string | null;
+  left_zone: string | null;
+  since: number | null;
+  updated: number;
+  updated_local: string;
+  age_s: number;
+  near_stop?: string;
+  near_stop_m?: number;
+  near_place?: string;
+}
+
 export interface TransitVehicle {
   id: string;
   line: string;
@@ -1085,6 +1111,7 @@ export interface DashboardData {
   sk_weather?: SkWeatherDistrict[];
   ba_transit?: TransitVehicle[];
   pandora_vehicles?: PandoraVehicle[];
+  family_members?: FamilyMember[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1482,6 +1509,7 @@ export interface ActiveLayers {
   sk_buses: boolean;
   bus_stops: boolean;
   pandora: boolean;
+  family: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;

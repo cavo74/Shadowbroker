@@ -81,6 +81,7 @@ export function getDefaultActiveLayers(): ActiveLayers {
     sk_buses: false,
     bus_stops: false,
     pandora: false,
+    family: false,
     kiwisdr: true,
     psk_reporter: false,
     satnogs: true,

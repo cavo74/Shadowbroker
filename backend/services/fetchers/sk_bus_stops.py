@@ -63,7 +63,7 @@ _ABBREVIATIONS = (
 )
 
 _lock = threading.Lock()
-_index: dict[str, Any] = {"stops": None, "display": None, "loaded_at": 0.0, "tried_at": 0.0}
+_index: dict[str, Any] = {"stops": None, "display": None, "places": None, "named": None, "loaded_at": 0.0, "tried_at": 0.0}
 
 
 def norm(text: str) -> str:
@@ -270,8 +270,42 @@ def _use(data: dict[str, Any], loaded_at: float) -> None:
     _index.update(
         stops=Index(data["stops"], data["places"]),
         display={"stops": _dedupe(data["stops"]), "stations": _dedupe(data.get("stations") or [], 0.2)},
+        places=data["places"],
+        named=None,
         loaded_at=loaded_at,
     )
+
+
+def nearest_names(lat: float, lon: float, stop_km: float = 0.4, place_km: float = 3.0) -> dict[str, Any]:
+    """The closest OSM stop (within ``stop_km``) and place (within ``place_km``) to a point."""
+    if _index["display"] is None:
+        get_index()
+    with _lock:
+        named = _index.get("named")
+        if named is None and _index["display"] is not None:
+            named = {"stops": {}, "places": {}}
+            for kind, rows in (("stops", _index["display"]["stops"]), ("places", _index.get("places") or [])):
+                for row in rows:
+                    named[kind].setdefault(_cell(row[1], row[2]), []).append(row)
+            _index["named"] = named
+    if not named:
+        return {}
+    out: dict[str, Any] = {}
+    ci, cj = _cell(lat, lon)
+    for kind, limit in (("stops", stop_km), ("places", place_km)):
+        best = None
+        for i in (ci - 1, ci, ci + 1):
+            for j in (cj - 1, cj, cj + 1):
+                for name, plat, plon in named[kind].get((i, j), ()):
+                    d = _km(lat, lon, plat, plon)
+                    if d <= limit and (best is None or d < best[0]):
+                        best = (d, name)
+        if best and kind == "stops":
+            out["near_stop"] = best[1]
+            out["near_stop_m"] = round(best[0] * 1000)
+        elif best:
+            out["near_place"] = best[1]
+    return out
 
 
 def get_index() -> Index | None:

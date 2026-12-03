@@ -44,6 +44,7 @@ import type {
   SkWeatherDistrict,
   TransitVehicle,
   PandoraVehicle,
+  FamilyMember,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1586,6 +1587,32 @@ export function buildPandoraGeoJSON(vehicles: PandoraVehicle[] | undefined): FC 
         type: 'Feature' as const,
         properties: { id: v.id, type: 'pandora_vehicle', name: v.name, alarm: v.alarm ? 1 : 0 },
         geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
+      })),
+  };
+}
+
+// ─── Family (OwnTracks) ───────────────────────────────────────────────────
+
+/** Members older than this are drawn faded: the phone has not reported for a while. */
+export const FAMILY_STALE_S = 3 * 3600;
+
+export function buildFamilyGeoJSON(members: FamilyMember[] | undefined, nowS = Date.now() / 1000): FC {
+  if (!members?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: members
+      .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng))
+      .map((m) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: m.id,
+          type: 'family_member',
+          name: m.name,
+          tid: m.tid,
+          color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#22d3ee',
+          stale: nowS - m.updated > FAMILY_STALE_S ? 1 : 0,
+        },
+        geometry: { type: 'Point' as const, coordinates: [m.lng, m.lat] },
       })),
   };
 }

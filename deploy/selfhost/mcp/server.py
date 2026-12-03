@@ -1122,6 +1122,86 @@ async def my_car() -> dict[str, Any]:
     return {"count": len(out), "cars": out, "source": "Pandora Online"}
 
 
+# --------------------------------------------------------------------------- family (OwnTracks)
+
+FAMILY_TZ = ZoneInfo("Europe/Bratislava")
+
+
+@server.tool(annotations=READ_ONLY)
+async def family_locations() -> dict[str, Any]:
+    """Where each family member is now, from the OwnTracks app on their iPhone (read-only).
+
+    Each member: name, lat/lon, zone (e.g. "Domov", "Škola") or null when away,
+    since (local time they entered the zone, or left the last one), near_stop and
+    near_place (closest OSM bus stop and place), battery %, charging, speed_kmh,
+    accuracy_m, updated (local time of the last fix) and age_min. A large age_min
+    means the phone stopped reporting (app closed, location off, no signal or
+    battery): say so instead of presenting the position as current.
+    Also lists today's zone arrivals and departures.
+    """
+    data = await sb_command("get_layer_slice", {"layers": ["family_members", "family_events"]})
+    layers = data.get("layers") or {}
+    members = layers.get("family_members") or []
+    if not members:
+        return {"count": 0, "members": [], "note": "No family locations (OwnTracks not set up or no phone has reported)."}
+    now = time.time()
+    out = []
+    for m in members:
+        age = max(0, int(now - (m.get("updated") or now)))
+        out.append({
+            "name": m.get("name"),
+            "lat": m.get("lat"),
+            "lon": m.get("lng"),
+            "zone": m.get("zone"),
+            "since": datetime.fromtimestamp(m["since"], FAMILY_TZ).strftime("%H:%M") if m.get("since") else None,
+            "left_zone": m.get("left_zone"),
+            "near_stop": m.get("near_stop"),
+            "near_place": m.get("near_place"),
+            "battery": m.get("battery"),
+            "charging": m.get("charging"),
+            "speed_kmh": m.get("speed_kmh"),
+            "accuracy_m": m.get("acc_m"),
+            "updated": m.get("updated_local"),
+            "age_min": round(age / 60),
+            "stale": age > 3 * 3600,
+        })
+    today = datetime.now(FAMILY_TZ).strftime("%Y-%m-%d")
+    events = [
+        {k: e.get(k) for k in ("name", "time", "zone", "kind")}
+        for e in layers.get("family_events") or []
+        if str(e.get("time") or "").startswith(today)
+    ]
+    return {"count": len(out), "members": out, "today_events": events, "source": "OwnTracks"}
+
+
+@server.tool(annotations=READ_ONLY)
+async def family_history(member: str, date: str = "", hours: float = 24) -> dict[str, Any]:
+    """Where a family member was: stays of 10+ minutes, zone arrivals/departures and distance.
+
+    member: name as in family_locations (e.g. "Anna"). date: a local day as
+    YYYY-MM-DD (whole day), otherwise the last ``hours`` (max 168; history is kept 7 days).
+    Each stay: from/to (local), minutes, lat/lon, zone, near_stop, near_place.
+    """
+    now = datetime.now(FAMILY_TZ)
+    if date.strip():
+        try:
+            day = datetime.strptime(date.strip(), "%Y-%m-%d").replace(tzinfo=FAMILY_TZ)
+        except ValueError:
+            raise ValueError("date must be YYYY-MM-DD") from None
+        since, until = day, min(day + timedelta(days=1), now)
+    else:
+        since, until = now - timedelta(hours=max(0.5, min(168.0, float(hours)))), now
+    resp = await http.get(
+        f"{BACKEND_URL}/api/family/history",
+        params={"member": member[:40], "since": since.timestamp(), "until": until.timestamp()},
+        timeout=20,
+    )
+    if resp.status_code == 404:
+        return {"error": f"Unknown member: {member}", **resp.json()}
+    resp.raise_for_status()
+    return {"from": since.strftime("%Y-%m-%d %H:%M"), "to": until.strftime("%Y-%m-%d %H:%M"), **resp.json()}
+
+
 # --------------------------------------------------------------------------- weather
 
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
