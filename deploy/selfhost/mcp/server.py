@@ -24,6 +24,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import threading
 import time
@@ -75,11 +76,15 @@ ALLOWED_REDIRECT_PREFIXES = (
     "https://claude.com/api/mcp/auth_callback",
     "https://chatgpt.com/connector_platform_oauth_redirect",
 )
+# ChatGPT connectors call back to a per-connector path: https://chatgpt.com/connector/oauth/<id>
+CHATGPT_CONNECTOR_CALLBACK = re.compile(r"https://chatgpt\.com/connector/oauth/[A-Za-z0-9_-]{1,64}")
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 
 
 def redirect_allowed(uri: str) -> bool:
     if any(uri == p or uri.startswith(p + "?") for p in ALLOWED_REDIRECT_PREFIXES):
+        return True
+    if CHATGPT_CONNECTOR_CALLBACK.fullmatch(uri):
         return True
     parts = urlsplit(uri)
     return parts.scheme == "http" and (parts.hostname or "") in LOOPBACK_HOSTS

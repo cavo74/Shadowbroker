@@ -11,7 +11,8 @@ OAuth approval happens on `/mcp-consent`, which the reverse proxy must put
 behind the dashboard login and give a secret `X-SB-Consent-Gate` header; every
 other OAuth/MCP path is public and protected by the bearer tokens. Only Claude's
 callbacks (`https://claude.ai|claude.com/api/mcp/auth_callback`), ChatGPT's
-(`https://chatgpt.com/connector_platform_oauth_redirect`) and loopback redirects
+(`https://chatgpt.com/connector_platform_oauth_redirect` and
+`https://chatgpt.com/connector/oauth/<id>`) and loopback redirects
 (Claude Code, Codex) can register as clients. Refused registrations are logged
 with their redirect URIs.
 
