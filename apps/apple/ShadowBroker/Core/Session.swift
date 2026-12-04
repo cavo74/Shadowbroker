@@ -21,6 +21,21 @@ final class Session: ObservableObject {
         }
     }
 
+    /// Forgets the server's and Cloudflare Access cookies; the next API call asks for a sign-in.
+    func signOut() async {
+        let store = WKWebsiteDataStore.default()
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        let records = await store.dataRecords(ofTypes: types)
+        let ours = records.filter { r in
+            r.displayName.contains("vytlacmi") || r.displayName.contains("cloudflareaccess")
+        }
+        await store.removeData(ofTypes: types, for: ours)
+        for cookie in HTTPCookieStorage.shared.cookies ?? [] {
+            HTTPCookieStorage.shared.deleteCookie(cookie)
+        }
+        lastLoginShown = .distantPast
+    }
+
     /// Asks for a sign-in, but not again right after one (avoids a loop if the API still refuses).
     func requireLogin() {
         guard Date().timeIntervalSince(lastLoginShown) > 15 else { return }

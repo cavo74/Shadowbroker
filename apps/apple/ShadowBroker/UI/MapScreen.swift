@@ -4,6 +4,8 @@ import SwiftUI
 struct MapScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var location = LocationProvider.shared
+    @ObservedObject private var settings = LayerSettings.shared
+    @State private var showSettings = false
     @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: Config.fallbackLatitude, longitude: Config.fallbackLongitude),
         span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)))
@@ -12,16 +14,27 @@ struct MapScreen: View {
     @State private var centeredOnUser = false
 
     private var items: [MapItem] {
-        (model.nearby?.places.map(MapItem.place) ?? []) + (model.nearby?.alerts.map(MapItem.alert) ?? [])
+        let all = (model.nearby?.places.map(MapItem.place) ?? []) + (model.nearby?.alerts.map(MapItem.alert) ?? [])
+        return all.filter(settings.shows)
+    }
+
+    private var clusters: [PinCluster] {
+        let span = visible?.span ?? MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)
+        return PinCluster.make(items, span: span, enabled: settings.clusters)
     }
 
     var body: some View {
         Map(position: $camera) {
             UserAnnotation()
-            ForEach(items) { item in
-                Annotation("", coordinate: item.coordinate, anchor: .center) {
-                    GlowPin(symbol: item.symbol, color: item.color)
-                        .onTapGesture { selected = item }
+            ForEach(clusters) { cluster in
+                Annotation("", coordinate: cluster.coordinate, anchor: .center) {
+                    if cluster.items.count == 1 {
+                        GlowPin(symbol: cluster.lead.symbol, color: cluster.lead.color)
+                            .onTapGesture { selected = cluster.lead }
+                    } else {
+                        ClusterPin(count: cluster.items.count, color: cluster.lead.color)
+                            .onTapGesture { withAnimation { camera = .region(cluster.region) } }
+                    }
                 }
             }
         }
@@ -34,6 +47,7 @@ struct MapScreen: View {
         .onMapCameraChange(frequency: .onEnd) { context in visible = context.region }
         .safeAreaInset(edge: .top) { header }
         .overlay(alignment: .bottom) { searchHere }
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(item: $selected) { item in
             DetailSheet(item: item)
                 .presentationDetents([.fraction(0.45), .large])
@@ -56,6 +70,16 @@ struct MapScreen: View {
             Text("ShadowBroker").font(Theme.mono(17, .semibold)).foregroundStyle(.white)
             Spacer()
             LiveBadge(updated: model.updated, loading: model.loading)
+            Button { showSettings = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.cyan)
+                    .frame(width: 36, height: 36)
+                    .background(Color.black.opacity(0.65))
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Theme.cyan.opacity(0.5), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -65,7 +89,7 @@ struct MapScreen: View {
     @ViewBuilder private var searchHere: some View {
         if let region = visible, moved(region) {
             Button {
-                let radius = max(10, min(150, region.span.latitudeDelta * 111 / 2))
+                let radius = max(settings.radiusKm, min(150, region.span.latitudeDelta * 111 / 2))
                 Task { await model.refresh(around: region.center, radiusKm: radius) }
             } label: {
                 Label("HĽADAŤ V TEJTO OBLASTI", systemImage: "scope")

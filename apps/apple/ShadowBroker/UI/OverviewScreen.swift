@@ -3,16 +3,22 @@ import SwiftUI
 /// Situation overview: counters, filters and the list of alerts and places around.
 struct OverviewScreen: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var settings = LayerSettings.shared
     @State private var severity = "all"
     @State private var kind = "all"
     @State private var selected: MapItem?
+    @State private var news: [NewsItem] = []
+    @Environment(\.openURL) private var openURL
 
     private var alerts: [Alert] {
         (model.nearby?.alerts ?? []).filter { a in
-            (severity == "all" || a.severity == severity || (severity == "critical" && a.severity == "high"))
+            settings.shows(a.kind)
+                && (severity == "all" || a.severity == severity || (severity == "critical" && a.severity == "high"))
                 && (kind == "all" || a.kind == kind)
         }
     }
+
+    private var places: [Place] { (model.nearby?.places ?? []).filter { settings.shows($0.kind) } }
 
     var body: some View {
         NavigationStack {
@@ -51,19 +57,39 @@ struct OverviewScreen: View {
                     ForEach(alerts) { a in
                         Button { selected = .alert(a) } label: { AlertRow(alert: a) }.buttonStyle(.plain)
                     }
-                    SectionHeader(title: "miesta v okolí", trailing: "\(model.nearby?.places.count ?? 0)")
-                    ForEach(model.nearby?.places ?? []) { p in
+                    if settings.shows("radiation"), let stations = model.nearby?.radiationStations, !stations.isEmpty {
+                        SectionHeader(title: "radiácia v okolí", trailing: "µSv/h")
+                        ForEach(stations) { st in RadiationRow(station: st) }
+                    }
+                    if !news.isEmpty {
+                        SectionHeader(title: "správy", trailing: "\(news.count)")
+                        ForEach(news.prefix(12)) { item in
+                            Button { if let url = URL(string: item.link) { openURL(url) } } label: { NewsRow(item: item) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    SectionHeader(title: "miesta v okolí", trailing: "\(places.count)")
+                    ForEach(places) { p in
                         Button { selected = .place(p) } label: { PlaceRow(place: p) }.buttonStyle(.plain)
                     }
                 }
                 .padding(16)
             }
             .background(Theme.background)
-            .refreshable { await model.refresh() }
+            .refreshable {
+                await model.refresh()
+                await loadNews()
+            }
+            .task { await loadNews() }
             .sheet(item: $selected) { item in
                 DetailSheet(item: item).presentationDetents([.fraction(0.45), .large]).presentationBackground(Theme.background)
             }
         }
+    }
+
+    private func loadNews() async {
+        await Session.shared.syncCookies()
+        if let items = try? await APIClient.shared.news() { news = items }
     }
 
     private var stats: some View {

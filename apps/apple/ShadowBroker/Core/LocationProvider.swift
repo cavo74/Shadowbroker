@@ -10,6 +10,10 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
 
     override init() {
         super.init()
+        let d = UserDefaults.standard
+        if d.object(forKey: "lastLat") != nil {
+            location = CLLocation(latitude: d.double(forKey: "lastLat"), longitude: d.double(forKey: "lastLon"))
+        }
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.distanceFilter = 200
@@ -27,7 +31,11 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
-        Task { @MainActor in self.location = last }
+        Task { @MainActor in
+            self.location = last
+            UserDefaults.standard.set(last.coordinate.latitude, forKey: "lastLat")
+            UserDefaults.standard.set(last.coordinate.longitude, forKey: "lastLon")
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

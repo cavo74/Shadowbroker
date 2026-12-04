@@ -60,6 +60,33 @@ struct APIClient {
         ])
     }
 
+    func news(limit: Int = 30) async throws -> [NewsItem] {
+        let r: NewsResponse = try await get("api/news/latest", [URLQueryItem(name: "limit", value: String(limit))])
+        return r.news
+    }
+
+    /// Stops and stations in a box around a point (Slovakia only on the server).
+    func stops(lat: Double, lon: Double, box: Double = 0.007) async throws -> [Stop] {
+        let r: StopsResponse = try await get("api/transit/stops", [
+            URLQueryItem(name: "s", value: String(format: "%.5f", lat - box)),
+            URLQueryItem(name: "w", value: String(format: "%.5f", lon - box * 1.5)),
+            URLQueryItem(name: "n", value: String(format: "%.5f", lat + box)),
+            URLQueryItem(name: "e", value: String(format: "%.5f", lon + box * 1.5)),
+            URLQueryItem(name: "stops", value: "true"),
+        ])
+        var seen = Set<String>()
+        return ((r.stations ?? []) + (r.stops ?? [])).filter { seen.insert($0.name).inserted }
+    }
+
+    func departures(at stop: Stop, limit: Int = 12) async throws -> DeparturesResponse {
+        try await get("api/transit/departures", [
+            URLQueryItem(name: "lat", value: String(stop.lat)),
+            URLQueryItem(name: "lng", value: String(stop.lng)),
+            URLQueryItem(name: "name", value: stop.name),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ])
+    }
+
     func tripCheck(origin: String, destination: String) async throws -> TripCheck {
         try await get("api/trip/check", [
             URLQueryItem(name: "origin", value: origin),

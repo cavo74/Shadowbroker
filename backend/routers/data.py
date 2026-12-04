@@ -1253,6 +1253,18 @@ async def nearby_endpoint(
     return await asyncio.to_thread(nearby, snapshot, lat, lon, radius_km, limit)
 
 
+@router.get("/api/news/latest")
+@limiter.limit("60/minute")
+async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001
+    """Latest headlines for the phone app (title, source, link, risk score)."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import latest_news
+
+    with _data_lock:
+        items = list(latest_data.get("news") or [])
+    return {"news": latest_news(items, limit)}
+
+
 @router.post("/api/owntracks")
 @limiter.limit("300/minute")
 async def owntracks_post(request: Request):

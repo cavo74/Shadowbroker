@@ -1,0 +1,107 @@
+import SwiftUI
+import WebKit
+
+/// Layers, radius, pin grouping, the account and the data sources.
+struct SettingsSheet: View {
+    @ObservedObject private var settings = LayerSettings.shared
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var signedOut = false
+    @State private var notify = Notifier.enabled
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    SectionHeader(title: "upozornenia")
+                    kinds(LayerSettings.alertKinds)
+                    SectionHeader(title: "miesta")
+                    kinds(LayerSettings.placeKinds)
+
+                    SectionHeader(title: "okruh", trailing: "\(Int(settings.radiusKm)) km")
+                    HStack(spacing: 6) {
+                        ForEach(LayerSettings.radii, id: \.self) { r in
+                            Chip(title: "\(Int(r)) km", selected: settings.radiusKm == r) { settings.radiusKm = r }
+                        }
+                    }
+                    Toggle(isOn: $settings.clusters) {
+                        Text("Zoskupovať blízke body").font(Theme.mono(13))
+                    }
+                    .tint(Theme.cyan)
+                    .panel()
+
+                    SectionHeader(title: "notifikácie")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle(isOn: $notify) {
+                            Text("Nové uzávierky a anomálie v okruhu").font(Theme.mono(13))
+                        }
+                        .tint(Theme.cyan)
+                        .onChange(of: notify) { _, on in
+                            Task {
+                                if on { notify = await Notifier.enable() } else { Notifier.disable() }
+                            }
+                        }
+                        Text("Kontroluje sa pri otvorení aplikácie a na pozadí približne každých 15 minút, keď to iOS dovolí.")
+                            .font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                    }
+                    .panel()
+
+                    SectionHeader(title: "účet")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(Config.server.host ?? "").font(Theme.mono(13, .semibold))
+                        Text("Prihlásenie cez Cloudflare Access").font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                        Button(signedOut ? "ODHLÁSENÉ" : "ODHLÁSIŤ SA") {
+                            Task {
+                                await session.signOut()
+                                signedOut = true
+                            }
+                        }
+                        .font(Theme.mono(12, .bold))
+                        .foregroundStyle(Theme.red)
+                        .buttonStyle(.plain)
+                        .padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .panel()
+
+                    SectionHeader(title: "zdroje dát")
+                    Text("""
+                    Doprava: SSC zjazdnost.sk · Radiácia: SHMÚ, BfS, Safecast, Rosatom · \
+                    Zemetrasenia: USGS · Miesta: OpenStreetMap · Trasy: TomTom
+                    """)
+                    .font(Theme.mono(11))
+                    .foregroundStyle(Theme.dim)
+                    Text("Verzia \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                        .font(Theme.mono(10))
+                        .foregroundStyle(Theme.dim)
+                }
+                .padding(16)
+            }
+            .background(Theme.background)
+            .navigationTitle("Nastavenia")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Hotovo") { dismiss() }
+                }
+            }
+        }
+        .onDisappear { Task { await model.refresh(radiusKm: settings.radiusKm) } }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 620)
+        #endif
+    }
+
+    private func kinds(_ list: [LayerSettings.Kind]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(list) { k in
+                Toggle(isOn: settings.binding(k.id)) {
+                    Label(k.title, systemImage: k.symbol).font(Theme.mono(13))
+                }
+                .tint(Theme.cyan)
+                .padding(.vertical, 6)
+            }
+        }
+        .panel()
+    }
+}

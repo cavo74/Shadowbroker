@@ -1,6 +1,6 @@
 """Places and alerts around a point for the phone and CarPlay apps."""
 
-from services.nearby import nearby
+from services.nearby import latest_news, nearby
 
 DATA = {
     "hospitals": [
@@ -31,6 +31,28 @@ def test_nearby_filters_and_sorts():
     assert got["counts"]["by_severity"] == {"critical": 1, "medium": 2}
 
 
+def test_roadwork_restrictions_are_high_not_critical():
+    data = {"sk_roads": [
+        {"id": "a", "kind": "situation", "subtype": "restriction", "severity": "critical", "lat": 48.15, "lng": 17.1},
+        {"id": "b", "kind": "situation", "subtype": "detour", "severity": "critical", "lat": 48.15, "lng": 17.1},
+    ]}
+    got = nearby(data, 48.15, 17.1, radius_km=10)
+    assert [(a["id"], a["severity"]) for a in got["alerts"]] == [("b", "critical"), ("a", "high")]
+
+
 def test_earthquakes_have_a_wider_radius():
     got = nearby(DATA, 48.148, 17.107, radius_km=30)
     assert [a["id"] for a in got["alerts"]] == ["r1", "q1"]
+
+
+def test_nearest_radiation_stations_whatever_the_level():
+    got = nearby(DATA, 48.148, 17.107, radius_km=5)
+    assert [r["id"] for r in got["radiation_stations"]] == ["x1", "x2"]
+    assert got["radiation_stations"][0]["level"] == "normal"
+
+
+def test_latest_news_trims_fields():
+    items = [{"title": "A", "link": "l", "source": "S", "risk_score": 7, "coords": [48.1, 17.1], "cluster_count": 3},
+             {"link": "no title"}]
+    assert latest_news(items) == [{"title": "A", "link": "l", "published": "", "source": "S", "risk_score": 7,
+                                   "lat": 48.1, "lng": 17.1, "articles": 3}]

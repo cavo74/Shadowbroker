@@ -10,6 +10,7 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "0.1.0"
+    GENERATE_INFOPLIST_FILE: NO
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
@@ -29,15 +30,19 @@ targets:
         PRODUCT_NAME: ShadowBroker
         TARGETED_DEVICE_FAMILY: "1,2"
         # CarPlay needs Apple's entitlement in the provisioning profile; the Simulator does not check it.
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": ShadowBroker/CarPlay/CarPlay.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": Support/CarPlay.entitlements
     info:
-      path: ShadowBroker/App/Info-iOS.plist
+      path: Support/Info-iOS.plist
       properties:
         CFBundleDisplayName: ShadowBroker
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSLocationWhenInUseUsageDescription: "ShadowBroker shows alerts and places around you."
+        NSLocationWhenInUseUsageDescription: "ShadowBroker ukazuje upozornenia a miesta v tvojom okolí."
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [sk.vytlacmi.shadowbroker.refresh]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
           UISceneConfigurations:
@@ -49,7 +54,6 @@ targets:
     platform: macOS
     sources:
       - path: ShadowBroker/App
-        excludes: ["Info-iOS.plist"]
       - path: ShadowBroker/Core
       - path: ShadowBroker/UI
       - path: ShadowBroker/Resources
@@ -58,11 +62,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: sk.vytlacmi.shadowbroker
         PRODUCT_NAME: ShadowBroker
         ENABLE_HARDENED_RUNTIME: YES
-        CODE_SIGN_ENTITLEMENTS: ShadowBroker/App/macOS.entitlements
+        CODE_SIGN_ENTITLEMENTS: Support/macOS.entitlements
     info:
-      path: ShadowBroker/App/Info-macOS.plist
+      path: Support/Info-macOS.plist
       properties:
         CFBundleDisplayName: ShadowBroker
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.news
-        NSLocationUsageDescription: "ShadowBroker shows alerts and places around you."
-        NSLocationWhenInUseUsageDescription: "ShadowBroker shows alerts and places around you."
+        NSLocationUsageDescription: "ShadowBroker ukazuje upozornenia a miesta v tvojom okolí."
+        NSLocationWhenInUseUsageDescription: "ShadowBroker ukazuje upozornenia a miesta v tvojom okolí."

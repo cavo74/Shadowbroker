@@ -68,7 +68,13 @@ def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float) -> l
 def _road_alert(it: dict[str, Any]) -> dict[str, Any] | None:
     kind, sev = it.get("kind"), it.get("severity")
     if kind == "situation":
-        severity = "critical" if sev == "critical" else "info"
+        # Only closures and detours stay critical; SSC marks every roadwork restriction critical too.
+        if sev != "critical":
+            severity = "info"
+        elif it.get("subtype") in ("closure", "detour"):
+            severity = "critical"
+        else:
+            severity = "high"
     elif kind == "condition" and sev in ("warning", "critical"):
         severity = "high" if sev == "critical" else "medium"
     elif kind == "weather" and sev == "warning":
@@ -143,6 +149,34 @@ def _alerts(data: dict[str, Any], lat: float, lon: float, radius_km: float) -> l
     return out
 
 
+RADIATION_STATIONS = 6
+
+
+def _radiation_stations(data: dict[str, Any], lat: float, lon: float) -> list[dict[str, Any]]:
+    """The nearest dose rate stations whatever their level, so the app can show the background."""
+    found = []
+    for it in data.get("radiation") or []:
+        pt = _point(it)
+        if pt is None or not isinstance(it.get("usv_h"), (int, float)):
+            continue
+        found.append((distance_km(lat, lon, *pt), it, pt))
+    found.sort(key=lambda x: x[0])
+    return [{
+        "id": str(it.get("id")),
+        "name": it.get("name") or "",
+        "network": it.get("network") or "",
+        "country": it.get("country") or "",
+        "usv_h": it["usv_h"],
+        "usual_usv_h": it.get("usual_usv_h"),
+        "level": it.get("level") or "unknown",
+        "anomaly": bool(it.get("anomaly")),
+        "measured_at": it.get("measured_at"),
+        "lat": pt[0],
+        "lng": pt[1],
+        "distance_km": round(d, 2),
+    } for d, it, pt in found[:RADIATION_STATIONS]]
+
+
 def nearby(data: dict[str, Any], lat: float, lon: float, radius_km: float = 30.0, limit: int = 50) -> dict[str, Any]:
     alerts = _alerts(data, lat, lon, radius_km)
     places = _places(data, lat, lon, radius_km)
@@ -156,4 +190,25 @@ def nearby(data: dict[str, Any], lat: float, lon: float, radius_km: float = 30.0
         "counts": {"alerts": len(alerts), "places": len(places), "by_severity": counts},
         "alerts": alerts[:limit],
         "places": places[:limit],
+        "radiation_stations": _radiation_stations(data, lat, lon),
     }
+
+
+def latest_news(items: list[dict[str, Any]], limit: int = 30) -> list[dict[str, Any]]:
+    """Headlines in the server's own order, trimmed to what the app shows."""
+    out = []
+    for it in items[:limit]:
+        if not it.get("title"):
+            continue
+        coords = it.get("coords") if isinstance(it.get("coords"), list) and len(it.get("coords")) == 2 else None
+        out.append({
+            "title": it.get("title"),
+            "link": it.get("link") or "",
+            "published": it.get("published") or "",
+            "source": it.get("source") or "",
+            "risk_score": it.get("risk_score") if isinstance(it.get("risk_score"), (int, float)) else 0,
+            "lat": coords[0] if coords else None,
+            "lng": coords[1] if coords else None,
+            "articles": int(it.get("cluster_count") or 1),
+        })
+    return out

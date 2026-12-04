@@ -12,6 +12,66 @@ struct NearbyResponse: Decodable {
     let counts: Counts
     let alerts: [Alert]
     let places: [Place]
+    let radiationStations: [RadiationStation]?
+}
+
+struct RadiationStation: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let network: String
+    let country: String
+    let usvH: Double
+    let usualUsvH: Double?
+    let level: String
+    let anomaly: Bool
+    let measuredAt: String?
+    let lat: Double
+    let lng: Double
+    let distanceKm: Double
+}
+
+/// `/api/news/latest`
+struct NewsResponse: Decodable { let news: [NewsItem] }
+
+struct NewsItem: Decodable, Identifiable, Hashable {
+    var id: String { link + title }
+    let title: String
+    let link: String
+    let published: String
+    let source: String
+    let riskScore: Double
+    let lat: Double?
+    let lng: Double?
+    let articles: Int
+}
+
+/// `/api/transit/stops` and `/api/transit/departures`
+struct StopsResponse: Decodable {
+    let stations: [Stop]?
+    let stops: [Stop]?
+}
+
+struct Stop: Decodable, Hashable, Identifiable {
+    var id: String { "\(name)-\(lat)-\(lng)" }
+    let name: String
+    let lat: Double
+    let lng: Double
+}
+
+struct DeparturesResponse: Decodable {
+    let departures: [Departure]
+    let loading: Bool
+}
+
+struct Departure: Decodable, Hashable, Identifiable {
+    var id: String { "\(time)-\(line)-\(headsign)" }
+    let time: String
+    let inMin: Int
+    let past: Bool
+    let line: String
+    let kind: String
+    let headsign: String
+    let `operator`: String?
 }
 
 struct Alert: Decodable, Identifiable, Hashable {
