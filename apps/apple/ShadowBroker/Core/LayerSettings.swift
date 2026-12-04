@@ -16,6 +16,7 @@ final class LayerSettings: ObservableObject {
         Kind(id: "road", title: "Doprava", symbol: "car.fill"),
         Kind(id: "radiation", title: "Radiácia", symbol: "atom"),
         Kind(id: "earthquake", title: "Zemetrasenia", symbol: "waveform.path.ecg"),
+        Kind(id: "news", title: "Správy", symbol: "newspaper.fill"),
     ]
     static let placeKinds = [
         Kind(id: "hospital", title: "Nemocnice", symbol: "cross.case.fill"),

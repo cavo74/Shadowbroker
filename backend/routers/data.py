@@ -1253,6 +1253,26 @@ async def nearby_endpoint(
     return await asyncio.to_thread(nearby, snapshot, lat, lon, radius_km, limit)
 
 
+@router.get("/api/map/items")
+@limiter.limit("120/minute")
+async def map_items(
+    request: Request,  # noqa: ARG001
+    s: float = Query(..., ge=-90, le=90),
+    w: float = Query(..., ge=-180, le=180),
+    n: float = Query(..., ge=-90, le=90),
+    e: float = Query(..., ge=-180, le=180),
+    limit: int = Query(400, ge=1, le=1000),
+):
+    """Alerts and (zoomed in) places inside the visible map box, for the phone app."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import in_bbox
+
+    with _data_lock:
+        snapshot = {k: list(latest_data.get(k) or []) for k in
+                    ("hospitals", "pharmacies", "fire_stations", "embassies", "sk_roads", "radiation", "earthquakes", "news")}
+    return await asyncio.to_thread(in_bbox, snapshot, s, w, n, e, limit)
+
+
 @router.get("/api/news/latest")
 @limiter.limit("60/minute")
 async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001

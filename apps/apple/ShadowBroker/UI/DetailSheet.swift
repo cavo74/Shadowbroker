@@ -61,7 +61,11 @@ struct DetailSheet: View {
     }
 
     @ViewBuilder private var facts: some View {
-        Field(label: "Vzdialenosť", value: item.distanceKm.kmText, color: Theme.cyan)
+        if case .alert(let a) = item, a.kind == "news" {
+            EmptyView()
+        } else {
+            Field(label: "Vzdialenosť", value: item.distanceKm.kmText, color: Theme.cyan)
+        }
         switch item {
         case .alert(let a):
             Field(label: "Zdroj", value: a.source)
@@ -76,12 +80,15 @@ struct DetailSheet: View {
     }
 
     private var text: String {
-        if case .alert(let a) = item { return a.description }
+        if case .alert(let a) = item, a.kind != "news" { return a.description }
         return ""
     }
 
     private var actions: some View {
         HStack(spacing: 10) {
+            if case .alert(let a) = item, a.kind == "news", let url = URL(string: a.description) {
+                ActionButton(title: "Článok", symbol: "safari") { openURL(url) }
+            }
             ActionButton(title: "Apple Mapy", symbol: "map") {
                 openURL(URL(string: String(format: "https://maps.apple.com/?daddr=%.6f,%.6f", item.coordinate.latitude, item.coordinate.longitude))!)
             }

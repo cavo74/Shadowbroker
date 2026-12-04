@@ -60,6 +60,16 @@ struct APIClient {
         ])
     }
 
+    /// Alerts (and, zoomed in, places) inside the visible map box.
+    func mapItems(south: Double, west: Double, north: Double, east: Double) async throws -> NearbyResponse {
+        try await get("api/map/items", [
+            URLQueryItem(name: "s", value: String(format: "%.4f", south)),
+            URLQueryItem(name: "w", value: String(format: "%.4f", west)),
+            URLQueryItem(name: "n", value: String(format: "%.4f", north)),
+            URLQueryItem(name: "e", value: String(format: "%.4f", east)),
+        ])
+    }
+
     func news(limit: Int = 30) async throws -> [NewsItem] {
         let r: NewsResponse = try await get("api/news/latest", [URLQueryItem(name: "limit", value: String(limit))])
         return r.news

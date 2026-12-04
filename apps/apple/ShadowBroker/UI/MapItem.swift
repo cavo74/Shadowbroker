@@ -44,6 +44,7 @@ enum MapItem: Identifiable, Hashable {
             case "road": return "DOPRAVA"
             case "radiation": return "RADIÁCIA"
             case "earthquake": return "ZEMETRASENIE"
+            case "news": return "SPRÁVY"
             default: return a.kind.uppercased()
             }
         case .place(let p): return Self.placeLabel(p.kind)
@@ -67,6 +68,7 @@ enum MapItem: Identifiable, Hashable {
             case "road": return a.subtype == "closure" ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
             case "radiation": return "atom"
             case "earthquake": return "waveform.path.ecg"
+            case "news": return "newspaper.fill"
             default: return "exclamationmark.circle.fill"
             }
         case .place(let p): return placeSymbol(p.kind)
@@ -85,7 +87,8 @@ enum MapItem: Identifiable, Hashable {
 
     static func color(for item: MapItem) -> Color {
         switch item {
-        case .alert(let a): return Theme.severity(a.severity)
+        case .alert(let a):
+            return a.kind == "news" ? (a.severity == "high" ? Theme.red : Theme.violet) : Theme.severity(a.severity)
         case .place(let p):
             switch p.kind {
             case "hospital": return p.emergency == true ? Theme.red : Theme.cyan

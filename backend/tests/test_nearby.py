@@ -1,6 +1,6 @@
 """Places and alerts around a point for the phone and CarPlay apps."""
 
-from services.nearby import latest_news, nearby
+from services.nearby import in_bbox, latest_news, nearby
 
 DATA = {
     "hospitals": [
@@ -56,3 +56,14 @@ def test_latest_news_trims_fields():
              {"link": "no title"}]
     assert latest_news(items) == [{"title": "A", "link": "l", "published": "", "source": "S", "risk_score": 7,
                                    "lat": 48.1, "lng": 17.1, "articles": 3}]
+
+
+def test_bbox_world_view_has_alerts_but_no_places():
+    data = {**DATA, "news": [{"title": "War", "link": "x", "risk_score": 9, "coords": [15.5, 48.5]},
+                             {"title": "Calm", "link": "y", "risk_score": 2, "coords": [10.0, 10.0]}]}
+    world = in_bbox(data, -80, -180, 80, 180)
+    assert {a["kind"] for a in world["alerts"]} == {"road", "radiation", "earthquake", "news"}
+    assert world["places"] == []
+    city = in_bbox(data, 48.0, 16.9, 48.4, 17.4)
+    assert "h1" in [p["id"] for p in city["places"]] and "h2" not in [p["id"] for p in city["places"]]
+    assert [a["id"] for a in city["alerts"]] == ["r1"]

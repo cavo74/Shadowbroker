@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -7,6 +8,9 @@ final class AppModel: ObservableObject {
     @Published var updated: Date?
     @Published var error: String?
     @Published var loading = false
+    /// What the map shows: everything inside the visible region, the whole world when zoomed out.
+    @Published var mapData: NearbyResponse?
+    private var mapTask: Task<Void, Never>?
     private(set) var center = CLLocationCoordinate2D(latitude: Config.fallbackLatitude, longitude: Config.fallbackLongitude)
 
     func refresh(around point: CLLocationCoordinate2D? = nil, radiusKm: Double? = nil) async {
@@ -25,6 +29,33 @@ final class AppModel: ObservableObject {
             Session.shared.requireLogin()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    func loadMap(_ region: MKCoordinateRegion) {
+        mapTask?.cancel()
+        mapTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)  // wait until the map stops moving
+            guard !Task.isCancelled else { return }
+            let latHalf = region.span.latitudeDelta / 2, lonHalf = region.span.longitudeDelta / 2
+            let south = max(-90, region.center.latitude - latHalf), north = min(90, region.center.latitude + latHalf)
+            var west = region.center.longitude - lonHalf, east = region.center.longitude + lonHalf
+            if region.span.longitudeDelta >= 359 { west = -180; east = 180 }
+            if west < -180 { west += 360 }
+            if east > 180 { east -= 360 }
+            await Session.shared.syncCookies()
+            do {
+                let data = try await APIClient.shared.mapItems(south: south, west: west, north: north, east: east)
+                guard !Task.isCancelled else { return }
+                mapData = data
+                updated = Date()
+                error = nil
+            } catch APIError.notSignedIn {
+                Session.shared.requireLogin()
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
         }
     }
 }

@@ -14,6 +14,9 @@ from typing import Any
 
 PLACE_LAYERS = {"hospitals": "hospital", "pharmacies": "pharmacy", "fire_stations": "fire", "embassies": "embassy"}
 PLACES_PER_KIND = 5
+PLACES_PER_KIND_BBOX = 60
+PLACES_MAX_SPAN_DEG = 1.2
+NEWS_MIN_RISK = 5
 SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 EARTHQUAKE_MIN_MAG = 3.0
 EARTHQUAKE_RADIUS_KM = 300.0
@@ -33,7 +36,8 @@ def _point(item: dict[str, Any]) -> tuple[float, float] | None:
     return float(lat), float(lng)
 
 
-def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float) -> list[dict[str, Any]]:
+def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float,
+            per_kind: int = PLACES_PER_KIND) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for layer, kind in PLACE_LAYERS.items():
         found = []
@@ -45,7 +49,7 @@ def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float) -> l
             if d <= radius_km:
                 found.append((d, it, pt))
         found.sort(key=lambda x: x[0])
-        for d, it, pt in found[:PLACES_PER_KIND]:
+        for d, it, pt in found[:per_kind]:
             out.append({
                 "id": str(it.get("id")),
                 "kind": kind,
@@ -124,6 +128,75 @@ def _earthquake_alert(it: dict[str, Any]) -> dict[str, Any] | None:
         "description": "",
         "source": "USGS",
         "time": str(it["time"]) if it.get("time") is not None else None,
+    }
+
+
+def _news_alert(it: dict[str, Any]) -> dict[str, Any] | None:
+    risk = it.get("risk_score")
+    if not isinstance(risk, (int, float)) or risk < NEWS_MIN_RISK:
+        return None
+    severity = "high" if risk >= 8 else "medium" if risk >= 6 else "low"
+    return {
+        "kind": "news",
+        "subtype": "news",
+        "severity": severity,
+        "title": it.get("title") or "",
+        "description": it.get("link") or "",
+        "source": it.get("source") or "",
+        "time": it.get("published") or None,
+    }
+
+
+def _news_point(it: dict[str, Any]) -> tuple[float, float] | None:
+    c = it.get("coords")
+    if isinstance(c, list) and len(c) == 2 and all(isinstance(v, (int, float)) for v in c):
+        return float(c[0]), float(c[1])
+    return None
+
+
+ALERT_LAYERS = (
+    ("sk_roads", _road_alert, _point),
+    ("radiation", _radiation_alert, _point),
+    ("earthquakes", _earthquake_alert, _point),
+    ("news", _news_alert, _news_point),
+)
+
+
+def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit: int = 400) -> dict[str, Any]:
+    """Everything on the visible map: alerts anywhere in the box, places only when zoomed in
+    to a region (they number in the thousands)."""
+    clat, clon = (s + n) / 2, (w + e) / 2
+
+    def inside(pt: tuple[float, float]) -> bool:
+        lat, lon = pt
+        return s <= lat <= n and (w <= lon <= e if w <= e else (lon >= w or lon <= e))
+
+    alerts: list[dict[str, Any]] = []
+    for layer, build, locate in ALERT_LAYERS:
+        for it in data.get(layer) or []:
+            pt = locate(it)
+            if pt is None or not inside(pt):
+                continue
+            alert = build(it)
+            if alert is None:
+                continue
+            alerts.append({"id": str(it.get("id") or it.get("link") or f"{layer}-{pt}"), **alert,
+                           "lat": pt[0], "lng": pt[1], "distance_km": round(distance_km(clat, clon, *pt), 2)})
+    alerts.sort(key=lambda a: (SEVERITY_RANK.get(a["severity"], 9), a["distance_km"]))
+    places: list[dict[str, Any]] = []
+    if n - s <= PLACES_MAX_SPAN_DEG:
+        radius = distance_km(clat, clon, n, e)
+        places = [p for p in _places(data, clat, clon, radius, per_kind=PLACES_PER_KIND_BBOX)
+                  if inside((p["lat"], p["lng"]))]
+    counts: dict[str, int] = {}
+    for a in alerts:
+        counts[a["severity"]] = counts.get(a["severity"], 0) + 1
+    return {
+        "generated_at": datetime.fromtimestamp(time.time(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "counts": {"alerts": len(alerts), "places": len(places), "by_severity": counts},
+        "alerts": alerts[:limit],
+        "places": places,
+        "radiation_stations": [],
     }
 
 

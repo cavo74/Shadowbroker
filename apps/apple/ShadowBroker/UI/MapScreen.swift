@@ -14,7 +14,8 @@ struct MapScreen: View {
     @State private var centeredOnUser = false
 
     private var items: [MapItem] {
-        let all = (model.nearby?.places.map(MapItem.place) ?? []) + (model.nearby?.alerts.map(MapItem.alert) ?? [])
+        let data = model.mapData ?? model.nearby
+        let all = (data?.places.map(MapItem.place) ?? []) + (data?.alerts.map(MapItem.alert) ?? [])
         return all.filter(settings.shows)
     }
 
@@ -44,9 +45,13 @@ struct MapScreen: View {
             MapCompass()
             MapScaleView()
         }
-        .onMapCameraChange(frequency: .onEnd) { context in visible = context.region }
+        .onMapCameraChange(frequency: .onEnd) { context in
+            visible = context.region
+            model.loadMap(context.region)
+        }
         .safeAreaInset(edge: .top) { header }
         .overlay(alignment: .bottom) { searchHere }
+        .overlay(alignment: .trailing) { zoomButtons }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(item: $selected) { item in
             DetailSheet(item: item)
@@ -62,6 +67,40 @@ struct MapScreen: View {
             centeredOnUser = true
             camera = .region(MKCoordinateRegion(center: new.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.4)))
             Task { await model.refresh(around: new.coordinate) }
+        }
+    }
+
+    /// + and − for a mouse or one hand: halve or double the visible span around its centre.
+    private var zoomButtons: some View {
+        VStack(spacing: 0) {
+            zoomButton("plus") { zoom(by: 0.5) }
+            Rectangle().fill(Theme.cyan.opacity(0.35)).frame(width: 28, height: 1)
+            zoomButton("minus") { zoom(by: 2) }
+        }
+        .background(Color.black.opacity(0.7))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.cyan.opacity(0.5), lineWidth: 1))
+        .padding(.trailing, 12)
+    }
+
+    private func zoomButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Theme.cyan)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func zoom(by factor: Double) {
+        let region = visible ?? MKCoordinateRegion(center: model.center,
+                                                   span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5))
+        let span = MKCoordinateSpan(latitudeDelta: min(max(region.span.latitudeDelta * factor, 0.002), 120),
+                                    longitudeDelta: min(max(region.span.longitudeDelta * factor, 0.002), 200))
+        withAnimation(.easeInOut(duration: 0.25)) {
+            camera = .region(MKCoordinateRegion(center: region.center, span: span))
         }
     }
 
@@ -86,33 +125,12 @@ struct MapScreen: View {
         .background(LinearGradient(colors: [Theme.background.opacity(0.95), .clear], startPoint: .top, endPoint: .bottom))
     }
 
+    /// The map reloads by itself after every move; only an error is shown here.
     @ViewBuilder private var searchHere: some View {
-        if let region = visible, moved(region) {
-            Button {
-                let radius = max(settings.radiusKm, min(150, region.span.latitudeDelta * 111 / 2))
-                Task { await model.refresh(around: region.center, radiusKm: radius) }
-            } label: {
-                Label("HĽADAŤ V TEJTO OBLASTI", systemImage: "scope")
-                    .font(Theme.mono(12, .bold))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .foregroundStyle(Theme.cyan)
-                    .background(Color.black.opacity(0.75))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Theme.cyan.opacity(0.7), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .padding(.bottom, 24)
-        } else if let error = model.error {
+        if let error = model.error {
             Text(error).font(Theme.mono(11)).foregroundStyle(Theme.red)
                 .padding(10).background(Color.black.opacity(0.75)).clipShape(RoundedRectangle(cornerRadius: 8))
                 .padding(.bottom, 24)
         }
-    }
-
-    private func moved(_ region: MKCoordinateRegion) -> Bool {
-        let a = CLLocation(latitude: region.center.latitude, longitude: region.center.longitude)
-        let b = CLLocation(latitude: model.center.latitude, longitude: model.center.longitude)
-        return a.distance(from: b) > 5_000
     }
 }
