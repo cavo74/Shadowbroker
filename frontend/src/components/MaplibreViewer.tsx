@@ -2087,6 +2087,7 @@ const MaplibreViewer = ({
     familyGeoJSON && 'family-layer',
     publicServicesGeoJSON && 'public-services-layer',
     publicServicesGeoJSON && 'public-services-minor',
+    publicServicesGeoJSON && 'public-services-embassies',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -5344,9 +5345,29 @@ const MaplibreViewer = ({
             id="public-services-layer"
             type="symbol"
             minzoom={6}
-            filter={['==', ['get', 'minor'], 0]}
+            filter={['all', ['==', ['get', 'minor'], 0], ['!=', ['get', 'kind'], 'embassy']]}
             layout={{
               'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 11, 0.55, 15, 0.7],
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#f1f5f9', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+          {/* Embassies from a continental view: Slovak missions across Europe are few */}
+          <Layer
+            id="public-services-embassies"
+            type="symbol"
+            minzoom={3}
+            filter={['==', ['get', 'kind'], 'embassy']}
+            layout={{
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.3, 6, 0.4, 11, 0.55, 15, 0.7],
               'icon-image': ['get', 'icon'],
               'icon-allow-overlap': false,
               'symbol-sort-key': ['get', 'rank'],
