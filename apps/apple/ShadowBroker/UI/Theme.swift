@@ -133,6 +133,7 @@ struct Chip: View {
 struct GlowPin: View {
     let symbol: String
     let color: Color
+    var rotation: Angle = .zero
 
     var body: some View {
         ZStack {
@@ -140,6 +141,7 @@ struct GlowPin: View {
             Circle().fill(Color.black.opacity(0.78)).frame(width: 26, height: 26)
                 .overlay(Circle().stroke(color, lineWidth: 2))
             Image(systemName: symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(color)
+                .rotationEffect(rotation)
         }
         .shadow(color: color.opacity(0.8), radius: 6)
     }

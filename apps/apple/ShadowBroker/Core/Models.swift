@@ -13,6 +13,19 @@ struct NearbyResponse: Decodable {
     let alerts: [Alert]
     let places: [Place]
     let radiationStations: [RadiationStation]?
+    let vehicles: [Vehicle]?
+}
+
+/// Aircraft, ships and trains in view.
+struct Vehicle: Decodable, Identifiable, Hashable {
+    let id: String
+    let kind: String          // aircraft, military, jet, ship, train
+    let name: String
+    let lat: Double
+    let lng: Double
+    let heading: Double?
+    let detail: String
+    let country: String
 }
 
 struct RadiationStation: Decodable, Identifiable, Hashable {

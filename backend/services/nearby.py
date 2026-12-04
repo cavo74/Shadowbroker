@@ -154,12 +154,91 @@ def _news_point(it: dict[str, Any]) -> tuple[float, float] | None:
     return None
 
 
+def _conflict_alert(it: dict[str, Any]) -> dict[str, Any] | None:
+    if not it.get("title"):
+        return None
+    return {
+        "kind": "conflict",
+        "subtype": it.get("category") or "event",
+        "severity": "high",
+        "title": str(it.get("title"))[:200],
+        "description": it.get("link") or "",
+        "source": "Liveuamap" + (f" · {it['region']}" if it.get("region") else ""),
+        "time": it.get("date") or None,
+    }
+
+
+WEATHER_SEVERITY = {"Extreme": "critical", "Severe": "high", "Moderate": "medium", "Minor": "low"}
+
+
+def _weather_alert(it: dict[str, Any]) -> dict[str, Any] | None:
+    return {
+        "kind": "weather",
+        "subtype": it.get("event") or "",
+        "severity": WEATHER_SEVERITY.get(it.get("severity") or "", "low"),
+        "title": it.get("event") or it.get("headline") or "",
+        "description": it.get("headline") or "",
+        "source": "NWS",
+        "time": it.get("expires") or None,
+    }
+
+
+def _centroid(it: dict[str, Any]) -> tuple[float, float] | None:
+    """Middle of a GeoJSON polygon's outer ring (weather alert areas)."""
+    geom = it.get("geometry") or {}
+    coords = geom.get("coordinates") or []
+    ring = coords[0] if geom.get("type") == "Polygon" and coords else coords[0][0] if geom.get("type") == "MultiPolygon" and coords else []
+    pts = [p for p in ring if isinstance(p, (list, tuple)) and len(p) >= 2]
+    if not pts:
+        return None
+    return sum(p[1] for p in pts) / len(pts), sum(p[0] for p in pts) / len(pts)
+
+
 ALERT_LAYERS = (
     ("sk_roads", _road_alert, _point),
     ("radiation", _radiation_alert, _point),
     ("earthquakes", _earthquake_alert, _point),
     ("news", _news_alert, _news_point),
+    ("liveuamap", _conflict_alert, _point),
+    ("weather_alerts", _weather_alert, _centroid),
 )
+
+# Moving things: (layer, kind); each capped to the ones nearest the middle of the view.
+VEHICLE_LAYERS = (
+    ("military_flights", "military"),
+    ("private_jets", "jet"),
+    ("commercial_flights", "aircraft"),
+    ("trains", "train"),
+    ("ships", "ship"),
+)
+VEHICLES_PER_KIND = 250
+
+
+def _vehicle(kind: str, it: dict[str, Any], pt: tuple[float, float]) -> dict[str, Any]:
+    if kind == "train":
+        name = it.get("name") or it.get("number") or ""
+        bits = [it.get("route"), f"{round(it['speed_kmh'])} km/h" if isinstance(it.get("speed_kmh"), (int, float)) else None,
+                it.get("operator"), it.get("status")]
+    elif kind == "ship":
+        name = it.get("name") or ""
+        bits = [it.get("type") if it.get("type") not in (None, "unknown", "other") else None,
+                f"{it['sog']} kn" if isinstance(it.get("sog"), (int, float)) and it["sog"] else None, it.get("desc")]
+    else:
+        name = it.get("callsign") or it.get("registration") or ""
+        alt = it.get("alt")
+        bits = [it.get("military_type"), f"{round(alt)} m" if isinstance(alt, (int, float)) else None,
+                " → ".join(x for x in (it.get("origin_name"), it.get("dest_name")) if x and x != "UNKNOWN") or None]
+    heading = it.get("heading")
+    return {
+        "id": str(it.get("id") or it.get("icao24") or it.get("mmsi") or f"{kind}-{name}-{pt[0]:.3f}-{pt[1]:.3f}"),
+        "kind": kind,
+        "name": str(name),
+        "lat": pt[0],
+        "lng": pt[1],
+        "heading": heading if isinstance(heading, (int, float)) else None,
+        "detail": " · ".join(str(b) for b in bits if b),
+        "country": it.get("country") or "",
+    }
 
 
 def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit: int = 400) -> dict[str, Any]:
@@ -183,6 +262,15 @@ def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit:
             alerts.append({"id": str(it.get("id") or it.get("link") or f"{layer}-{pt}"), **alert,
                            "lat": pt[0], "lng": pt[1], "distance_km": round(distance_km(clat, clon, *pt), 2)})
     alerts.sort(key=lambda a: (SEVERITY_RANK.get(a["severity"], 9), a["distance_km"]))
+    vehicles: list[dict[str, Any]] = []
+    for layer, kind in VEHICLE_LAYERS:
+        found = []
+        for it in data.get(layer) or []:
+            pt = _point(it)
+            if pt is not None and inside(pt):
+                found.append((distance_km(clat, clon, *pt), it, pt))
+        found.sort(key=lambda x: x[0])
+        vehicles.extend(_vehicle(kind, it, pt) for _, it, pt in found[:VEHICLES_PER_KIND])
     places: list[dict[str, Any]] = []
     if n - s <= PLACES_MAX_SPAN_DEG:
         radius = distance_km(clat, clon, n, e)
@@ -196,6 +284,7 @@ def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit:
         "counts": {"alerts": len(alerts), "places": len(places), "by_severity": counts},
         "alerts": alerts[:limit],
         "places": places,
+        "vehicles": vehicles,
         "radiation_stations": [],
     }
 

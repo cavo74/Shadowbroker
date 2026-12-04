@@ -5,11 +5,13 @@ import SwiftUI
 enum MapItem: Identifiable, Hashable {
     case alert(Alert)
     case place(Place)
+    case vehicle(Vehicle)
 
     var id: String {
         switch self {
         case .alert(let a): return "a-" + a.id
         case .place(let p): return "p-" + p.id
+        case .vehicle(let v): return "v-" + v.id
         }
     }
 
@@ -17,6 +19,7 @@ enum MapItem: Identifiable, Hashable {
         switch self {
         case .alert(let a): return CLLocationCoordinate2D(latitude: a.lat, longitude: a.lng)
         case .place(let p): return CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng)
+        case .vehicle(let v): return CLLocationCoordinate2D(latitude: v.lat, longitude: v.lng)
         }
     }
 
@@ -24,6 +27,7 @@ enum MapItem: Identifiable, Hashable {
         switch self {
         case .alert(let a): return a.title
         case .place(let p): return p.name
+        case .vehicle(let v): return v.name.isEmpty ? Self.vehicleLabel(v.kind) : v.name
         }
     }
 
@@ -31,6 +35,7 @@ enum MapItem: Identifiable, Hashable {
         switch self {
         case .alert(let a): return a.distanceKm
         case .place(let p): return p.distanceKm
+        case .vehicle: return 0
         }
     }
 
@@ -45,9 +50,23 @@ enum MapItem: Identifiable, Hashable {
             case "radiation": return "RADIÁCIA"
             case "earthquake": return "ZEMETRASENIE"
             case "news": return "SPRÁVY"
+            case "conflict": return "KONFLIKT"
+            case "weather": return "POČASIE"
             default: return a.kind.uppercased()
             }
         case .place(let p): return Self.placeLabel(p.kind)
+        case .vehicle(let v): return Self.vehicleLabel(v.kind)
+        }
+    }
+
+    static func vehicleLabel(_ kind: String) -> String {
+        switch kind {
+        case "military": return "VOJENSKÉ LIETADLO"
+        case "jet": return "SÚKROMNÝ JET"
+        case "aircraft": return "LIETADLO"
+        case "train": return "VLAK"
+        case "ship": return "LOĎ"
+        default: return kind.uppercased()
         }
     }
 
@@ -69,9 +88,17 @@ enum MapItem: Identifiable, Hashable {
             case "radiation": return "atom"
             case "earthquake": return "waveform.path.ecg"
             case "news": return "newspaper.fill"
+            case "conflict": return "exclamationmark.shield.fill"
+            case "weather": return "cloud.bolt.fill"
             default: return "exclamationmark.circle.fill"
             }
         case .place(let p): return placeSymbol(p.kind)
+        case .vehicle(let v):
+            switch v.kind {
+            case "train": return "tram.fill"
+            case "ship": return "ferry.fill"
+            default: return "airplane"
+            }
         }
     }
 
@@ -97,7 +124,22 @@ enum MapItem: Identifiable, Hashable {
             case "embassy": return Theme.violet
             default: return Theme.dim
             }
+        case .vehicle(let v):
+            switch v.kind {
+            case "military": return Theme.red
+            case "jet": return Theme.violet
+            case "aircraft": return Theme.cyan
+            case "train": return Theme.amber
+            case "ship": return Theme.green
+            default: return Theme.dim
+            }
         }
+    }
+
+    /// Aircraft and ships point where they head (the airplane symbol points east, i.e. 90°).
+    var rotation: Angle {
+        guard case .vehicle(let v) = self, let h = v.heading, v.kind != "train" else { return .zero }
+        return .degrees(v.kind == "ship" ? 0 : h - 90)
     }
 }
 

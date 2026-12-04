@@ -16,6 +16,8 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     SectionHeader(title: "upozornenia")
                     kinds(LayerSettings.alertKinds)
+                    SectionHeader(title: "v pohybe")
+                    kinds(LayerSettings.vehicleKinds)
                     SectionHeader(title: "miesta")
                     kinds(LayerSettings.placeKinds)
 

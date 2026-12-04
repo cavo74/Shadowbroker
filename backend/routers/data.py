@@ -1269,7 +1269,9 @@ async def map_items(
 
     with _data_lock:
         snapshot = {k: list(latest_data.get(k) or []) for k in
-                    ("hospitals", "pharmacies", "fire_stations", "embassies", "sk_roads", "radiation", "earthquakes", "news")}
+                    ("hospitals", "pharmacies", "fire_stations", "embassies", "sk_roads", "radiation", "earthquakes",
+                     "news", "liveuamap", "weather_alerts", "military_flights", "private_jets", "commercial_flights",
+                     "trains", "ships")}
     return await asyncio.to_thread(in_bbox, snapshot, s, w, n, e, limit)
 
 

@@ -17,6 +17,15 @@ final class LayerSettings: ObservableObject {
         Kind(id: "radiation", title: "Radiácia", symbol: "atom"),
         Kind(id: "earthquake", title: "Zemetrasenia", symbol: "waveform.path.ecg"),
         Kind(id: "news", title: "Správy", symbol: "newspaper.fill"),
+        Kind(id: "conflict", title: "Konflikty", symbol: "exclamationmark.shield.fill"),
+        Kind(id: "weather", title: "Výstrahy počasia", symbol: "cloud.bolt.fill"),
+    ]
+    static let vehicleKinds = [
+        Kind(id: "military", title: "Vojenské lietadlá", symbol: "airplane"),
+        Kind(id: "jet", title: "Súkromné jety", symbol: "airplane"),
+        Kind(id: "aircraft", title: "Dopravné lietadlá", symbol: "airplane"),
+        Kind(id: "train", title: "Vlaky", symbol: "tram.fill"),
+        Kind(id: "ship", title: "Lode", symbol: "ferry.fill"),
     ]
     static let placeKinds = [
         Kind(id: "hospital", title: "Nemocnice", symbol: "cross.case.fill"),
@@ -38,7 +47,8 @@ final class LayerSettings: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        hidden = Set(d.stringArray(forKey: "hiddenKinds") ?? [])
+        // Airliners and ships number in the thousands: off until the user turns them on.
+        hidden = Set(d.stringArray(forKey: "hiddenKinds") ?? ["aircraft", "ship"])
         let r = d.double(forKey: "radiusKm")
         radiusKm = r > 0 ? r : 40
         clusters = d.object(forKey: "clusterPins") as? Bool ?? true
@@ -50,6 +60,7 @@ final class LayerSettings: ObservableObject {
         switch item {
         case .alert(let a): return shows(a.kind)
         case .place(let p): return shows(p.kind)
+        case .vehicle(let v): return shows(v.kind)
         }
     }
 

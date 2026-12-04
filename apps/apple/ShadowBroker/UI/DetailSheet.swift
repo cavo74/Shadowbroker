@@ -61,7 +61,11 @@ struct DetailSheet: View {
     }
 
     @ViewBuilder private var facts: some View {
-        if case .alert(let a) = item, a.kind == "news" {
+        if case .vehicle(let v) = item {
+            if !v.detail.isEmpty { Field(label: "Detail", value: v.detail) }
+            if !v.country.isEmpty { Field(label: "Krajina", value: v.country) }
+            if let h = v.heading { Field(label: "Kurz", value: "\(Int(h))°", color: Theme.cyan) }
+        } else if case .alert(let a) = item, ["news", "conflict"].contains(a.kind) {
             EmptyView()
         } else {
             Field(label: "Vzdialenosť", value: item.distanceKm.kmText, color: Theme.cyan)
@@ -71,6 +75,8 @@ struct DetailSheet: View {
             Field(label: "Zdroj", value: a.source)
             if let time = a.time { Field(label: "Čas", value: time.replacingOccurrences(of: "T", with: " ").replacingOccurrences(of: "Z", with: " UTC")) }
             if a.planned == true { Field(label: "Typ", value: "plánované", color: Theme.amber) }
+        case .vehicle:
+            EmptyView()
         case .place(let p):
             if !p.address.isEmpty { Field(label: "Adresa", value: p.address) }
             if !p.openingHours.isEmpty { Field(label: "Otvorené", value: p.openingHours) }
@@ -80,13 +86,13 @@ struct DetailSheet: View {
     }
 
     private var text: String {
-        if case .alert(let a) = item, a.kind != "news" { return a.description }
+        if case .alert(let a) = item, !["news", "conflict"].contains(a.kind) { return a.description }
         return ""
     }
 
     private var actions: some View {
         HStack(spacing: 10) {
-            if case .alert(let a) = item, a.kind == "news", let url = URL(string: a.description) {
+            if case .alert(let a) = item, ["news", "conflict"].contains(a.kind), let url = URL(string: a.description) {
                 ActionButton(title: "Článok", symbol: "safari") { openURL(url) }
             }
             ActionButton(title: "Apple Mapy", symbol: "map") {

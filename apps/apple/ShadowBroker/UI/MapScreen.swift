@@ -16,6 +16,7 @@ struct MapScreen: View {
     private var items: [MapItem] {
         let data = model.mapData ?? model.nearby
         let all = (data?.places.map(MapItem.place) ?? []) + (data?.alerts.map(MapItem.alert) ?? [])
+            + (data?.vehicles?.map(MapItem.vehicle) ?? [])
         return all.filter(settings.shows)
     }
 
@@ -30,7 +31,7 @@ struct MapScreen: View {
             ForEach(clusters) { cluster in
                 Annotation("", coordinate: cluster.coordinate, anchor: .center) {
                     if cluster.items.count == 1 {
-                        GlowPin(symbol: cluster.lead.symbol, color: cluster.lead.color)
+                        GlowPin(symbol: cluster.lead.symbol, color: cluster.lead.color, rotation: cluster.lead.rotation)
                             .onTapGesture { selected = cluster.lead }
                     } else {
                         ClusterPin(count: cluster.items.count, color: cluster.lead.color)
@@ -61,6 +62,13 @@ struct MapScreen: View {
         .task {
             location.start()
             if model.nearby == nil { await model.refresh() }
+        }
+        .task {
+            // Aircraft, ships and trains move: reload the view every 30 seconds while the map is open.
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if let visible { model.loadMap(visible) }
+            }
         }
         .onChange(of: location.location) { _, new in
             guard let new, !centeredOnUser else { return }

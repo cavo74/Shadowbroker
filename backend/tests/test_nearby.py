@@ -67,3 +67,18 @@ def test_bbox_world_view_has_alerts_but_no_places():
     city = in_bbox(data, 48.0, 16.9, 48.4, 17.4)
     assert "h1" in [p["id"] for p in city["places"]] and "h2" not in [p["id"] for p in city["places"]]
     assert [a["id"] for a in city["alerts"]] == ["r1"]
+
+
+def test_bbox_vehicles_conflicts_and_weather():
+    data = {
+        "military_flights": [{"callsign": "RCH1", "lat": 48.2, "lng": 17.2, "alt": 9000, "heading": 90, "military_type": "cargo"}],
+        "trains": [{"id": "t1", "name": "R 601", "lat": 48.3, "lng": 18.1, "speed_kmh": 80.4, "route": "Nitra → Bratislava"}],
+        "ships": [{"name": "Far", "lat": 10, "lng": 10}],
+        "liveuamap": [{"id": "c1", "title": "Shelling", "lat": 48.25, "lng": 17.5, "link": "u", "region": "Ukraine"}],
+        "weather_alerts": [{"id": "w1", "event": "Flood Warning", "severity": "Severe",
+                            "geometry": {"type": "Polygon", "coordinates": [[[17.0, 48.0], [18.0, 48.0], [18.0, 49.0], [17.0, 49.0]]]}}],
+    }
+    got = in_bbox(data, 48.0, 16.9, 48.6, 18.4)
+    assert [(v["kind"], v["name"]) for v in got["vehicles"]] == [("military", "RCH1"), ("train", "R 601")]
+    assert got["vehicles"][1]["detail"] == "Nitra → Bratislava · 80 km/h"
+    assert {(a["kind"], a["severity"]) for a in got["alerts"]} == {("conflict", "high"), ("weather", "high")}
