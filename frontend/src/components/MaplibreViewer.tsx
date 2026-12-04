@@ -117,6 +117,7 @@ import {
   svgPharmacy,
   svgEmbassy,
   makeTrainBadge,
+  makeRadiationBadge,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -227,7 +228,7 @@ import { useStopRoute } from '@/components/map/hooks/useStopRoute';
 import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
 import AirportBoard from '@/components/AirportBoard';
 import PublicServiceDetails, { PUBLIC_SERVICE_COLORS } from '@/components/PublicServiceDetails';
-import RadiationDetails, { radiationColor } from '@/components/RadiationDetails';
+import RadiationDetails, { RADIATION_ICON_COLORS, radiationColor } from '@/components/RadiationDetails';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -1312,6 +1313,11 @@ const MaplibreViewer = ({
       // Train icons
       loadImg('train-amtrak', makeTrainBadge('#f97316'));
       loadImg('train-fin', makeTrainBadge('#38bdf8'));
+      // Radiation stations: one trefoil per dose-rate colour, plain and anomalous
+      for (const [lvl, color] of RADIATION_ICON_COLORS) {
+        loadImg(`radiation-${lvl}`, makeRadiationBadge(color));
+        loadImg(`radiation-${lvl}-anomaly`, makeRadiationBadge(color, true));
+      }
       // Military base icons (square with X or circle)
       for (const spec of MILBASE_ICON_SPECS) {
         loadImg(
@@ -5395,20 +5401,25 @@ const MaplibreViewer = ({
           />
         </Source>
 
-        {/* Gamma dose rate stations: colour by µSv/h, red ring for an anomaly; volunteer sensors smaller */}
+        {/* Gamma dose rate stations: radiation trefoil coloured by µSv/h, red ring for an anomaly */}
         <Source id="radiation-source" type="geojson" data={EMPTY_FC}>
           <Layer
             id="radiation-layer"
-            type="circle"
-            layout={{ 'circle-sort-key': ['get', 'rank'] }}
-            paint={{
-              'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, ['case', ['==', ['get', 'anomaly'], 1], 5, 2.5],
-                6, ['case', ['==', ['get', 'anomaly'], 1], 7, 4], 10, 7],
-              'circle-color': ['step', ['get', 'usv'], '#22c55e', 0.2, '#facc15', 0.3, '#f97316', 1, '#ef4444'],
-              'circle-opacity': ['case', ['==', ['get', 'volunteer'], 1], 0.75, 0.9],
-              'circle-stroke-color': ['case', ['==', ['get', 'anomaly'], 1], '#ef4444', '#0f172a'],
-              'circle-stroke-width': ['case', ['==', ['get', 'anomaly'], 1], 2.5, 0.8],
+            type="symbol"
+            layout={{
+              'icon-image': [
+                'concat',
+                'radiation-',
+                ['step', ['get', 'usv'], 'normal', 0.2, 'raised', 0.3, 'elevated', 1, 'high'],
+                ['case', ['==', ['get', 'anomaly'], 1], '-anomaly', ''],
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 2, ['case', ['==', ['get', 'anomaly'], 1], 0.42, 0.28],
+                6, ['case', ['==', ['get', 'anomaly'], 1], 0.55, 0.4], 10, 0.62],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'symbol-sort-key': ['get', 'rank'],
             }}
+            paint={{ 'icon-opacity': ['case', ['==', ['get', 'volunteer'], 1], 0.75, 1] }}
           />
           <Layer
             id="radiation-labels"

@@ -1338,7 +1338,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'radiation',
           name: t('layers.radiation'),
-          source: 'SHMÚ · BfS · Safecast',
+          source: 'SHMÚ · BfS · Safecast · Rosatom',
           count: data?.radiation?.length || 0,
           icon: Radiation,
         },

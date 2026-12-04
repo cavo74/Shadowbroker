@@ -44,6 +44,21 @@ def test_parse_safecast_converts_cpm_and_drops_stale_and_air_sensors():
     assert [(g["id"], g["usv_h"], g["country"]) for g in got] == [("safecast-a", 0.1, "JP"), ("safecast-b", 0.2, "UA")]
 
 
+def test_parse_rosatom_converts_hundredths_and_skips_service_and_stale():
+    now = 1_800_000_000
+    xml = (
+        '<?xml version="1.0" encoding="utf-8" ?><response status="ok"><sensor_list>'
+        f'<sensor id="7_1" terrId="7" lat="52.09" lng="47.95" icon="green" name="г. Балаково" value="8" time="{now - 600}" />'
+        f'<sensor id="7_2" terrId="7" lat="52.1" lng="47.9" icon="service" name="Сервис" time="{now - 600}" />'
+        f'<sensor id="7_3" terrId="7" lat="52.1" lng="47.9" icon="green" name="Старый" value="9" time="{now - 3 * 86400}" />'
+        '</sensor_list><territory_list><territory index="7" name="Балаковская АЭС" /></territory_list></response>'
+    )
+    got = rad.parse_rosatom(xml, now)
+    assert [(g["id"], g["usv_h"], g["country"], g["name"]) for g in got] == [
+        ("rosatom-7_1", 0.08, "RU", "г. Балаково (Балаковская АЭС)"),
+    ]
+
+
 def test_level_classes():
     assert [rad.level(v) for v in (0.1, 0.3, 1.0, 12, None)] == ["normal", "elevated", "high", "very_high", "unknown"]
 

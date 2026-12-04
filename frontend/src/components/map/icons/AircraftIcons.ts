@@ -734,6 +734,19 @@ export const svgEmbassy = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="6" fill="#3b0764" stroke="#c084fc" stroke-width="2"/><path d="M10 7 V25" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/><path d="M11 8 C14 6.5 16.5 9.5 19.5 8.2 C21 7.6 22 7.5 23 8 V16.5 C22 16 21 16.1 19.5 16.7 C16.5 18 14 15 11 16.5 Z" fill="#c084fc"/>',
 );
 
+// Radiation station: trefoil in the dose-rate colour on a dark disc; an anomaly gets a red ring.
+const TREFOIL =
+  'M17.55 18.68 L21.10 24.83 A10.2 10.2 0 0 1 10.90 24.83 L14.45 18.68 A3.1 3.1 0 0 0 17.55 18.68 Z ' +
+  'M12.90 16.00 L5.80 16.00 A10.2 10.2 0 0 1 10.90 7.17 L14.45 13.32 A3.1 3.1 0 0 0 12.90 16.00 Z ' +
+  'M17.55 13.32 L21.10 7.17 A10.2 10.2 0 0 1 26.20 16.00 L19.10 16.00 A3.1 3.1 0 0 0 17.55 13.32 Z';
+export const makeRadiationBadge = (color: string, anomaly = false) =>
+  mapBadge(
+    (anomaly
+      ? '<circle cx="16" cy="16" r="14" fill="#0b1220" stroke="#ef4444" stroke-width="3.5"/>'
+      : `<circle cx="16" cy="16" r="14" fill="#0b1220" stroke="${color}" stroke-width="1.5"/>`) +
+      `<path d="${TREFOIL}" fill="${color}"/><circle cx="16" cy="16" r="1.9" fill="${color}"/>`,
+  );
+
 // Moving train: front view of a modern unit in a round badge (ring colour per source).
 export const makeTrainBadge = (ring: string) =>
   mapBadge(

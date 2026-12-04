@@ -840,20 +840,21 @@ async def radiation(
     lon: float | None = None,
     radius_km: float = 100,
     country: str = "",
-    network: Literal["", "SHMÚ", "BfS ODL", "Safecast"] = "",
+    network: Literal["", "SHMÚ", "BfS ODL", "Safecast", "Rosatom ASKRO"] = "",
     anomalies_only: bool = False,
     limit: int = 20,
 ) -> dict[str, Any]:
     """Gamma dose rate (radiation) from monitoring stations: Slovakia (SHMÚ, 30 stations),
-    Germany (BfS, about 1,600) and Safecast volunteer Geiger counters worldwide (mostly Japan,
-    Ukraine, the Americas; approximate). Values in µSv/h; outdoor background is roughly
+    Germany (BfS, about 1,600), Russia (Rosatom ASKRO, about 200 probes around 21 nuclear
+    plants and sites, e.g. Balakovo NPP in Saratov oblast, Leningrad, Kursk) and Safecast
+    volunteer Geiger counters worldwide (mostly Japan, Ukraine, the Americas; approximate). Values in µSv/h; outdoor background is roughly
     0.05-0.3. level: normal / elevated (>=0.3) / high (>=1) / very_high (>=10). anomaly: the
     value is at least 1.5x and 0.05 µSv/h above the station's own usual level (usual_usv_h),
     or SHMÚ flags an alarm. Rain raises readings for a few hours (radon washout); a single
     Safecast sensor can be faulty, so check neighbours before concluding anything. Official
     warnings come from the national authorities (in Slovakia ÚVZ SR / SHMÚ), not from this tool.
 
-    Near a point: lat/lon with radius_km. Or filter by country ("SK", "DE", "JP") / network.
+    Near a point: lat/lon with radius_km. Or filter by country ("SK", "DE", "RU", "JP") / network.
     Always returns a summary per network (stations, median, max, anomalies).
     """
     data = await sb_command("get_layer_slice", {"layers": ["radiation"]})
@@ -895,7 +896,7 @@ async def radiation(
         results.append(row)
     return {"summary": summary, "count": len(rows), "results": results,
             "order": "nearest first" if near else "highest first",
-            "source": "SHMÚ (shmu.sk), BfS ODL (dl-de/by-2-0), Safecast (CC0)"}
+            "source": "SHMÚ (shmu.sk), BfS ODL (dl-de/by-2-0), Safecast (CC0), Rosatom (russianatom.ru)"}
 
 
 # --------------------------------------------------------------------------- car trip check

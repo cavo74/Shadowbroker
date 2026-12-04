@@ -6,6 +6,8 @@
   Datenlizenz Deutschland – Namensnennung 2.0).
 * Safecast: volunteers' real-time Geiger counters worldwide (CC0); counts per
   minute are converted with the tube's calibration factor, so values are approximate.
+* Rosatom ASKRO: about 220 probes around 21 Russian nuclear plants and sites, from
+  the public map russianatom.ru (values in hundredths of µSv/h).
 
 Every value is also compared with the station's own usual level (a slow moving
 average kept on disk), because natural background differs a lot between places:
@@ -40,10 +42,12 @@ BFS_URL = (
     "&typeName=opendata:odlinfo_odl_1h_latest&outputFormat=application/json"
 )
 SAFECAST_URL = "https://tt.safecast.org/devices"
+ROSATOM_URL = "https://www.russianatom.ru/data_source/last_indications.php"
 
 # Counts per minute for 1 µSv/h (Safecast's calibration for its tubes).
 CPM_PER_USVH = {"lnd_7318u": 334.0, "lnd_7318c": 334.0, "lnd_7128ec": 108.0, "lnd_712u": 108.0, "lnd_78017": 334.0}
 SAFECAST_MAX_AGE_S = 24 * 3600
+ROSATOM_MAX_AGE_S = 24 * 3600
 _BASELINE_FILE = Path(__file__).resolve().parents[2] / "data" / "radiation_baseline.json"
 _ALPHA = 0.05  # moving average weight of a new hourly value
 _MIN_SAMPLES = 12  # before this many values a station has no usual level yet
@@ -173,6 +177,42 @@ def parse_safecast(devices: list[dict[str, Any]], now: float | None = None) -> l
     return out
 
 
+def parse_rosatom(xml_text: str, now: float | None = None) -> list[dict[str, Any]]:
+    """Rosatom's ASKRO probes; ``value`` is in hundredths of µSv/h, ``time`` epoch seconds,
+    probes in service mode (no value) and readings older than a day are dropped."""
+    import defusedxml.ElementTree as ET
+
+    now = time.time() if now is None else now
+    root = ET.fromstring(xml_text)
+    sites = {t.get("index"): t.get("name") or "" for t in root.iter("territory")}
+    out = []
+    for el in root.iter("sensor"):
+        a = el.attrib
+        try:
+            value, when = float(a["value"]), float(a["time"])
+            lat, lng = float(a["lat"]), float(a["lng"])
+        except (KeyError, ValueError):
+            continue
+        if now - when > ROSATOM_MAX_AGE_S:
+            continue
+        site = sites.get(a.get("terrId"), "")
+        name = a.get("name") or a.get("id") or ""
+        out.append({
+            "id": f"rosatom-{a.get('id')}",
+            "network": "Rosatom ASKRO",
+            "name": f"{name} ({site})" if site else name,
+            "country": "RU",
+            "lat": round(lat, 5),
+            "lng": round(lng, 5),
+            "usv_h": round(value / 100, 4),
+            "measured_at": _iso(when),
+            "alarm": False,
+            "sensor": f"Rosatom ASKRO probe near {site}" if site else "Rosatom ASKRO probe",
+            "url": "https://www.russianatom.ru/",
+        })
+    return out
+
+
 # --------------------------------------------------------------------------- anomaly detection
 
 
@@ -262,6 +302,7 @@ def fetch_radiation() -> None:
         ("SHMÚ", lambda: parse_shmu(_get_json(SHMU_URL, "radiation-shmu"), _shmu_table())),
         ("BfS ODL", lambda: parse_bfs(_get_json(BFS_URL, "radiation-bfs"))),
         ("Safecast", lambda: parse_safecast(_get_json(SAFECAST_URL, "radiation-safecast"))),
+        ("Rosatom ASKRO", lambda: parse_rosatom(_get_text(ROSATOM_URL, "radiation-rosatom"))),
     ):
         try:
             got = load()
