@@ -12,12 +12,23 @@ struct MapScreen: View {
     @State private var selected: MapItem?
     @State private var visible: MKCoordinateRegion?
     @State private var centeredOnUser = false
+    @State private var showSearch = false
 
     private var items: [MapItem] {
         let data = model.mapData ?? model.nearby
         let all = (data?.places.map(MapItem.place) ?? []) + (data?.alerts.map(MapItem.alert) ?? [])
             + (data?.vehicles?.map(MapItem.vehicle) ?? [])
         return all.filter(settings.shows)
+    }
+
+    /// How many of each kind the server returned for the view, before the layer switches.
+    private var counts: [String: Int] {
+        let data = model.mapData ?? model.nearby
+        var c: [String: Int] = [:]
+        for a in data?.alerts ?? [] { c[a.kind, default: 0] += 1 }
+        for p in data?.places ?? [] { c[p.kind, default: 0] += 1 }
+        for v in data?.vehicles ?? [] { c[v.kind, default: 0] += 1 }
+        return c
     }
 
     private var clusters: [PinCluster] {
@@ -54,6 +65,11 @@ struct MapScreen: View {
         .overlay(alignment: .bottom) { searchHere }
         .overlay(alignment: .trailing) { zoomButtons }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .sheet(isPresented: $showSearch) {
+            SearchSheet { region in withAnimation { camera = .region(region) } }
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.background)
+        }
         .sheet(item: $selected) { item in
             DetailSheet(item: item)
                 .presentationDetents([.fraction(0.45), .large])
@@ -113,24 +129,32 @@ struct MapScreen: View {
     }
 
     private var header: some View {
-        HStack {
-            Text("ShadowBroker").font(Theme.mono(17, .semibold)).foregroundStyle(.white)
-            Spacer()
-            LiveBadge(updated: model.updated, loading: model.loading)
-            Button { showSettings = true } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.cyan)
-                    .frame(width: 36, height: 36)
-                    .background(Color.black.opacity(0.65))
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Theme.cyan.opacity(0.5), lineWidth: 1))
+        VStack(spacing: 8) {
+            HStack {
+                Text("ShadowBroker").font(Theme.mono(17, .semibold)).foregroundStyle(.white)
+                Spacer()
+                LiveBadge(updated: model.updated, loading: model.loading)
+                roundButton("magnifyingglass") { showSearch = true }
+                roundButton("slider.horizontal.3") { showSettings = true }
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            LayerBar(settings: settings, counts: counts)
         }
-        .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(LinearGradient(colors: [Theme.background.opacity(0.95), .clear], startPoint: .top, endPoint: .bottom))
+    }
+
+    private func roundButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.cyan)
+                .frame(width: 36, height: 36)
+                .background(Color.black.opacity(0.65))
+                .clipShape(Circle())
+                .overlay(Circle().stroke(Theme.cyan.opacity(0.5), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     /// The map reloads by itself after every move; only an error is shown here.
