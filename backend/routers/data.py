@@ -1215,7 +1215,7 @@ async def airport_board(
         return JSONResponse({"detail": str(e)}, status_code=503)
 
 
-@router.get("/api/route/check")
+@router.get("/api/trip/check")
 @limiter.limit("10/minute")
 async def route_check(
     request: Request,  # noqa: ARG001

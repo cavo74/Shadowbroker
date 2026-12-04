@@ -863,7 +863,7 @@ async def route_check(
         except ValueError:
             return {"error": "depart_at must look like 2026-12-05T07:30"}
     resp = await http.get(
-        f"{BACKEND_URL}/api/route/check",
+        f"{BACKEND_URL}/api/trip/check",
         params={"origin": origin, "destination": destination, "depart_at": depart,
                 "alternatives": max(0, min(3, int(alternatives)))},
         timeout=90,
