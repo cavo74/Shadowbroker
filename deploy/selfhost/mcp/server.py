@@ -831,6 +831,53 @@ async def airport_board(
     return out
 
 
+# --------------------------------------------------------------------------- car trip check
+
+
+@server.tool(annotations=READ_ONLY)
+async def route_check(
+    origin: str,
+    destination: str,
+    depart_at: str = "",
+    alternatives: int = 2,
+) -> dict[str, Any]:
+    """Check a car trip before leaving: routes with live traffic and what is on each one.
+
+    origin / destination: a place or address ("Nitra", "Stephansplatz, Wien", "Hlavná 1, Košice")
+    or "lat,lon" (e.g. from my_car or family_locations). depart_at: local ISO time
+    ("2026-12-05T07:30") for predicted traffic, empty for now. alternatives: 0-3.
+    Each route: via (road numbers in order), countries, distance_km, duration_min,
+    extra_vs_fastest_min, traffic_delay_min, usual_min, departure/arrival (local),
+    motorway_km, toll_sections (motorway vignettes needed in SK, AT, CZ, HU, SI),
+    incidents (TomTom: jams, accidents, roadworks, lane or road closures, with km_along,
+    delay_min, description, until; on_route="near" means a short or point incident that may
+    be on a crossing road or ramp), slovak_road_reports (road administration closures,
+    detours, snow/ice), and links: waze (destination only, Waze picks its own route) and
+    google_maps (alternatives pinned with two waypoints). Recommend a route and give the link.
+    Data: TomTom, SSC zjazdnost.sk.
+    """
+    depart = depart_at.strip()
+    if depart and depart != "now" and len(depart) <= 19:
+        try:
+            depart = datetime.fromisoformat(depart).replace(tzinfo=LOCAL_TZ).isoformat(timespec="seconds")
+        except ValueError:
+            return {"error": "depart_at must look like 2026-12-05T07:30"}
+    resp = await http.get(
+        f"{BACKEND_URL}/api/route/check",
+        params={"origin": origin, "destination": destination, "depart_at": depart,
+                "alternatives": max(0, min(3, int(alternatives)))},
+        timeout=90,
+    )
+    data = resp.json()
+    if resp.status_code != 200:
+        return {"error": data.get("detail") or f"HTTP {resp.status_code}"}
+    for r in data.get("routes") or []:
+        r.pop("polyline", None)
+        for inc in r.get("incidents") or []:
+            inc.pop("lat", None), inc.pop("lon", None)
+    return data
+
+
 # --------------------------------------------------------------------------- trains (Transitous)
 # Transitous (transitous.org) is a community-run, MOTIS-based journey planner
 # over open timetables from across Europe, including the ŽSR GTFS feed. Free

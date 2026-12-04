@@ -1215,6 +1215,24 @@ async def airport_board(
         return JSONResponse({"detail": str(e)}, status_code=503)
 
 
+@router.get("/api/route/check")
+@limiter.limit("10/minute")
+async def route_check(
+    request: Request,  # noqa: ARG001
+    origin: str = Query(..., min_length=2, max_length=200),
+    destination: str = Query(..., min_length=2, max_length=200),
+    depart_at: str = Query("", max_length=40, pattern=r"^(now|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)?)?$"),
+    alternatives: int = Query(2, ge=0, le=3),
+):
+    """Car routes with live traffic (TomTom) and the incidents and Slovak road reports on each."""
+    from services.fetchers.route_check import RouteError, check
+
+    try:
+        return await asyncio.to_thread(check, origin, destination, depart_at, alternatives)
+    except RouteError as e:
+        return JSONResponse({"detail": str(e)}, status_code=503)
+
+
 @router.post("/api/owntracks")
 @limiter.limit("300/minute")
 async def owntracks_post(request: Request):
