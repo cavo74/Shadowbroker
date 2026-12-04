@@ -1234,6 +1234,25 @@ async def route_check(
         return JSONResponse({"detail": str(e)}, status_code=503)
 
 
+@router.get("/api/nearby")
+@limiter.limit("60/minute")
+async def nearby_endpoint(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    radius_km: float = Query(30, gt=0, le=300),
+    limit: int = Query(50, ge=1, le=200),
+):
+    """Nearest places and the alerts around a point (phone and CarPlay apps)."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import nearby
+
+    with _data_lock:
+        snapshot = {k: list(latest_data.get(k) or []) for k in
+                    ("hospitals", "pharmacies", "fire_stations", "embassies", "sk_roads", "radiation", "earthquakes")}
+    return await asyncio.to_thread(nearby, snapshot, lat, lon, radius_km, limit)
+
+
 @router.post("/api/owntracks")
 @limiter.limit("300/minute")
 async def owntracks_post(request: Request):

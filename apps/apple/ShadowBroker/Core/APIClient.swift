@@ -1,0 +1,70 @@
+import Foundation
+
+enum APIError: LocalizedError {
+    case notSignedIn
+    case http(Int)
+    case server(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notSignedIn: return "Nie si prihlásený na server."
+        case .http(let code): return "Server odpovedal chybou \(code)."
+        case .server(let message): return message
+        }
+    }
+}
+
+struct APIClient {
+    static let shared = APIClient()
+
+    private let session: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.httpCookieStorage = .shared
+        cfg.httpShouldSetCookies = true
+        cfg.timeoutIntervalForRequest = 60
+        return URLSession(configuration: cfg)
+    }()
+
+    private let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+
+    private struct Detail: Decodable { let detail: String }
+
+    func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
+        var parts = URLComponents(url: Config.server.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        parts.queryItems = query
+        var request = URLRequest(url: parts.url!)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.http(0) }
+        // Cloudflare Access answers an unsigned request with a redirect to its login page.
+        let isJSON = (http.value(forHTTPHeaderField: "Content-Type") ?? "").contains("json")
+        if http.url?.host != Config.server.host || http.statusCode == 401 || http.statusCode == 403 || !isJSON {
+            throw APIError.notSignedIn
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            if let detail = try? JSONDecoder().decode(Detail.self, from: data) { throw APIError.server(detail.detail) }
+            throw APIError.http(http.statusCode)
+        }
+        return try decoder.decode(T.self, from: data)
+    }
+
+    func nearby(lat: Double, lon: Double, radiusKm: Double = 40) async throws -> NearbyResponse {
+        try await get("api/nearby", [
+            URLQueryItem(name: "lat", value: String(format: "%.5f", lat)),
+            URLQueryItem(name: "lon", value: String(format: "%.5f", lon)),
+            URLQueryItem(name: "radius_km", value: String(Int(radiusKm))),
+        ])
+    }
+
+    func tripCheck(origin: String, destination: String) async throws -> TripCheck {
+        try await get("api/trip/check", [
+            URLQueryItem(name: "origin", value: origin),
+            URLQueryItem(name: "destination", value: destination),
+            URLQueryItem(name: "alternatives", value: "2"),
+        ])
+    }
+}

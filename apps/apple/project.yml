@@ -1,0 +1,68 @@
+# Generate the Xcode project with: cd apps/apple && xcodegen
+name: ShadowBroker
+options:
+  bundleIdPrefix: sk.vytlacmi
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  ShadowBroker-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: ShadowBroker/App
+      - path: ShadowBroker/Core
+      - path: ShadowBroker/UI
+      - path: ShadowBroker/CarPlay
+      - path: ShadowBroker/Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.vytlacmi.shadowbroker
+        PRODUCT_NAME: ShadowBroker
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # CarPlay needs Apple's entitlement in the provisioning profile; the Simulator does not check it.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": ShadowBroker/CarPlay/CarPlay.entitlements
+    info:
+      path: ShadowBroker/App/Info-iOS.plist
+      properties:
+        CFBundleDisplayName: ShadowBroker
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocationWhenInUseUsageDescription: "ShadowBroker shows alerts and places around you."
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneConfigurationName: CarPlay
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
+  ShadowBroker-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: ShadowBroker/App
+        excludes: ["Info-iOS.plist"]
+      - path: ShadowBroker/Core
+      - path: ShadowBroker/UI
+      - path: ShadowBroker/Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.vytlacmi.shadowbroker
+        PRODUCT_NAME: ShadowBroker
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: ShadowBroker/App/macOS.entitlements
+    info:
+      path: ShadowBroker/App/Info-macOS.plist
+      properties:
+        CFBundleDisplayName: ShadowBroker
+        LSApplicationCategoryType: public.app-category.news
+        NSLocationUsageDescription: "ShadowBroker shows alerts and places around you."
+        NSLocationWhenInUseUsageDescription: "ShadowBroker shows alerts and places around you."
