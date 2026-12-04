@@ -227,6 +227,7 @@ import { useStopRoute } from '@/components/map/hooks/useStopRoute';
 import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
 import AirportBoard from '@/components/AirportBoard';
 import PublicServiceDetails, { PUBLIC_SERVICE_COLORS } from '@/components/PublicServiceDetails';
+import RadiationDetails, { radiationColor } from '@/components/RadiationDetails';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
@@ -243,6 +244,7 @@ import {
   telegramMapPinCoords,
   buildFamilyGeoJSON,
   buildPublicServicesGeoJSON,
+  buildRadiationGeoJSON,
   FAMILY_STALE_S,
 } from '@/components/map/geoJSONBuilders';
 
@@ -407,6 +409,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'rail_stations',
   'energy_stations',
   'sk_weather',
+  'radiation',
   'weather',
   'ba_transit',
   'pandora_vehicles',
@@ -650,6 +653,10 @@ const MaplibreViewer = ({
       ),
     [activeLayers.fire_stations, activeLayers.hospitals, activeLayers.pharmacies, activeLayers.embassies,
       data?.fire_stations, data?.hospitals, data?.pharmacies, data?.embassies],
+  );
+  const radiationGeoJSON = useMemo(
+    () => (activeLayers.radiation ? buildRadiationGeoJSON(data?.radiation) : null),
+    [activeLayers.radiation, data?.radiation],
   );
   const familyGeoJSON = useMemo(
     () => (activeLayers.family ? buildFamilyGeoJSON(data?.family_members) : null),
@@ -1343,7 +1350,10 @@ const MaplibreViewer = ({
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
     initializeMap(e.target);
     setMapReady(true);
-  }, [initializeMap, theme, basemapPalette]);
+    // Report the starting view too, not only after the first move (the Waze button needs the centre).
+    const c = e.target.getCenter();
+    onViewStateChange?.({ zoom: e.target.getZoom(), latitude: c.lat, longitude: c.lng });
+  }, [initializeMap, theme, basemapPalette, onViewStateChange]);
 
   const onMapStyleData = useCallback((e: { target: maplibregl.Map }) => {
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
@@ -2088,6 +2098,7 @@ const MaplibreViewer = ({
     publicServicesGeoJSON && 'public-services-layer',
     publicServicesGeoJSON && 'public-services-minor',
     publicServicesGeoJSON && 'public-services-embassies',
+    radiationGeoJSON && 'radiation-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -2190,6 +2201,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
   useImperativeSource(mapForHook, 'family-source', familyGeoJSON, 30);
   useImperativeSource(mapForHook, 'public-services-source', publicServicesGeoJSON, 120);
+  useImperativeSource(mapForHook, 'radiation-source', radiationGeoJSON, 120);
   useImperativeSource(mapForHook, 'family-track-source', familyTrack, 0);
   useImperativeSource(mapForHook, 'bus-stations-source', busStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'bus-stops-source', busStopsGeoJSON, 120);
@@ -5383,6 +5395,37 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Gamma dose rate stations: colour by µSv/h, red ring for an anomaly; volunteer sensors smaller */}
+        <Source id="radiation-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="radiation-layer"
+            type="circle"
+            layout={{ 'circle-sort-key': ['get', 'rank'] }}
+            paint={{
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, ['case', ['==', ['get', 'anomaly'], 1], 5, 2.5],
+                6, ['case', ['==', ['get', 'anomaly'], 1], 7, 4], 10, 7],
+              'circle-color': ['step', ['get', 'usv'], '#22c55e', 0.2, '#facc15', 0.3, '#f97316', 1, '#ef4444'],
+              'circle-opacity': ['case', ['==', ['get', 'volunteer'], 1], 0.75, 0.9],
+              'circle-stroke-color': ['case', ['==', ['get', 'anomaly'], 1], '#ef4444', '#0f172a'],
+              'circle-stroke-width': ['case', ['==', ['get', 'anomaly'], 1], 2.5, 0.8],
+            }}
+          />
+          <Layer
+            id="radiation-labels"
+            type="symbol"
+            minzoom={8}
+            layout={{
+              'text-field': ['get', 'label'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Family members (OwnTracks) */}
         <Source id="family-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -6299,6 +6342,33 @@ const MaplibreViewer = ({
                       className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
                   </div>
                   <PublicServiceDetails s={ps} />
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'radiation' &&
+          (() => {
+            const st = data?.radiation?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!st) return null;
+            const color = radiationColor(st.usv_h);
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={10}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 220, maxWidth: 320 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>☢ {st.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <RadiationDetails s={st} />
                 </div>
               </Popup>
             );

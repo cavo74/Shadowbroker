@@ -95,6 +95,7 @@ from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
 from services.fetchers.sk_public_services import fetch_public_services  # noqa: F401
 from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
+from services.fetchers.radiation import fetch_radiation  # noqa: F401
 from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
 from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
 from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
@@ -977,6 +978,17 @@ def start_scheduler():
         id="public_services",
         max_instances=1,
         misfire_grace_time=3600,
+    )
+
+    # Gamma dose rates (SHMÚ, BfS, Safecast) — every 30 minutes, also for the MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_radiation, "fetch_radiation"),
+        "interval",
+        minutes=30,
+        next_run_time=datetime.utcnow() + timedelta(seconds=90),
+        id="radiation",
+        max_instances=1,
+        misfire_grace_time=600,
     )
 
     # Slovak district weather and SHMÚ warnings — every 10 minutes while the layer is on

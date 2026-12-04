@@ -55,6 +55,7 @@ import {
   Truck,
   RefreshCw,
   PlaneLanding,
+  Radiation,
 } from 'lucide-react';
 import RoadCorridorLayerControls from '@/components/RoadCorridorLayerControls';
 import EnergyFilterControls from '@/components/EnergyFilterControls';
@@ -134,6 +135,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   pharmacies: 'pharmacies',
   embassies: 'embassies',
   sk_weather: 'sk_weather',
+  radiation: 'radiation',
   weather_radar: 'weather',
   ba_transit: 'ba_transit',
   sk_buses: 'ba_transit',
@@ -229,6 +231,7 @@ const WORLDVIEW_PANEL_DATA_KEYS = [
   'pharmacies',
   'embassies',
   'sk_weather',
+  'radiation',
   'weather',
   'ba_transit',
   'pandora_vehicles',
@@ -1331,6 +1334,13 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
           source: 'SHMÚ / Meteoalarm + Open-Meteo',
           count: data?.sk_weather?.filter((d) => d.max_level >= 2).length || 0,
           icon: CloudSun,
+        },
+        {
+          id: 'radiation',
+          name: t('layers.radiation'),
+          source: 'SHMÚ · BfS · Safecast',
+          count: data?.radiation?.length || 0,
+          icon: Radiation,
         },
         {
           id: 'weather_radar',

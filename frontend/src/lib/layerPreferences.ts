@@ -80,6 +80,7 @@ export function getDefaultActiveLayers(): ActiveLayers {
     pharmacies: false,
     embassies: false,
     sk_weather: false,
+    radiation: false,
     weather_radar: false,
     ba_transit: false,
     sk_buses: false,

@@ -667,6 +667,25 @@ export interface PublicService {
   source: string;
 }
 
+export interface RadiationStation {
+  id: string;
+  network: 'SHMÚ' | 'BfS ODL' | 'Safecast' | string;
+  name: string;
+  country: string;
+  lat: number;
+  lng: number;
+  /** gamma dose rate in µSv/h */
+  usv_h: number;
+  level: 'normal' | 'elevated' | 'high' | 'very_high' | 'unknown';
+  usual_usv_h: number | null;
+  ratio: number | null;
+  anomaly: boolean;
+  alarm: boolean;
+  measured_at: string | null;
+  sensor: string;
+  url: string;
+}
+
 export interface EnergyStation {
   id: string;
   kind: 'fuel' | 'ev';
@@ -1138,6 +1157,7 @@ export interface DashboardData {
   pharmacies?: PublicService[];
   embassies?: PublicService[];
   sk_weather?: SkWeatherDistrict[];
+  radiation?: RadiationStation[];
   ba_transit?: TransitVehicle[];
   pandora_vehicles?: PandoraVehicle[];
   family_members?: FamilyMember[];
@@ -1537,6 +1557,7 @@ export interface ActiveLayers {
   pharmacies: boolean;
   embassies: boolean;
   sk_weather: boolean;
+  radiation: boolean;
   weather_radar: boolean;
   ba_transit: boolean;
   sk_buses: boolean;

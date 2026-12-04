@@ -35,6 +35,7 @@ COPY --chown=1001:0 backend/services/fetchers/sk_public_services.py /app/service
 COPY --chown=1001:0 backend/services/fetchers/ev_availability.py /app/services/fetchers/ev_availability.py
 COPY --chown=1001:0 backend/services/fetchers/route_check.py /app/services/fetchers/route_check.py
 COPY --chown=1001:0 backend/services/fetchers/sk_weather.py /app/services/fetchers/sk_weather.py
+COPY --chown=1001:0 backend/services/fetchers/radiation.py /app/services/fetchers/radiation.py
 COPY --chown=1001:0 backend/services/fetchers/earth_observation.py /app/services/fetchers/earth_observation.py
 COPY --chown=1001:0 backend/services/telegram_translate.py /app/services/telegram_translate.py
 COPY --chown=1001:0 backend/services/fetchers/news.py /app/services/fetchers/news.py

@@ -42,6 +42,7 @@ import type {
   RailStation,
   EnergyStation,
   PublicService,
+  RadiationStation,
   SkWeatherDistrict,
   TransitVehicle,
   PandoraVehicle,
@@ -2342,5 +2343,30 @@ export function buildPublicServicesGeoJSON(...lists: (PublicService[] | undefine
         geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
       };
     }),
+  };
+}
+
+// ─── Radiation (gamma dose rate stations) ────────────────────────────────
+
+/** Stations as points; anomalies and higher values sort on top. */
+export function buildRadiationGeoJSON(stations?: RadiationStation[]): FC {
+  const items = (stations || []).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(s.usv_h));
+  if (!items.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: items.map((s) => ({
+      type: 'Feature' as const,
+      properties: {
+        id: s.id,
+        type: 'radiation',
+        name: s.name,
+        usv: s.usv_h,
+        label: s.usv_h < 1 ? `${Math.round(s.usv_h * 1000)}` : s.usv_h.toFixed(1),
+        anomaly: s.anomaly ? 1 : 0,
+        volunteer: s.network === 'Safecast' ? 1 : 0,
+        rank: (s.anomaly ? 0 : 1000) - Math.round(s.usv_h * 100),
+      },
+      geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+    })),
   };
 }

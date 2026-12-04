@@ -831,6 +831,73 @@ async def airport_board(
     return out
 
 
+# --------------------------------------------------------------------------- radiation
+
+
+@server.tool(annotations=READ_ONLY)
+async def radiation(
+    lat: float | None = None,
+    lon: float | None = None,
+    radius_km: float = 100,
+    country: str = "",
+    network: Literal["", "SHMÚ", "BfS ODL", "Safecast"] = "",
+    anomalies_only: bool = False,
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Gamma dose rate (radiation) from monitoring stations: Slovakia (SHMÚ, 30 stations),
+    Germany (BfS, about 1,600) and Safecast volunteer Geiger counters worldwide (mostly Japan,
+    Ukraine, the Americas; approximate). Values in µSv/h; outdoor background is roughly
+    0.05-0.3. level: normal / elevated (>=0.3) / high (>=1) / very_high (>=10). anomaly: the
+    value is at least 1.5x and 0.05 µSv/h above the station's own usual level (usual_usv_h),
+    or SHMÚ flags an alarm. Rain raises readings for a few hours (radon washout); a single
+    Safecast sensor can be faulty, so check neighbours before concluding anything. Official
+    warnings come from the national authorities (in Slovakia ÚVZ SR / SHMÚ), not from this tool.
+
+    Near a point: lat/lon with radius_km. Or filter by country ("SK", "DE", "JP") / network.
+    Always returns a summary per network (stations, median, max, anomalies).
+    """
+    data = await sb_command("get_layer_slice", {"layers": ["radiation"]})
+    items = (data.get("layers") or {}).get("radiation") or []
+    if not items:
+        return {"count": 0, "results": [], "note": "Data is not loaded yet; try again in a few minutes."}
+    summary: dict[str, Any] = {}
+    for net in sorted({i.get("network") for i in items}):
+        vals = sorted(i["usv_h"] for i in items if i.get("network") == net)
+        top = max((i for i in items if i.get("network") == net), key=lambda i: i["usv_h"])
+        summary[net] = {
+            "stations": len(vals), "median_usv_h": vals[len(vals) // 2], "max_usv_h": vals[-1],
+            "max_at": f"{top.get('name')} ({top.get('country')})",
+            "anomalies": sum(1 for i in items if i.get("network") == net and i.get("anomaly")),
+        }
+    want = country.strip().upper()[:2]
+    near = lat is not None and lon is not None
+    radius = max(1.0, min(2000.0, float(radius_km)))
+    rows = []
+    for it in items:
+        if want and it.get("country") != want:
+            continue
+        if network and it.get("network") != network:
+            continue
+        if anomalies_only and not it.get("anomaly"):
+            continue
+        d = haversine_km(lat, lon, it["lat"], it["lng"]) if near else None
+        if d is not None and d > radius:
+            continue
+        rows.append((d, it))
+    rows.sort(key=lambda r: (r[0] if r[0] is not None else 0.0) if near else -r[1]["usv_h"])
+    results = []
+    for d, it in rows[: max(1, min(100, int(limit)))]:
+        row = {k: it.get(k) for k in ("name", "network", "country", "usv_h", "level", "anomaly", "usual_usv_h",
+                                       "ratio", "measured_at", "sensor", "url")}
+        row.update(lat=it["lat"], lon=it["lng"])
+        if d is not None:
+            row["distance_km"] = round(d, 1)
+        results.append(row)
+    return {"summary": summary, "count": len(rows), "results": results,
+            "order": "nearest first" if near else "highest first",
+            "source": "SHMÚ (shmu.sk), BfS ODL (dl-de/by-2-0), Safecast (CC0)"}
+
+
 # --------------------------------------------------------------------------- car trip check
 
 

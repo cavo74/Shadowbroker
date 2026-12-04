@@ -219,6 +219,7 @@
     "railStations": "Rail stations",
     "baTransit": "City transport (Bratislava, Prešov, Nitra)",
     "energyStations": "Fuel & EV charging",
+    "radiation": "Radiation (dose rate)",
     "skWeather": "Weather & warnings (SK)",
     "weatherRadar": "Precipitation radar",
     "pandora": "My car (Pandora)",

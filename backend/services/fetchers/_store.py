@@ -64,6 +64,7 @@ class DashboardData(TypedDict, total=False):
     pharmacies: List[Dict[str, Any]]
     embassies: List[Dict[str, Any]]
     sk_weather: List[Dict[str, Any]]
+    radiation: List[Dict[str, Any]]
     rail_stations: List[Dict[str, Any]]
     ba_transit: List[Dict[str, Any]]
     pandora_vehicles: List[Dict[str, Any]]
@@ -134,6 +135,7 @@ latest_data: DashboardData = {
     "pharmacies": [],
     "embassies": [],
     "sk_weather": [],
+    "radiation": [],
     "rail_stations": [],
     "ba_transit": [],
     "pandora_vehicles": [],
@@ -520,6 +522,7 @@ active_layers: dict[str, bool] = {
     "pharmacies": False,
     "embassies": False,
     "sk_weather": False,
+    "radiation": False,
     "weather_radar": False,
     "rail_stations": False,
     "ba_transit": False,
