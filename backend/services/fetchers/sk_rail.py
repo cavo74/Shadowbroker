@@ -346,6 +346,28 @@ def scheduled_positions(now: datetime | None = None) -> list[dict[str, Any]]:
     return out
 
 
+def trip_timetable(tt: Timetable, train_id: str, now: datetime | None = None) -> dict[str, Any] | None:
+    """All stops of a running Slovak train (id ``SK-<trip_id>-<YYYYMMDD>`` from the trains
+    layer) with scheduled times, and which of them it has already left."""
+    if not train_id.startswith("SK-") or len(train_id) < 13:
+        return None
+    trip_id, day_text = train_id[3:-9], train_id[-8:]
+    day = _day(day_text)
+    trip = next((t for t in tt.trips if t.trip_id == trip_id), None)
+    if trip is None or day is None:
+        return None
+    now = now or datetime.now(TZ)
+    midnight = datetime(day.year, day.month, day.day, tzinfo=TZ)
+    t = int((now.astimezone(TZ) - midnight).total_seconds())
+    stops = []
+    for stop_id, arr, dep in trip.stops:
+        name, lat, lon = tt.stops[stop_id]
+        stops.append({"name": name, "arrival": _hhmm(arr), "departure": _hhmm(dep),
+                      "lat": lat, "lng": lon, "passed": dep < t})
+    return {"id": train_id, "name": trip.name, "number": trip.number, "operator": trip.operator,
+            "headsign": trip.headsign, "stops": stops}
+
+
 def station_departures(tt: Timetable, now: datetime) -> dict[str, list[dict[str, str]]]:
     """Next departures per stop within the window (all trips, today and yesterday's late ones)."""
     window: dict[str, list[tuple[int, dict[str, str]]]] = {}

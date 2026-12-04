@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import Foundation
 import MapKit
@@ -11,6 +12,15 @@ final class AppModel: ObservableObject {
     /// What the map shows: everything inside the visible region, the whole world when zoomed out.
     @Published var mapData: NearbyResponse?
     private var mapTask: Task<Void, Never>?
+    @Published var tab: AppTab = .map
+    /// Menu and keyboard commands for the map screen.
+    let commands = PassthroughSubject<MapCommand, Never>()
+
+    func send(_ command: MapCommand) {
+        if tab != .map, command != .refresh { tab = .map }
+        commands.send(command)
+        if command == .refresh { Task { await refresh() } }
+    }
     private(set) var center = CLLocationCoordinate2D(latitude: Config.fallbackLatitude, longitude: Config.fallbackLongitude)
 
     func refresh(around point: CLLocationCoordinate2D? = nil, radiusKm: Double? = nil) async {
@@ -23,7 +33,10 @@ final class AppModel: ObservableObject {
                                                        radiusKm: radiusKm ?? LayerSettings.shared.radiusKm)
             updated = Date()
             error = nil
-            if let nearby { Notifier.process(nearby) }
+            if let nearby {
+                Notifier.process(nearby)
+                WidgetBridge.publish(nearby, radiusKm: radiusKm ?? LayerSettings.shared.radiusKm)
+            }
         } catch APIError.notSignedIn {
             error = APIError.notSignedIn.errorDescription
             Session.shared.requireLogin()

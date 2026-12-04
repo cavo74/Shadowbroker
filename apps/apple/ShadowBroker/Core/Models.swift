@@ -177,3 +177,23 @@ struct TripCheck: Decodable {
     let routes: [Route]
     let warnings: [String]
 }
+
+
+/// `/api/trains/timetable`: stops of a Slovak train (scheduled; ŽSR has no live delays feed).
+struct TrainTimetable: Decodable {
+    let id: String
+    let name: String
+    let number: String
+    let `operator`: String
+    let headsign: String
+    let stops: [TrainStop]
+}
+
+struct TrainStop: Decodable, Hashable {
+    let name: String
+    let arrival: String
+    let departure: String
+    let lat: Double
+    let lng: Double
+    let passed: Bool
+}

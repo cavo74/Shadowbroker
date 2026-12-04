@@ -86,6 +86,20 @@ struct MapScreen: View {
                 if let visible { model.loadMap(visible) }
             }
         }
+        .onReceive(model.commands) { command in
+            switch command {
+            case .search: showSearch = true
+            case .settings: showSettings = true
+            case .zoomIn: zoom(by: 0.5)
+            case .zoomOut: zoom(by: 2)
+            case .refresh: if let visible { model.loadMap(visible) }
+            case .locate:
+                let c = location.coordinate
+                withAnimation {
+                    camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.4)))
+                }
+            }
+        }
         .onChange(of: location.location) { _, new in
             guard let new, !centeredOnUser else { return }
             centeredOnUser = true

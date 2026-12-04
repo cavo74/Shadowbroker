@@ -13,6 +13,7 @@ struct ShadowBrokerApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.cyan)
         }
+        .commands { AppCommands(model: model) }
         #if os(macOS)
         .defaultSize(width: 1200, height: 800)
         #else
@@ -25,6 +26,7 @@ struct ShadowBrokerApp: App {
 
 struct RootView: View {
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var model: AppModel
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -39,16 +41,19 @@ struct RootView: View {
     }
 
     var body: some View {
-        TabView {
-            MapScreen().tabItem { Label("Mapa", systemImage: "map") }
-            OverviewScreen().tabItem { Label("Prehľad", systemImage: "list.bullet.rectangle") }
-            RouteScreen().tabItem { Label("Trasa", systemImage: "car") }
-            TransitScreen().tabItem { Label("MHD", systemImage: "bus") }
+        TabView(selection: $model.tab) {
+            MapScreen().tabItem { Label("Mapa", systemImage: "map") }.tag(AppTab.map)
+            OverviewScreen().tabItem { Label("Prehľad", systemImage: "list.bullet.rectangle") }.tag(AppTab.overview)
+            RouteScreen().tabItem { Label("Trasa", systemImage: "car") }.tag(AppTab.route)
+            TransitScreen().tabItem { Label("MHD", systemImage: "bus") }.tag(AppTab.transit)
             if showsDashboard {
-                DashboardScreen().tabItem { Label("Dashboard", systemImage: "globe") }
+                DashboardScreen().tabItem { Label("Dashboard", systemImage: "globe") }.tag(AppTab.dashboard)
             }
         }
-        .task { await session.syncCookies() }
+        .task {
+            await session.syncCookies()
+            Notifier.scheduleBackgroundRefresh()
+        }
         .sheet(isPresented: $session.showLogin) { LoginView() }
     }
 }

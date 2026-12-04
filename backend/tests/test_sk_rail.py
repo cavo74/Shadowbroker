@@ -105,3 +105,12 @@ def test_fetch_rail_stations_keeps_cache_without_timetable(monkeypatch):
     sk_rail.fetch_rail_stations()
     with _data_lock:
         assert latest_data["rail_stations"] == [{"id": "cached"}]
+
+
+def test_trip_timetable_marks_stops_already_left(timetable):
+    got = sk_rail.trip_timetable(timetable, "SK-t1-20261202", _at(2, 7, 59))
+    assert [(x["name"], x["departure"], x["passed"]) for x in got["stops"]] == [
+        ("Nitra", "07:51", True), ("Lužianky", "08:00", False), ("Leopoldov", "08:30", False)]
+    assert got["name"] == "REX 1804"
+    assert sk_rail.trip_timetable(timetable, "TR-whatever", _at(2, 8, 0)) is None
+    assert sk_rail.trip_timetable(timetable, "SK-nope-20261202", _at(2, 8, 0)) is None

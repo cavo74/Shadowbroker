@@ -23,13 +23,18 @@ targets:
       - path: ShadowBroker/Core
       - path: ShadowBroker/UI
       - path: ShadowBroker/CarPlay
+      - path: ShadowBroker/Shared
       - path: ShadowBroker/Resources
+    dependencies:
+      - target: ShadowBroker-Widget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.vytlacmi.shadowbroker
         PRODUCT_NAME: ShadowBroker
         TARGETED_DEVICE_FAMILY: "1,2"
-        # CarPlay needs Apple's entitlement in the provisioning profile; the Simulator does not check it.
+        # The app group shares data with the widget. CarPlay needs Apple's entitlement in the
+        # provisioning profile; the Simulator does not check it, so only simulator builds carry it.
+        CODE_SIGN_ENTITLEMENTS: Support/iOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": Support/CarPlay.entitlements
     info:
       path: Support/Info-iOS.plist
@@ -49,6 +54,27 @@ targets:
             CPTemplateApplicationSceneSessionRoleApplication:
               - UISceneConfigurationName: CarPlay
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
+  ShadowBroker-Widget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShadowBroker/Widget
+      - path: ShadowBroker/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.vytlacmi.shadowbroker.widget
+        PRODUCT_NAME: ShadowBrokerWidget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: Support/Widget.entitlements
+        SKIP_INSTALL: YES
+    info:
+      path: Support/Info-Widget.plist
+      properties:
+        CFBundleDisplayName: ShadowBroker
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   ShadowBroker-macOS:
     type: application
     platform: macOS
@@ -56,6 +82,7 @@ targets:
       - path: ShadowBroker/App
       - path: ShadowBroker/Core
       - path: ShadowBroker/UI
+      - path: ShadowBroker/Shared
       - path: ShadowBroker/Resources
     settings:
       base:

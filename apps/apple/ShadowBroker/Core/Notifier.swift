@@ -66,9 +66,9 @@ enum Notifier {
                                                                     content: content, trigger: nil))
     }
 
+    /// Runs for notifications and to keep the widget fresh.
     static func scheduleBackgroundRefresh() {
         #if os(iOS)
-        guard enabled else { return }
         let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(request)
@@ -78,12 +78,12 @@ enum Notifier {
     /// Background check from the last known position (no location updates in the background).
     static func backgroundCheck() async {
         scheduleBackgroundRefresh()
-        guard enabled else { return }
         await Session.shared.syncCookies()
         let c = LocationProvider.shared.coordinate
         if let response = try? await APIClient.shared.nearby(lat: c.latitude, lon: c.longitude,
                                                              radiusKm: LayerSettings.shared.radiusKm) {
             process(response)
+            WidgetBridge.publish(response, radiusKm: LayerSettings.shared.radiusKm)
         }
     }
 }

@@ -6,7 +6,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
-from fastapi import APIRouter, Request, Response, Query, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from limiter import limiter
@@ -1410,6 +1410,22 @@ async def transit_departures(
     complete = ensure_feeds_loaded()
     deps = await asyncio.to_thread(departures, lat, lng, name, limit, None, window, day)
     return {"departures": deps, "loading": not complete}
+
+
+@router.get("/api/trains/timetable")
+@limiter.limit("60/minute")
+async def train_timetable(
+    request: Request,  # noqa: ARG001
+    id: str = Query(..., max_length=120),  # noqa: A002
+):
+    """Stops and scheduled times of a Slovak train from the trains layer."""
+    from services.fetchers.sk_rail import get_timetable, trip_timetable
+
+    tt = get_timetable()
+    found = trip_timetable(tt, id) if tt is not None else None
+    if found is None:
+        raise HTTPException(status_code=404, detail="Cestovný poriadok je len pre slovenské vlaky.")
+    return found
 
 
 @router.get("/api/transit/lines")

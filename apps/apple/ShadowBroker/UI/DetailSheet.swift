@@ -50,6 +50,9 @@ struct DetailSheet: View {
                     facts
                 }
                 .panel()
+                if case .vehicle(let v) = item, v.kind == "train", v.id.hasPrefix("SK-") {
+                    TrainStopsView(trainID: v.id)
+                }
                 if !text.isEmpty {
                     Text(text).font(Theme.mono(13)).foregroundStyle(.white.opacity(0.85))
                 }
@@ -127,4 +130,51 @@ struct ActionButton: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+
+/// The train's stops, struck through once left; the next one is highlighted.
+struct TrainStopsView: View {
+    let trainID: String
+    @State private var timetable: TrainTimetable?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "zastávky podľa cestovného poriadku")
+                .padding(.bottom, 8)
+            if let timetable {
+                let next = timetable.stops.firstIndex { !$0.passed }
+                ForEach(Array(timetable.stops.enumerated()), id: \.offset) { i, stop in
+                    HStack(spacing: 10) {
+                        VStack(spacing: 0) {
+                            Rectangle().fill(i == 0 ? .clear : line(stop)).frame(width: 2, height: 9)
+                            Circle().fill(i == next ? Theme.amber : stop.passed ? Theme.dim : Theme.cyan).frame(width: 9, height: 9)
+                            Rectangle().fill(i == timetable.stops.count - 1 ? .clear : line(stop)).frame(width: 2, height: 9)
+                        }
+                        Text(stop.name)
+                            .font(Theme.mono(13, i == next ? .bold : .regular))
+                            .foregroundStyle(stop.passed ? Theme.dim : .white)
+                            .lineLimit(1)
+                        Spacer()
+                        Text(i == 0 ? stop.departure : stop.arrival)
+                            .font(Theme.mono(12, .semibold))
+                            .foregroundStyle(i == next ? Theme.amber : stop.passed ? Theme.dim : .white)
+                    }
+                }
+                Text("Časy sú podľa grafikonu ŽSR, meškania nie sú verejne dostupné.")
+                    .font(Theme.mono(10)).foregroundStyle(Theme.dim).padding(.top, 8)
+            } else if failed {
+                Text("Cestovný poriadok sa nepodarilo načítať.").font(Theme.mono(11)).foregroundStyle(Theme.dim)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .panel()
+        .task {
+            do { timetable = try await APIClient.shared.trainTimetable(id: trainID) } catch { failed = true }
+        }
+    }
+
+    private func line(_ stop: TrainStop) -> Color { stop.passed ? Theme.dim.opacity(0.5) : Theme.cyan.opacity(0.5) }
 }

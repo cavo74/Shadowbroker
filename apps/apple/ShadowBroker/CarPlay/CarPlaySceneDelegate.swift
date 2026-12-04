@@ -1,5 +1,6 @@
 #if os(iOS)
 import CarPlay
+import CoreLocation
 import UIKit
 
 /// CarPlay (driving task): alerts and places around the car, and a trip check to recent
@@ -10,6 +11,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private let alerts = CPListTemplate(title: "Upozornenia", sections: [])
     private let places = CPListTemplate(title: "Miesta", sections: [])
     private let trip = CPListTemplate(title: "Trasa", sections: [])
+    private var autoRefresh: Task<Void, Never>?
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didConnect interfaceController: CPInterfaceController) {
@@ -29,11 +31,20 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         Task { @MainActor in LocationProvider.shared.start() }
         reloadNearby()
         reloadTrips()
+        // While driving the surroundings change: refresh every two minutes.
+        autoRefresh = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+                self?.reloadNearby()
+            }
+        }
     }
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didDisconnectInterfaceController interfaceController: CPInterfaceController) {
         self.interfaceController = nil
+        autoRefresh?.cancel()
+        autoRefresh = nil
     }
 
     // MARK: - Alerts and places
@@ -44,9 +55,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             let c = LocationProvider.shared.coordinate
             do {
                 let data = try await APIClient.shared.nearby(lat: c.latitude, lon: c.longitude, radiusKm: 40)
-                alerts.updateSections([CPListSection(items: data.alerts.prefix(maxItems).map(alertItem))])
+                alerts.updateSections(alertSections(data, from: LocationProvider.shared.location))
                 places.updateSections([CPListSection(items: data.places.prefix(maxItems).map(placeItem))])
-                if data.alerts.isEmpty { alerts.updateSections([message("Žiadne upozornenia v okolí", "do 40 km")]) }
             } catch {
                 let section = message(error is APIError ? "Prihlás sa v aplikácii na iPhone" : "Server nedostupný",
                                       error.localizedDescription)
@@ -57,6 +67,65 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     private var maxItems: Int { min(CPListTemplate.maximumItemCount, 24) }
+
+    /// While driving, what lies in the direction of travel comes first; radiation stations last.
+    private func alertSections(_ data: NearbyResponse, from here: CLLocation?) -> [CPListSection] {
+        var sections: [CPListSection] = []
+        var budget = maxItems
+        if let here, here.speed > 3, here.course >= 0 {
+            let ahead = data.alerts.filter { Self.isAhead($0, of: here) }
+            let rest = data.alerts.filter { !Self.isAhead($0, of: here) }
+            if !ahead.isEmpty {
+                let items = ahead.prefix(budget).map(alertItem)
+                budget -= items.count
+                sections.append(CPListSection(items: items, header: "Pred tebou", sectionIndexTitle: nil))
+            }
+            if !rest.isEmpty, budget > 4 {
+                let items = rest.prefix(budget - 4).map(alertItem)
+                budget -= items.count
+                sections.append(CPListSection(items: items, header: "Ostatné v okolí", sectionIndexTitle: nil))
+            }
+        } else if !data.alerts.isEmpty {
+            let items = data.alerts.prefix(budget - 4).map(alertItem)
+            budget -= items.count
+            sections.append(CPListSection(items: items, header: "V okolí do 40 km", sectionIndexTitle: nil))
+        }
+        if sections.isEmpty { sections.append(message("Žiadne upozornenia v okolí", "do 40 km")) }
+        if let stations = data.radiationStations, !stations.isEmpty, budget > 0 {
+            let items = stations.prefix(min(3, budget)).map(radiationItem)
+            sections.append(CPListSection(items: items, header: "Radiácia", sectionIndexTitle: nil))
+        }
+        return sections
+    }
+
+    /// Within 60° either side of the car's course.
+    private static func isAhead(_ a: Alert, of here: CLLocation) -> Bool {
+        let lat1 = here.coordinate.latitude * .pi / 180, lat2 = a.lat * .pi / 180
+        let dLon = (a.lng - here.coordinate.longitude) * .pi / 180
+        let y = sin(dLon) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        let bearing = (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+        let diff = abs((bearing - here.course + 540).truncatingRemainder(dividingBy: 360) - 180)
+        return diff <= 60
+    }
+
+    private func radiationItem(_ st: RadiationStation) -> CPListItem {
+        let state = st.anomaly ? "ANOMÁLIA" : st.usvH < 0.2 ? "normál" : st.usvH < 0.3 ? "zvýšená" : "vysoká"
+        let item = CPListItem(text: st.name,
+                              detailText: String(format: "%.3f µSv/h · %@ · %@", st.usvH, state, st.distanceKm.kmText),
+                              image: UIImage(systemName: "atom"))
+        item.handler = { [weak self] _, done in
+            self?.showDetail(title: st.name, lat: st.lat, lng: st.lng, rows: [
+                ("Dávka", String(format: "%.3f µSv/h", st.usvH)),
+                ("Bežne", st.usualUsvH.map { String(format: "%.3f µSv/h", $0) } ?? ""),
+                ("Stav", state),
+                ("Sieť", st.network),
+                ("Vzdialenosť", st.distanceKm.kmText),
+            ])
+            done()
+        }
+        return item
+    }
 
     private func message(_ text: String, _ detail: String) -> CPListSection {
         CPListSection(items: [CPListItem(text: text, detailText: detail)])
