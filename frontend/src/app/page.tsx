@@ -189,7 +189,7 @@ export default function Dashboard() {
     nonce: number;
   } | null>(null);
   const [dmCount, setDmCount] = useState(0);
-  const [mapView, setMapView] = useState({ zoom: 2, latitude: 20 });
+  const [mapView, setMapView] = useState<{ zoom: number; latitude: number; longitude?: number }>({ zoom: 2, latitude: 20 });
   const [locateBarOpen, setLocateBarOpen] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePoints, setMeasurePoints] = useState<{ lat: number; lng: number }[]>([]);
@@ -1097,6 +1097,7 @@ export default function Dashboard() {
           <ScaleBar
             zoom={mapView.zoom}
             latitude={mapView.latitude}
+            longitude={mapView.longitude}
             measureMode={measureMode}
             measurePoints={measurePoints}
             onToggleMeasure={() => {

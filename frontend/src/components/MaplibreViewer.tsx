@@ -2278,6 +2278,7 @@ const MaplibreViewer = ({
           onViewStateChange?.({
             zoom: currentViewState.zoom,
             latitude: currentViewState.latitude,
+            longitude: currentViewState.longitude,
           });
           updateBounds();
         }}

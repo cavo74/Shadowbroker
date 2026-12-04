@@ -1171,6 +1171,9 @@
     "contact_1mod15d": "kontakt",
     "find_contact_x2osy": "Hľadať kontakt",
     "no_contact_listed_in_osm_45oyih": "kontakt v OSM chýba",
-    "country_1k5jnf7": "Krajina:"
+    "country_1k5jnf7": "Krajina:",
+    "waze_live_map_cq956": "Živá mapa Waze",
+    "map_and_reports_waze_embedded_live_map_1yvwihr": "Mapa a hlásenia: Waze (vložená živá mapa)",
+    "waze_live_map_police_accidents_jams_1w6yigh": "Živá mapa Waze: polícia, nehody, zápchy"
   }
 }

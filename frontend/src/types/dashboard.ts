@@ -1596,7 +1596,7 @@ export interface MaplibreViewerProps {
   onRightClick: (coords: { lat: number; lng: number }) => void;
   regionDossier: RegionDossier | null;
   regionDossierLoading: boolean;
-  onViewStateChange?: (vs: { zoom: number; latitude: number }) => void;
+  onViewStateChange?: (vs: { zoom: number; latitude: number; longitude?: number }) => void;
   measureMode: boolean;
   onMeasureClick: (coords: { lat: number; lng: number }) => void;
   measurePoints: MeasurePoint[];
