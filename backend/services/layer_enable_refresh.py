@@ -22,6 +22,21 @@ _SLOW_LAYER_KEYS: frozenset[str] = frozenset(
         "firms",
         "psk_reporter",
         "fishing_activity",
+        "sk_roads",
+        "meshcore",
+        "airfields",
+        "energy_stations",
+        "fire_stations",
+        "hospitals",
+        "pharmacies",
+        "embassies",
+        "sk_weather",
+        "radiation",
+        "rail_stations",
+        "ba_transit",
+        "sk_buses",
+        "pandora",
+        "family",
         "uap_sightings",
         "malware_c2",
         "cyber_threats",
@@ -95,6 +110,80 @@ def _slow_fetch(key: str) -> None:
 
         fetch_fishing_activity()
         logger.info("Fishing activity loaded (layer enabled)")
+        return
+    if key == "sk_roads":
+        from services.fetchers.slovakia import fetch_sk_roads
+
+        fetch_sk_roads()
+        logger.info("SK roads loaded (layer enabled)")
+        return
+    if key == "meshcore":
+        from services.fetchers.slovakia import fetch_meshcore_nodes
+
+        fetch_meshcore_nodes()
+        logger.info("MeshCore nodes loaded (layer enabled)")
+        return
+    if key == "pandora":
+        from services.fetchers.pandora import fetch_pandora
+
+        fetch_pandora()
+        return
+    if key == "family":
+        from services.fetchers.family import fetch_family
+
+        fetch_family()
+        return
+    if key in ("ba_transit", "sk_buses"):
+        from services.fetchers.ba_transit import fetch_ba_transit
+
+        fetch_ba_transit()
+        logger.info("BA transit loaded (layer enabled)")
+        return
+    if key == "rail_stations":
+        from services.fetchers._store import latest_data
+        from services.fetchers.sk_rail import fetch_rail_stations
+
+        if not latest_data.get("rail_stations"):
+            fetch_rail_stations()
+            logger.info("Rail stations loaded (layer enabled)")
+        return
+    if key == "radiation":
+        from services.fetchers._store import latest_data
+        from services.fetchers.radiation import fetch_radiation
+
+        if not latest_data.get("radiation"):
+            fetch_radiation()
+            logger.info("Radiation loaded (layer enabled)")
+        return
+    if key == "sk_weather":
+        from services.fetchers.sk_weather import fetch_sk_weather
+
+        fetch_sk_weather()
+        logger.info("SK weather loaded (layer enabled)")
+        return
+    if key in ("fire_stations", "hospitals", "pharmacies", "embassies"):
+        from services.fetchers._store import latest_data
+        from services.fetchers.sk_public_services import fetch_public_services
+
+        if not latest_data.get(key):
+            fetch_public_services()
+            logger.info("Public services loaded (layer %s enabled)", key)
+        return
+    if key == "energy_stations":
+        from services.fetchers._store import latest_data
+        from services.fetchers.sk_energy import fetch_energy_stations
+
+        if not latest_data.get("energy_stations"):
+            fetch_energy_stations()
+            logger.info("Energy stations loaded (layer enabled)")
+        return
+    if key == "airfields":
+        from services.fetchers._store import latest_data
+        from services.fetchers.slovakia import fetch_airfields
+
+        if not latest_data.get("airfields"):
+            fetch_airfields()
+            logger.info("Airfields loaded (layer enabled)")
         return
     if key == "uap_sightings":
         from services.fetchers.earth_observation import fetch_uap_sightings

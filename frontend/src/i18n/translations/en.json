@@ -174,6 +174,8 @@
     "ukraineAlerts": "Ukraine Alerts",
     "weatherAlerts": "Weather Alerts",
     "volcanoes": "Volcanoes",
+    "skRoads": "Slovak Roads",
+    "meshcore": "MeshCore",
     "airQuality": "Air Quality",
     "infrastructure": "Infrastructure",
     "cctv": "CCTV",
@@ -212,7 +214,22 @@
     "telegramOsint": "Telegram OSINT",
     "strategicRisk": "Strategic Risk Heatmap",
     "derivedOsint": "Derived OSINT (Strategic Risk)",
-    "derivedOsintSource": "Experimental · off by default"
+    "derivedOsintSource": "Experimental · off by default",
+    "airfields": "Airfields",
+    "railStations": "Rail stations",
+    "baTransit": "City transport (Bratislava, Prešov, Nitra)",
+    "energyStations": "Fuel & EV charging",
+    "radiation": "Radiation (dose rate)",
+    "skWeather": "Weather & warnings (SK)",
+    "weatherRadar": "Precipitation radar",
+    "pandora": "My car (Pandora)",
+    "skBuses": "Regional & long-distance buses",
+    "family": "Family (OwnTracks)",
+    "busStops": "Bus stops & stations",
+    "fireStations": "Fire stations (SK)",
+    "hospitals": "Hospitals (SK)",
+    "pharmacies": "Pharmacies (SK)",
+    "embassies": "Embassies & consulates (SK)"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",
@@ -364,7 +381,9 @@
       "error": "Voice link fault",
       "quota-capped": "Session cost cap reached"
     },
-    "hint": { "ptt": "HOLD V TO SPEAK · CLICK FOR CONSOLE" },
+    "hint": {
+      "ptt": "HOLD V TO SPEAK · CLICK FOR CONSOLE"
+    },
     "badge": {
       "txtTitle": "Text mode — no voice provider",
       "noAiTitle": "No AI connected — click VOICE to set up",
@@ -381,8 +400,12 @@
       "costIncomplete": "session torn down mid-response — no fabricated tokens",
       "changeModel": "Change model"
     },
-    "composer": { "placeholder": "Type a command, or hold Ctrl to talk" },
-    "tooltip": { "optInRequired": "Click to set up voice." },
+    "composer": {
+      "placeholder": "Type a command, or hold Ctrl to talk"
+    },
+    "tooltip": {
+      "optInRequired": "Click to set up voice."
+    },
     "dictation": {
       "start": "Speak a command",
       "stop": "Finish command",
@@ -449,14 +472,152 @@
       "currentProvider": "Active:",
       "done": "Voice is on — hold Ctrl and talk."
     },
-    "freshness": { "fresh": "live", "stale": "aging", "offline": "stale", "unknown": "unknown" },
-    "turn": { "you": "OP", "sys": "SYS", "toolOk": "OK", "toolFail": "FAILED", "faultLeadIn": "Voice hit a problem:" },
+    "freshness": {
+      "fresh": "live",
+      "stale": "aging",
+      "offline": "stale",
+      "unknown": "unknown"
+    },
+    "turn": {
+      "you": "OP",
+      "sys": "SYS",
+      "toolOk": "OK",
+      "toolFail": "FAILED",
+      "faultLeadIn": "Voice hit a problem:"
+    },
     "states": {
       "optInRequired": "VOICE OFF",
       "leanMode": "LEAN MODE",
       "error": "FAULT",
       "quotaCapped": "$ CAP"
     },
-    "shortcut": { "desc": "Hold to talk (voice console)" }
+    "shortcut": {
+      "desc": "Hold to talk (voice console)"
+    }
+  },
+  "ui": {
+    "common": {
+      "live": "LIVE",
+      "monitoring": "MONITORING",
+      "monitoringTitle": "SYS.STATUS: MONITORING",
+      "noData": "No data available.",
+      "reference": "REFERENCE",
+      "operator": "OPERATOR",
+      "registration": "REGISTRATION",
+      "altitude": "ALTITUDE",
+      "groundSpeed": "GROUND SPEED",
+      "heading": "HEADING",
+      "squawk": "SQUAWK",
+      "flightRecord": "FLIGHT RECORD",
+      "viewHistory": "View History Log",
+      "location": "LOCATION",
+      "region": "REGION",
+      "source": "SOURCE"
+    },
+    "time": {
+      "now": "now",
+      "secAgo": "{n}s ago",
+      "minAgo": "{n}m ago",
+      "hrAgo": "{n}h ago",
+      "dayAgo": "{n}d ago"
+    },
+    "left": {
+      "activeSensorMode": "Active sensor mode",
+      "displayTitle": "Display: sensor mode, basemap, theme, HUD colour",
+      "view": "VIEW",
+      "systemSettings": "System Settings",
+      "legendTitle": "Map Legend / Icon Key",
+      "key": "KEY",
+      "potusFleet": "POTUS FLEET",
+      "active": "ACTIVE",
+      "hidePotus": "Hide POTUS Fleet tracker",
+      "hide": "HIDE",
+      "show": "SHOW",
+      "track": "TRACK",
+      "noActiveAircraft": "NO ACTIVE AIRCRAFT"
+    },
+    "tools": {
+      "title": "TOOLS",
+      "operatorTools": "Operator tools"
+    },
+    "comms": {
+      "title": "COMMS"
+    },
+    "locate": {
+      "button": "LOCATE",
+      "placeholder": "Enter coordinates (31.8, 34.8) or place name..."
+    },
+    "missions": {
+      "button": "Missions",
+      "open": "Open mission workspace"
+    },
+    "filters": {
+      "layerOff": "LAYER OFF"
+    },
+    "voice": {
+      "noAi": "NO AI"
+    },
+    "timeline": {
+      "title": "TIME MACHINE",
+      "viewingSnapshot": "VIEWING RECORDED SNAPSHOT",
+      "capture": "Capture current map state",
+      "configure": "CONFIGURE",
+      "snapshots": "SNAPSHOTS",
+      "captureFrequency": "CAPTURE FREQUENCY",
+      "playbackPosition": "Snapshot playback position",
+      "snaps": "SNAPS",
+      "previous": "Previous snapshot",
+      "next": "Next snapshot",
+      "returnLive": "Return to live feed",
+      "playback": "PLAYBACK",
+      "waiting": "WAITING FOR FIRST SNAPSHOT",
+      "recordingOn": "Recording is on. Playback controls will appear after the first capture.",
+      "intro": "Record map state and play it back later.",
+      "enable": "ENABLE SNAPSHOTS",
+      "loadingFrame": "LOADING RECORDED FRAME...",
+      "recordedLayers": "RECORDED LAYERS",
+      "flights": "FLIGHTS",
+      "military": "MILITARY",
+      "ships": "SHIPS",
+      "sats": "SATS",
+      "news": "NEWS",
+      "quakes": "QUAKES",
+      "fires": "FIRES"
+    },
+    "news": {
+      "title": "GLOBAL THREAT INTERCEPT",
+      "aiBriefTitle": "AI Intelligence Brief",
+      "aiBrief": "AI INTELLIGENCE BRIEF",
+      "compilingBrief": "COMPILING INTELLIGENCE BRIEF...",
+      "topStories": "TOP STORIES",
+      "trendingKeywords": "TRENDING KEYWORDS",
+      "threatBreakdown": "THREAT BREAKDOWN",
+      "threatActors": "THREAT ACTORS",
+      "latestNarratives": "LATEST NARRATIVES",
+      "targets": "TARGETS",
+      "mkt": "MKT",
+      "noItems": "NO NEWS ITEMS LOADED",
+      "feedWarming": "Feed ingest is empty or still warming up.",
+      "articleCount": "ARTICLE COUNT",
+      "noArticles": "No articles available."
+    },
+    "vessel": {
+      "name": "VESSEL NAME",
+      "type": "VESSEL TYPE",
+      "flag": "FLAG STATE",
+      "callsign": "CALLSIGN",
+      "imo": "IMO NUMBER",
+      "destination": "DESTINATION",
+      "record": "VESSEL RECORD",
+      "marineTraffic": "View on MarineTraffic"
+    },
+    "aircraft": {
+      "category": "CATEGORY",
+      "aircraft": "AIRCRAFT",
+      "intelTags": "INTEL TAGS",
+      "viewIntelSource": "View Intel Source",
+      "model": "AIRCRAFT MODEL",
+      "route": "ROUTE"
+    }
   }
 }

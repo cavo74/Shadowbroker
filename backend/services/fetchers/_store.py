@@ -55,6 +55,21 @@ class DashboardData(TypedDict, total=False):
     air_quality: List[Dict[str, Any]]
     volcanoes: List[Dict[str, Any]]
     fishing_activity: List[Dict[str, Any]]
+    sk_roads: List[Dict[str, Any]]
+    meshcore_nodes: List[Dict[str, Any]]
+    airfields: List[Dict[str, Any]]
+    energy_stations: List[Dict[str, Any]]
+    fire_stations: List[Dict[str, Any]]
+    hospitals: List[Dict[str, Any]]
+    pharmacies: List[Dict[str, Any]]
+    embassies: List[Dict[str, Any]]
+    sk_weather: List[Dict[str, Any]]
+    radiation: List[Dict[str, Any]]
+    rail_stations: List[Dict[str, Any]]
+    ba_transit: List[Dict[str, Any]]
+    pandora_vehicles: List[Dict[str, Any]]
+    family_members: List[Dict[str, Any]]
+    family_events: List[Dict[str, Any]]
     satnogs_stations: List[Dict[str, Any]]
     satnogs_observations: List[Dict[str, Any]]
     tinygs_satellites: List[Dict[str, Any]]
@@ -111,6 +126,21 @@ latest_data: DashboardData = {
     "air_quality": [],
     "volcanoes": [],
     "fishing_activity": [],
+    "sk_roads": [],
+    "meshcore_nodes": [],
+    "airfields": [],
+    "energy_stations": [],
+    "fire_stations": [],
+    "hospitals": [],
+    "pharmacies": [],
+    "embassies": [],
+    "sk_weather": [],
+    "radiation": [],
+    "rail_stations": [],
+    "ba_transit": [],
+    "pandora_vehicles": [],
+    "family_members": [],
+    "family_events": [],
     "satnogs_stations": [],
     "satnogs_observations": [],
     "tinygs_satellites": [],
@@ -483,6 +513,22 @@ active_layers: dict[str, bool] = {
     "air_quality": True,
     "volcanoes": True,
     "fishing_activity": True,
+    "sk_roads": True,
+    "meshcore": True,
+    "airfields": False,
+    "energy_stations": False,
+    "fire_stations": False,
+    "hospitals": False,
+    "pharmacies": False,
+    "embassies": False,
+    "sk_weather": False,
+    "radiation": False,
+    "weather_radar": False,
+    "rail_stations": False,
+    "ba_transit": False,
+    "sk_buses": False,
+    "pandora": False,
+    "family": False,
     "satnogs": True,
     "tinygs": True,
     "ukraine_alerts": True,

@@ -36,6 +36,17 @@ import type {
   FishingEvent,
   SigintSignal,
   Train,
+  SkRoadItem,
+  MeshCoreNode,
+  Airfield,
+  RailStation,
+  EnergyStation,
+  PublicService,
+  RadiationStation,
+  SkWeatherDistrict,
+  TransitVehicle,
+  PandoraVehicle,
+  FamilyMember,
   CorrelationAlert,
   UAPSighting,
   WastewaterPlant,
@@ -1327,6 +1338,287 @@ export function buildTrainsGeoJSON(trains: Train[] | undefined, inView?: InViewF
   };
 }
 
+// ─── Slovak roads (SSC situations/conditions/weather + OSM points) ────────
+
+const SK_ROAD_COLORS: Record<string, string> = {
+  'situation:critical': '#ef4444',
+  'situation:info': '#f59e0b',
+  'condition:critical': '#d946ef',
+  'condition:warning': '#a78bfa',
+  'condition:caution': '#38bdf8',
+  weather: '#22d3ee',
+  speed_camera: '#facc15',
+  police: '#3b82f6',
+};
+
+const SK_ROAD_RADIUS: Record<string, number> = {
+  situation: 6,
+  condition: 5,
+  weather: 4,
+  speed_camera: 3.5,
+  police: 3.5,
+};
+
+export function skRoadColor(item: Pick<SkRoadItem, 'kind' | 'severity'>): string {
+  return (
+    SK_ROAD_COLORS[`${item.kind}:${item.severity}`] ||
+    SK_ROAD_COLORS[item.kind] ||
+    '#94a3b8'
+  );
+}
+
+export function buildSkRoadsGeoJSON(items: SkRoadItem[] | undefined): FC {
+  if (!items?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: items
+      .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng))
+      .map((r) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: r.id,
+          type: 'sk_road',
+          name: r.title,
+          kind: r.kind,
+          subtype: r.subtype ?? '',
+          ...(r.kind === 'weather' && r.temperature_c != null ? { temp: r.temperature_c } : {}),
+          severity: r.severity,
+          color: skRoadColor(r),
+          radius: SK_ROAD_RADIUS[r.kind] ?? 4,
+          // Draw closures above conditions above static points.
+          sortKey: r.kind === 'situation' ? 3 : r.kind === 'condition' ? 2 : 1,
+          label: r.kind === 'weather' && r.temperature_c != null ? `${r.temperature_c}°` : '',
+        },
+        geometry: { type: 'Point' as const, coordinates: [r.lng, r.lat] },
+      })),
+  };
+}
+
+// ─── MeshCore nodes ────────────────────────────────────────────────────────
+
+const MESHCORE_COLORS: Record<string, string> = {
+  repeater: '#10b981',
+  room: '#a78bfa',
+  companion: '#f472b6',
+  sensor: '#fbbf24',
+};
+
+export function meshcoreColor(nodeType: string): string {
+  return MESHCORE_COLORS[nodeType] || '#94a3b8';
+}
+
+export function buildMeshcoreGeoJSON(nodes: MeshCoreNode[] | undefined): FC {
+  if (!nodes?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: nodes
+      .filter((n) => Number.isFinite(n.lat) && Number.isFinite(n.lng))
+      .map((n) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: n.id,
+          type: 'meshcore',
+          name: n.name,
+          node_type: n.node_type,
+          color: meshcoreColor(n.node_type),
+        },
+        geometry: { type: 'Point' as const, coordinates: [n.lng, n.lat] },
+      })),
+  };
+}
+
+// ─── Airfields ─────────────────────────────────────────────────────────────
+
+const AIRFIELD_COLORS: Record<string, string> = {
+  large: '#38bdf8',
+  medium: '#818cf8',
+  small: '#94a3b8',
+};
+
+export function airfieldColor(size: string): string {
+  return AIRFIELD_COLORS[size] || '#94a3b8';
+}
+
+export function buildAirfieldsGeoJSON(airfields: Airfield[] | undefined): FC {
+  if (!airfields?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: airfields
+      .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+      .map((a) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: a.id,
+          type: 'airfield',
+          name: a.name,
+          size: a.size,
+          code: a.iata || a.icao || a.ident,
+          color: airfieldColor(a.size),
+        },
+        geometry: { type: 'Point' as const, coordinates: [a.lng, a.lat] },
+      })),
+  };
+}
+
+// ─── Rail stations ─────────────────────────────────────────────────────────
+
+const WARNING_COLORS: Record<number, string> = { 2: '#facc15', 3: '#f97316', 4: '#ef4444' };
+
+export function warningColor(level: number): string {
+  return WARNING_COLORS[level] || '#94a3b8';
+}
+
+export function temperatureColor(t: number | null | undefined): string {
+  if (t == null) return '#cbd5e1';
+  if (t <= -10) return '#a78bfa';
+  if (t <= 0) return '#7dd3fc';
+  if (t <= 10) return '#86efac';
+  if (t <= 20) return '#fde047';
+  if (t <= 30) return '#fb923c';
+  return '#f87171';
+}
+
+export function buildSkWeatherGeoJSON(districts: SkWeatherDistrict[] | undefined): FC {
+  if (!districts?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: districts
+      .filter((d) => Number.isFinite(d.lat) && Number.isFinite(d.lng))
+      .map((d) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: d.id,
+          type: 'sk_weather',
+          name: d.name,
+          label: d.temp == null ? d.name : `${Math.round(d.temp)}°`,
+          tempColor: temperatureColor(d.temp),
+          level: d.max_level,
+          warnColor: warningColor(d.max_level),
+          rank: 10 - d.max_level,
+        },
+        geometry: { type: 'Point' as const, coordinates: [d.lng, d.lat] },
+      })),
+  };
+}
+
+export function buildEnergyStationsGeoJSON(stations: EnergyStation[] | undefined): FC {
+  if (!stations?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: stations
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: s.id,
+          type: 'energy_station',
+          name: s.name,
+          kind: s.kind,
+          icon: s.kind === 'ev' ? ((s.max_kw ?? 0) >= 50 ? 'svgEvFast' : 'svgEvCharger') : 'svgFuelPump',
+          // fast chargers and branded stations win label collisions
+          rank: s.kind === 'ev' ? 100 - Math.min(99, Math.round((s.max_kw ?? 0) / 10)) : s.brand ? 50 : 80,
+        },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      })),
+  };
+}
+
+export function buildRailStationsGeoJSON(stations: RailStation[] | undefined): FC {
+  if (!stations?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: stations
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: s.id,
+          type: 'rail_station',
+          name: s.name,
+          // Busier stations win label and icon placement.
+          rank: -(s.trains_today || 0),
+        },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      })),
+  };
+}
+
+// ─── Bratislava region transit ─────────────────────────────────────────────
+
+const TRANSIT_COLORS: Record<string, string> = {
+  bus: '#2563eb',
+  tram: '#dc2626',
+  trolleybus: '#16a34a',
+};
+
+export function transitColor(kind: string): string {
+  return TRANSIT_COLORS[kind] || '#64748b';
+}
+
+export function buildTransitGeoJSON(vehicles: TransitVehicle[] | undefined): FC {
+  if (!vehicles?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: vehicles
+      .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+      .map((v) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: v.id,
+          type: 'transit_vehicle',
+          name: `${v.line} → ${v.headsign}`,
+          line: v.line,
+          kind: v.kind,
+          color: transitColor(v.kind),
+          icon: v.kind === 'tram' ? 'svgTram' : v.kind === 'trolleybus' ? 'svgTrolleybus' : 'svgBus',
+        },
+        geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
+      })),
+  };
+}
+
+// ─── Pandora car (own vehicle, read-only) ─────────────────────────────────
+
+export function buildPandoraGeoJSON(vehicles: PandoraVehicle[] | undefined): FC {
+  if (!vehicles?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: vehicles
+      .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+      .map((v) => ({
+        type: 'Feature' as const,
+        properties: { id: v.id, type: 'pandora_vehicle', name: v.name, alarm: v.alarm ? 1 : 0 },
+        geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
+      })),
+  };
+}
+
+// ─── Family (OwnTracks) ───────────────────────────────────────────────────
+
+/** Members older than this are drawn faded: the phone has not reported for a while. */
+export const FAMILY_STALE_S = 3 * 3600;
+
+export function buildFamilyGeoJSON(members: FamilyMember[] | undefined, nowS = Date.now() / 1000): FC {
+  if (!members?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: members
+      .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng))
+      .map((m) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: m.id,
+          type: 'family_member',
+          name: m.name,
+          tid: m.tid,
+          color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#22d3ee',
+          stale: nowS - m.updated > FAMILY_STALE_S ? 1 : 0,
+        },
+        geometry: { type: 'Point' as const, coordinates: [m.lng, m.lat] },
+      })),
+  };
+}
+
 // ─── ISS Footprint ─────────────────────────────────────────────────────────
 
 const R_EARTH = 6371; // km
@@ -2019,3 +2311,62 @@ type GTRiskHeatmapFeatureLike = {
     coordinates?: [number, number];
   };
 };
+
+// ─── Fire stations, hospitals, pharmacies, embassies ──────────────────────
+
+/** Map icon of a public service; volunteer fire brigades and pharmacies are "minor" (shown zoomed in). */
+export function publicServiceIcon(s: Pick<PublicService, 'kind' | 'subtype' | 'emergency'>): { icon: string; minor: boolean; rank: number } {
+  switch (s.kind) {
+    case 'fire':
+      return s.subtype === 'professional'
+        ? { icon: 'svgFireStation', minor: false, rank: 10 }
+        : { icon: 'svgFireVolunteer', minor: s.subtype !== 'industrial', rank: 60 };
+    case 'hospital':
+      return { icon: s.emergency ? 'svgHospitalEr' : 'svgHospital', minor: false, rank: s.emergency ? 5 : 20 };
+    case 'pharmacy':
+      return { icon: 'svgPharmacy', minor: true, rank: 70 };
+    default:
+      return { icon: 'svgEmbassy', minor: false, rank: s.subtype === 'embassy' ? 15 : 30 };
+  }
+}
+
+export function buildPublicServicesGeoJSON(...lists: (PublicService[] | undefined)[]): FC {
+  const items = lists.flatMap((l) => l || []).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+  if (!items.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: items.map((s) => {
+      const { icon, minor, rank } = publicServiceIcon(s);
+      return {
+        type: 'Feature' as const,
+        properties: { id: s.id, type: 'public_service', kind: s.kind, name: s.name, icon, minor: minor ? 1 : 0, rank },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      };
+    }),
+  };
+}
+
+// ─── Radiation (gamma dose rate stations) ────────────────────────────────
+
+/** Stations as points; anomalies and higher values sort on top. */
+export function buildRadiationGeoJSON(stations?: RadiationStation[]): FC {
+  const items = (stations || []).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(s.usv_h));
+  if (!items.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: items.map((s) => ({
+      type: 'Feature' as const,
+      properties: {
+        id: s.id,
+        type: 'radiation',
+        name: s.name,
+        usv: s.usv_h,
+        label: s.usv_h < 1 ? `${Math.round(s.usv_h * 1000)}` : s.usv_h.toFixed(1),
+        anomaly: s.anomaly ? 1 : 0,
+        volunteer: s.network === 'Safecast' ? 1 : 0,
+        rank: (s.anomaly ? 0 : 1000) - Math.round(s.usv_h * 100),
+      },
+      geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+    })),
+  };
+}

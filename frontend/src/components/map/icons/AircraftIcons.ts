@@ -615,3 +615,145 @@ export const WEATHER_ICON_SPECS: { id: string; svg: string }[] = [
   { id: 'wx-fog',          svg: svgWeatherFog },
   { id: 'wx-generic',      svg: svgWeatherGeneric },
 ];
+
+// Airfield badge: plane glyph (Lucide "plane", ISC) in a ring coloured by airport size.
+const airportBadge = (color: string, size: number) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">` +
+      `<circle cx="16" cy="16" r="14.5" fill="#0b1220" fill-opacity="0.85" stroke="${color}" stroke-width="2"/>` +
+      `<g transform="translate(5.5 5.5) scale(0.875)" fill="${color}" stroke="${color}" stroke-width="1" stroke-linejoin="round">` +
+      `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>` +
+      `</g></svg>`,
+  )}`;
+
+export const svgAirportLarge = airportBadge('#38bdf8', 32);
+export const svgAirportMedium = airportBadge('#818cf8', 32);
+export const svgAirportSmall = airportBadge('#94a3b8', 32);
+
+// Traffic-sign style badges for Slovak road situations and a mast badge for
+// MeshCore repeaters (32 px, drawn at icon-size < 1).
+const mapBadge = (inner: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${inner}</svg>`,
+  )}`;
+
+export const svgRoadClosure = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#dc2626" stroke="#ffffff" stroke-width="2.5"/><rect x="8" y="13.5" width="16" height="5" rx="1" fill="#ffffff"/>',
+);
+export const svgRoadWorks = mapBadge(
+  '<path d="M16 3.5 L29.5 27.5 H2.5 Z" fill="#f59e0b" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/><rect x="14.6" y="11" width="2.8" height="9.5" rx="1.2" fill="#111827"/><circle cx="16" cy="23.8" r="1.7" fill="#111827"/>',
+);
+export const svgRoadDetour = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><path d="M11 24 V16 a4 4 0 0 1 4 -4 H21" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/><path d="M18 8 L22.5 12 L18 16" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+export const svgMeshRepeater = mapBadge(
+  '<circle cx="16" cy="16" r="14.5" fill="#022c22" fill-opacity="0.9" stroke="#10b981" stroke-width="2"/><path d="M11.8 25.5 L16 13 L20.2 25.5 M13.2 21.5 H18.8" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="11" r="2" fill="#10b981"/><path d="M11.6 6.6 a6.2 6.2 0 0 0 0 8.8 M20.4 6.6 a6.2 6.2 0 0 1 0 8.8" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round"/>',
+);
+
+// Road surface conditions: wet, snow, ice.
+export const svgRoadWet = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/><path d="M16 7.5 C16 7.5 10.5 14.5 10.5 18.5 a5.5 5.5 0 0 0 11 0 C21.5 14.5 16 7.5 16 7.5 Z" fill="#7dd3fc"/>',
+);
+export const svgRoadSnow = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#2e1065" stroke="#a78bfa" stroke-width="2"/><path d="M16 7.5 V24.5 M8.6 11.75 L23.4 20.25 M8.6 20.25 L23.4 11.75 M13.6 9 L16 11 L18.4 9 M13.6 23 L16 21 L18.4 23 M8.9 15 L11.6 14.2 L10.9 11.4 M23.1 17 L20.4 17.8 L21.1 20.6 M8.9 17 L11.6 17.8 L10.9 20.6 M23.1 15 L20.4 14.2 L21.1 11.4" fill="none" stroke="#ede9fe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+export const svgRoadIce = mapBadge(
+  '<path d="M16 3.5 L29.5 27.5 H2.5 Z" fill="#ffffff" stroke="#dc2626" stroke-width="2.8" stroke-linejoin="round"/><path d="M16 13 V25 M10.8 16 L21.2 22 M10.8 22 L21.2 16 M14.2 14 L16 15.4 L17.8 14 M14.2 24 L16 22.6 L17.8 24" fill="none" stroke="#111827" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+
+// Road weather stations: thermometer, cyan at or below 0 °C, orange above, grey without a reading.
+export const svgRoadWeatherCold = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#083344" stroke="#22d3ee" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#22d3ee"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#22d3ee"/>',
+);
+export const svgRoadWeatherWarm = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#431407" stroke="#fb923c" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#fb923c"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#fb923c"/>',
+);
+export const svgRoadWeather = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><path d="M13.6 18.6 V9.5 a2.4 2.4 0 0 1 4.8 0 V18.6 a4.2 4.2 0 1 1 -4.8 0 Z" fill="#0b1220" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="21.8" r="2.4" fill="#94a3b8"/><rect x="15.1" y="12" width="1.8" height="9" rx="0.9" fill="#94a3b8"/>',
+);
+
+// OSM speed cameras and police stations.
+export const svgSpeedCamera = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#facc15" stroke="#111827" stroke-width="2"/><rect x="7.5" y="12" width="13" height="9" rx="1.6" fill="#111827"/><path d="M20.5 15 L25 12.5 V20.5 L20.5 18 Z" fill="#111827"/><circle cx="12" cy="16.5" r="2.2" fill="#facc15"/><rect x="10" y="10" width="4" height="2.4" rx="0.6" fill="#111827"/>',
+);
+export const svgPolice = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/><path d="M16 7 L23.5 9.8 V15.5 C23.5 20 20.3 23.3 16 25 C11.7 23.3 8.5 20 8.5 15.5 V9.8 Z" fill="#ffffff"/><path d="M16 11.2 L17.3 14.1 L20.4 14.4 L18.1 16.5 L18.8 19.6 L16 18 L13.2 19.6 L13.9 16.5 L11.6 14.4 L14.7 14.1 Z" fill="#1d4ed8"/>',
+);
+
+// Rail stations (ŽSR GTFS).
+export const svgRailStation = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#0f172a" stroke="#f97316" stroke-width="2"/><rect x="10" y="7.5" width="12" height="13" rx="3" fill="#f97316"/><rect x="12" y="10" width="8" height="4.5" rx="1" fill="#0f172a"/><circle cx="13" cy="17.6" r="1.2" fill="#0f172a"/><circle cx="19" cy="17.6" r="1.2" fill="#0f172a"/><path d="M12 21 L9.5 25 M20 21 L22.5 25 M10.7 23.2 H21.3" stroke="#f97316" stroke-width="1.6" stroke-linecap="round"/>',
+);
+
+// Fuel stations and EV chargers (OpenStreetMap).
+export const svgFuelPump = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="2"/><rect x="9" y="8" width="9" height="16" rx="1.5" fill="#34d399"/><rect x="10.8" y="10" width="5.4" height="4.2" rx="0.8" fill="#064e3b"/><rect x="7.5" y="23" width="12" height="2" rx="1" fill="#34d399"/><path d="M18 12 H20.5 L23 14.5 V21.5 C23 22.6 21.4 22.6 21.4 21.5 V17.5 H18" fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+export const svgEvCharger = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#083344" stroke="#22d3ee" stroke-width="2"/><path d="M11 9 V13 M21 9 V13" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/><path d="M8.5 13 H23.5 V16 C23.5 19.6 20.4 22 16 22 C11.6 22 8.5 19.6 8.5 16 Z" fill="#22d3ee"/><path d="M16 22 V26" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/><path d="M16.8 14.2 L14.2 17.6 H16.4 L15.4 20.4 L18.2 16.8 H16 Z" fill="#083344"/>',
+);
+export const svgEvFast = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#0e7490" stroke="#fde047" stroke-width="2"/><path d="M18.5 5.5 L9.5 17.5 H15 L13 26.5 L22.5 13.8 H17 Z" fill="#fde047" stroke="#0e7490" stroke-width="0.8" stroke-linejoin="round"/>',
+);
+
+// Bratislava region transit (bus / tram / trolleybus) and the Pandora car.
+export const svgBus = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="7" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><rect x="9" y="7" width="14" height="16.5" rx="2.6" fill="#ffffff"/><rect x="10.7" y="9.2" width="10.6" height="6.6" rx="1" fill="#2563eb"/><circle cx="12.2" cy="19.6" r="1.3" fill="#2563eb"/><circle cx="19.8" cy="19.6" r="1.3" fill="#2563eb"/><rect x="10" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/><rect x="19" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/>',
+);
+export const svgTram = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="7" fill="#dc2626" stroke="#ffffff" stroke-width="2"/><path d="M16 10 L13 6.2 H19" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.5" y="10" width="13" height="14" rx="4" fill="#ffffff"/><rect x="11.3" y="12" width="9.4" height="5.4" rx="1" fill="#dc2626"/><circle cx="16" cy="20.6" r="1.4" fill="#dc2626"/><path d="M12 24 L10.5 26.2 M20 24 L21.5 26.2" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>',
+);
+export const svgTrolleybus = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="7" fill="#16a34a" stroke="#ffffff" stroke-width="2"/><path d="M13 10 L10 5.5 M17 10 L14 5.5" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/><rect x="9" y="10" width="14" height="13.5" rx="2.6" fill="#ffffff"/><rect x="10.7" y="12" width="10.6" height="5" rx="1" fill="#16a34a"/><circle cx="12.2" cy="20" r="1.2" fill="#16a34a"/><circle cx="19.8" cy="20" r="1.2" fill="#16a34a"/><rect x="10" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/><rect x="19" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/>',
+);
+export const svgCar = mapBadge(
+  '<circle cx="16" cy="16" r="13.5" fill="#7c3aed" stroke="#ffffff" stroke-width="2.5"/><path d="M8.3 19 V16.2 L10.4 11.6 C10.7 10.9 11.3 10.5 12 10.5 H20 C20.7 10.5 21.3 10.9 21.6 11.6 L23.7 16.2 V19 Z" fill="#ffffff"/><path d="M11.4 15.6 L12.7 12.4 H19.3 L20.6 15.6 Z" fill="#7c3aed"/><circle cx="11.2" cy="17.3" r="1" fill="#7c3aed"/><circle cx="20.8" cy="17.3" r="1" fill="#7c3aed"/><rect x="9.2" y="18.5" width="3" height="3" rx="1" fill="#ffffff"/><rect x="19.8" y="18.5" width="3" height="3" rx="1" fill="#ffffff"/>',
+);
+export const svgBusStation = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><rect x="9.5" y="7" width="13" height="14.5" rx="2.4" fill="#ffffff"/><rect x="11.1" y="9" width="9.8" height="5.8" rx="1" fill="#1e3a8a"/><circle cx="12.6" cy="18.2" r="1.2" fill="#1e3a8a"/><circle cx="19.4" cy="18.2" r="1.2" fill="#1e3a8a"/><rect x="7" y="23.5" width="18" height="2.2" rx="1.1" fill="#ffffff"/>',
+);
+
+// Fire stations, hospitals, pharmacies and embassies (OpenStreetMap).
+const FLAME = 'M16 6 C17.5 10 22 12 22 18 C22 22 19.3 25 16 25 C12.7 25 10 22 10 18 C10 15.5 11.5 13.6 12.8 12.4 C12.8 15 14 16.4 15.2 16.8 C14.6 13 15.2 9 16 6 Z';
+export const svgFireStation = mapBadge(
+  `<rect x="3" y="3" width="26" height="26" rx="6" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/><path d="${FLAME}" fill="#fb923c"/><path d="M16 15 C17 17 19 18 19 20.5 C19 22.4 17.7 23.6 16 23.6 C14.3 23.6 13 22.4 13 20.5 C13 19 14.2 18 15 17.2 C15.3 18.5 16 19 16.5 19 C16 17.5 15.8 16.3 16 15 Z" fill="#fde047"/>`,
+);
+export const svgFireVolunteer = mapBadge(
+  `<rect x="3" y="3" width="26" height="26" rx="6" fill="#1f2937" stroke="#f97316" stroke-width="2"/><path d="${FLAME}" fill="#f97316"/>`,
+);
+export const svgHospital = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#bfdbfe" stroke-width="2"/><path d="M10.5 8.5 V23.5 M21.5 8.5 V23.5 M10.5 16 H21.5" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>',
+);
+export const svgHospitalEr = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1d4ed8" stroke="#ef4444" stroke-width="3"/><path d="M10.5 8.5 V23.5 M21.5 8.5 V23.5 M10.5 16 H21.5" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>',
+);
+export const svgPharmacy = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/><path d="M13.2 8 H18.8 V13.2 H24 V18.8 H18.8 V24 H13.2 V18.8 H8 V13.2 H13.2 Z" fill="#16a34a"/>',
+);
+export const svgEmbassy = mapBadge(
+  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#3b0764" stroke="#c084fc" stroke-width="2"/><path d="M10 7 V25" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/><path d="M11 8 C14 6.5 16.5 9.5 19.5 8.2 C21 7.6 22 7.5 23 8 V16.5 C22 16 21 16.1 19.5 16.7 C16.5 18 14 15 11 16.5 Z" fill="#c084fc"/>',
+);
+
+// Radiation station: trefoil in the dose-rate colour on a dark disc; an anomaly gets a red ring.
+const TREFOIL =
+  'M17.55 18.68 L21.10 24.83 A10.2 10.2 0 0 1 10.90 24.83 L14.45 18.68 A3.1 3.1 0 0 0 17.55 18.68 Z ' +
+  'M12.90 16.00 L5.80 16.00 A10.2 10.2 0 0 1 10.90 7.17 L14.45 13.32 A3.1 3.1 0 0 0 12.90 16.00 Z ' +
+  'M17.55 13.32 L21.10 7.17 A10.2 10.2 0 0 1 26.20 16.00 L19.10 16.00 A3.1 3.1 0 0 0 17.55 13.32 Z';
+export const makeRadiationBadge = (color: string, anomaly = false) =>
+  mapBadge(
+    (anomaly
+      ? '<circle cx="16" cy="16" r="14" fill="#0b1220" stroke="#ef4444" stroke-width="3.5"/>'
+      : `<circle cx="16" cy="16" r="14" fill="#0b1220" stroke="${color}" stroke-width="1.5"/>`) +
+      `<path d="${TREFOIL}" fill="${color}"/><circle cx="16" cy="16" r="1.9" fill="${color}"/>`,
+  );
+
+// Moving train: front view of a modern unit in a round badge (ring colour per source).
+export const makeTrainBadge = (ring: string) =>
+  mapBadge(
+    `<circle cx="16" cy="16" r="14" fill="#0b1220" stroke="${ring}" stroke-width="2.5"/>` +
+      '<path d="M10.5 7.5 Q16 5.8 21.5 7.5 Q23.2 8.2 23.2 10 V20.2 Q23.2 22.6 20.8 22.6 H11.2 Q8.8 22.6 8.8 20.2 V10 Q8.8 8.2 10.5 7.5 Z" fill="#f8fafc"/>' +
+      `<rect x="10.6" y="9.6" width="10.8" height="5.6" rx="1.3" fill="${ring}"/>` +
+      '<circle cx="12.4" cy="19.2" r="1.25" fill="#fde047"/><circle cx="19.6" cy="19.2" r="1.25" fill="#fde047"/>' +
+      '<rect x="14.2" y="17.6" width="3.6" height="1.4" rx="0.7" fill="#94a3b8"/>' +
+      '<path d="M11.6 22.6 L9.4 26 M20.4 22.6 L22.6 26" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round"/>',
+  );
