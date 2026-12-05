@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-private enum W {
+enum W {
     static let background = Color(red: 0.03, green: 0.06, blue: 0.08)
     static let cyan = Color(red: 0.13, green: 0.85, blue: 0.93)
     static let dim = Color.white.opacity(0.5)
@@ -61,6 +61,7 @@ struct AlertsWidgetView: View {
             }
         }
         .containerBackground(for: .widget) { W.background }
+        .widgetURL(AppLink.overview)
     }
 
     private func header(_ s: WidgetSnapshot) -> some View {
@@ -153,5 +154,9 @@ struct AlertsWidget: Widget {
 
 @main
 struct ShadowBrokerWidgets: WidgetBundle {
-    var body: some Widget { AlertsWidget() }
+    var body: some Widget {
+        AlertsWidget()
+        StatusWidget()
+        FamilyWidget()
+    }
 }

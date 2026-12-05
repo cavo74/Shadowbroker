@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     @Published var tab: AppTab = .map
     @Published var cars: [Car] = []
 
+    @Published var weather: Weather?
     @Published var family: [FamilyMember] = []
     @Published var familyEvents: [FamilyEvent] = []
     /// A family member's path drawn on the map, until closed.
@@ -36,6 +37,9 @@ final class AppModel: ObservableObject {
             familyEvents = r.events ?? []
             Watch.family(familyEvents)
         }
+        let c = LocationProvider.shared.coordinate
+        if let w = try? await APIClient.shared.weather(lat: c.latitude, lon: c.longitude) { weather = w }
+        WidgetBridge.publishStatus(weather: weather, cars: cars, family: family)
     }
     /// Menu and keyboard commands for the map screen.
     let commands = PassthroughSubject<MapCommand, Never>()

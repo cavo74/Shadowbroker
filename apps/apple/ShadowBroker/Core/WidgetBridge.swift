@@ -25,4 +25,36 @@ enum WidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }
+
+    /// Weather, the car and the family for the status widgets; parts not given keep their last value.
+    @MainActor static func publishStatus(weather: Weather? = nil, cars: [Car]? = nil, family: [FamilyMember]? = nil) {
+        #if os(iOS)
+        let here = LocationProvider.shared.coordinate
+        var s = StatusSnapshot.load() ?? StatusSnapshot(updated: Date(), weather: nil, car: nil, family: [])
+        s.updated = Date()
+        if let w = weather {
+            let top = w.warnings.max { ($0.level ?? 0) < ($1.level ?? 0) }
+            s.weather = .init(temp: w.temp, summary: w.summary, code: w.weatherCode, isDay: w.isDay ?? true,
+                              min: w.days.first?.min, max: w.days.first?.max, district: w.district,
+                              warning: top?.event, warningLevel: top?.level)
+        }
+        if let cars {
+            s.car = cars.first.map { c in
+                .init(name: c.name, state: c.stateText,
+                      tone: c.alarm == true ? "alarm" : (c.moving == true || c.engineRunning == true) ? "moving" : "ok",
+                      fuelPct: c.fuelPct, batterySoc: c.batterySoc, rangeKm: c.rangeKm ?? c.evRangeKm,
+                      charging: c.charging == true, distanceKm: c.distanceKm(from: here),
+                      lat: c.lat, lon: c.lng, updated: c.ageS.map { Date(timeIntervalSinceNow: -Double($0)) })
+            }
+        }
+        if let family {
+            s.family = family.map { m in
+                .init(name: m.name, initials: m.initials, color: m.color, place: m.whereText, battery: m.battery,
+                      lat: m.lat, lon: m.lng, updated: m.ageS.map { Date(timeIntervalSinceNow: -Double($0)) })
+            }
+        }
+        s.save()
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
 }

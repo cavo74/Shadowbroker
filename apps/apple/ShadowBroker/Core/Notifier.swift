@@ -116,7 +116,11 @@ enum Notifier {
             }
         }
         process(found)
-        if let list = try? await APIClient.shared.cars() { Watch.cars(list) }
-        if let r = try? await APIClient.shared.family() { Watch.family(r.events ?? []) }
+        let cars = try? await APIClient.shared.cars()
+        if let cars { Watch.cars(cars) }
+        let family = try? await APIClient.shared.family()
+        if let family { Watch.family(family.events ?? []) }
+        let weather = try? await APIClient.shared.weather(lat: c.latitude, lon: c.longitude)
+        WidgetBridge.publishStatus(weather: weather, cars: cars, family: family?.members)
     }
 }

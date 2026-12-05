@@ -58,5 +58,20 @@ struct RootView: View {
             Notifier.scheduleBackgroundRefresh()
         }
         .sheet(isPresented: $session.showLogin) { LoginView() }
+        .onOpenURL { open($0) }
+    }
+
+    /// Links from the widgets: shadowbroker://map?lat=…&lon=… or shadowbroker://overview.
+    private func open(_ url: URL) {
+        guard url.scheme == "shadowbroker" else { return }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> Double? { items.first { $0.name == name }?.value.flatMap(Double.init) }
+        switch url.host {
+        case "map":
+            model.tab = .map
+            if let lat = value("lat"), let lon = value("lon") { model.send(.focus(lat, lon)) }
+        case "overview": model.tab = .overview
+        default: break
+        }
     }
 }

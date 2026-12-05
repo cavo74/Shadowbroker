@@ -1,22 +1,5 @@
 import SwiftUI
 
-enum WeatherSymbol {
-    /// SF Symbol for a WMO weather code.
-    static func name(_ code: Int?, day: Bool = true) -> String {
-        switch code ?? -1 {
-        case 0: return day ? "sun.max.fill" : "moon.stars.fill"
-        case 1, 2: return day ? "cloud.sun.fill" : "cloud.moon.fill"
-        case 3: return "cloud.fill"
-        case 45, 48: return "cloud.fog.fill"
-        case 51...57: return "cloud.drizzle.fill"
-        case 61...67, 80...82: return "cloud.rain.fill"
-        case 71...77, 85, 86: return "cloud.snow.fill"
-        case 95...99: return "cloud.bolt.rain.fill"
-        default: return "thermometer.medium"
-        }
-    }
-}
-
 /// Weather where you are, with SHMÚ warnings on top.
 struct WeatherCard: View {
     let weather: Weather
