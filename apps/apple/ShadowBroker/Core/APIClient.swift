@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 enum APIError: LocalizedError {
@@ -81,6 +82,26 @@ struct APIClient {
 
     func family() async throws -> FamilyResponse {
         try await get("api/app/family", [])
+    }
+
+    func weather(lat: Double, lon: Double) async throws -> Weather {
+        try await get("api/app/weather", [
+            URLQueryItem(name: "lat", value: String(format: "%.4f", lat)),
+            URLQueryItem(name: "lon", value: String(format: "%.4f", lon)),
+        ])
+    }
+
+    /// The member's path over the last hours as map coordinates.
+    func familyTrack(user: String, hours: Int = 24) async throws -> [CLLocationCoordinate2D] {
+        let r: TrackGeoJSON = try await get("api/family/track", [
+            URLQueryItem(name: "member", value: user), URLQueryItem(name: "hours", value: String(hours)),
+        ])
+        for f in r.features {
+            if case .line(let pts) = f.geometry.coordinates {
+                return pts.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil }
+            }
+        }
+        return []
     }
 
     func brief() async throws -> Brief { try await get("api/app/brief", []) }

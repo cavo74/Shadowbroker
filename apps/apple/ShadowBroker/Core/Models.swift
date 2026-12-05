@@ -283,3 +283,66 @@ struct FamilyMember: Decodable, Identifiable, Hashable {
     let nearStop: String?
     let nearPlace: String?
 }
+
+
+/// `/api/app/weather`: weather at a point and the district's SHMÚ warnings.
+struct Weather: Decodable {
+    struct Hour: Decodable, Hashable {
+        let time: String
+        let temp: Double?
+        let precipProb: Double?
+        let weatherCode: Int?
+    }
+    struct Day: Decodable, Hashable {
+        let date: String
+        let min: Double?
+        let max: Double?
+        let precipMm: Double?
+        let weatherCode: Int?
+        let summary: String
+    }
+    struct Warning: Decodable, Hashable {
+        let event: String?
+        let level: Int?
+        let color: String?
+        let onset: String?
+        let expires: String?
+        let description: String?
+    }
+    let temp: Double?
+    let feelsLike: Double?
+    let weatherCode: Int?
+    let summary: String
+    let isDay: Bool?
+    let windKmh: Double?
+    let gustsKmh: Double?
+    let humidity: Double?
+    let precipMm: Double?
+    let hours: [Hour]
+    let days: [Day]
+    let district: String?
+    let warnings: [Warning]
+}
+
+/// `/api/family/track`: GeoJSON of a member's path.
+struct TrackGeoJSON: Decodable {
+    struct Feature: Decodable {
+        struct Geometry: Decodable {
+            let type: String
+            let coordinates: GeoCoordinates
+        }
+        let geometry: Geometry
+    }
+    let features: [Feature]
+}
+
+/// Point ([lon, lat]) or line ([[lon, lat], …]) coordinates.
+enum GeoCoordinates: Decodable {
+    case point([Double])
+    case line([[Double]])
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let line = try? c.decode([[Double]].self) { self = .line(line) } else { self = .point(try c.decode([Double].self)) }
+    }
+}

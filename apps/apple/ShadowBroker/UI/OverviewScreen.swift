@@ -9,6 +9,7 @@ struct OverviewScreen: View {
     @State private var selected: MapItem?
     @State private var news: [NewsItem] = []
     @State private var brief: Brief?
+    @State private var weather: Weather?
     @State private var reloadToken = 0
     @Environment(\.openURL) private var openURL
 
@@ -35,6 +36,10 @@ struct OverviewScreen: View {
                         LiveBadge(updated: model.updated, loading: model.loading)
                     }
                     stats
+                    if let weather {
+                        SectionHeader(title: "počasie")
+                        WeatherCard(weather: weather)
+                    }
                     if settings.shows("car") {
                         ForEach(model.cars) { car in
                             Button {
@@ -131,6 +136,8 @@ struct OverviewScreen: View {
         await Session.shared.syncCookies()
         if let items = try? await APIClient.shared.news() { news = items }
         if let b = try? await APIClient.shared.brief() { brief = b }
+        let c = LocationProvider.shared.coordinate
+        if let w = try? await APIClient.shared.weather(lat: c.latitude, lon: c.longitude) { weather = w }
     }
 
     private var stats: some View {

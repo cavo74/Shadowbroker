@@ -2,6 +2,7 @@ import Combine
 import CoreLocation
 import Foundation
 import MapKit
+import SwiftUI
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -17,6 +18,8 @@ final class AppModel: ObservableObject {
 
     @Published var family: [FamilyMember] = []
     @Published var familyEvents: [FamilyEvent] = []
+    /// A family member's path drawn on the map, until closed.
+    @Published var trail: (name: String, color: Color, points: [CLLocationCoordinate2D])?
 
     /// The owner's car and family: small, refreshed with the map.
     func loadCars() async {

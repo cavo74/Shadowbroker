@@ -53,6 +53,10 @@ struct MapScreen: View {
                     }
                 }
             }
+            if let trail = model.trail, trail.points.count >= 2 {
+                MapPolyline(coordinates: trail.points)
+                    .stroke(trail.color, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            }
             if settings.shows("family") {
                 ForEach(model.family) { m in
                     Annotation(m.name, coordinate: m.coordinate, anchor: .center) {
@@ -80,6 +84,7 @@ struct MapScreen: View {
         }
         .safeAreaInset(edge: .top) { header }
         .overlay(alignment: .bottom) { searchHere }
+        .overlay(alignment: .bottomLeading) { trailChip }
         .overlay(alignment: .trailing) { zoomButtons }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(item: $selectedCar) { car in
@@ -121,6 +126,14 @@ struct MapScreen: View {
                 await model.loadCars()
             }
         }
+        .onChange(of: model.trail?.points.count ?? 0) { _, n in
+            guard n > 0, let pts = model.trail?.points else { return }
+            let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
+            let center = CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2, longitude: (lons.min()! + lons.max()!) / 2)
+            let span = MKCoordinateSpan(latitudeDelta: max((lats.max()! - lats.min()!) * 1.4, 0.02),
+                                        longitudeDelta: max((lons.max()! - lons.min()!) * 1.4, 0.02))
+            withAnimation { camera = .region(MKCoordinateRegion(center: center, span: span)) }
+        }
         .onReceive(model.commands) { command in
             switch command {
             case .search: showSearch = true
@@ -145,6 +158,19 @@ struct MapScreen: View {
             centeredOnUser = true
             camera = .region(MKCoordinateRegion(center: new.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.4)))
             Task { await model.refresh(around: new.coordinate) }
+        }
+    }
+
+    @ViewBuilder private var trailChip: some View {
+        if let trail = model.trail {
+            Button { model.trail = nil } label: {
+                Label("Trasa: \(trail.name)  ✕", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    .font(Theme.mono(11, .bold)).foregroundStyle(.black)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(trail.color).clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 12).padding(.bottom, 36)
         }
     }
 

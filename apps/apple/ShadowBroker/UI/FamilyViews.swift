@@ -83,6 +83,8 @@ struct FamilyRow: View {
 
 struct FamilySheet: View {
     let member: FamilyMember
+    @EnvironmentObject private var model: AppModel
+    @State private var loadingTrail = false
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var location = LocationProvider.shared
@@ -124,6 +126,23 @@ struct FamilySheet: View {
                     if let acc = member.accM { Field(label: "Presnosť", value: "± \(Int(acc)) m") }
                 }
                 .panel()
+                if let user = member.user {
+                    Button {
+                        loadingTrail = true
+                        Task {
+                            let pts = (try? await APIClient.shared.familyTrack(user: user)) ?? []
+                            loadingTrail = false
+                            model.trail = (member.name, member.tint, pts.isEmpty ? [member.coordinate] : pts)
+                            dismiss()
+                        }
+                    } label: {
+                        Label(loadingTrail ? "NAČÍTAVAM…" : "TRASA ZA 24 HODÍN", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            .font(Theme.mono(11, .bold)).foregroundStyle(.black)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            .background(member.tint).clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                }
                 HStack(spacing: 10) {
                     ActionButton(title: "Apple Mapy", symbol: "map") {
                         openURL(URL(string: String(format: "https://maps.apple.com/?daddr=%.6f,%.6f", member.lat, member.lng))!)

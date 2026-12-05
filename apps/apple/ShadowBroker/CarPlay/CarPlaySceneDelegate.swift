@@ -56,7 +56,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             do {
                 let data = try await APIClient.shared.nearby(lat: c.latitude, lon: c.longitude, radiusKm: 40)
                 alerts.updateSections(alertSections(data, from: LocationProvider.shared.location))
-                places.updateSections([CPListSection(items: data.places.prefix(maxItems).map(placeItem))])
+                var sections: [CPListSection] = []
+                if let cars = try? await APIClient.shared.cars(), !cars.isEmpty {
+                    sections.append(CPListSection(items: cars.map(carItem), header: "Moje auto", sectionIndexTitle: nil))
+                }
+                sections.append(CPListSection(items: Array(data.places.prefix(maxItems - sections.count).map(placeItem)),
+                                              header: "V okolí", sectionIndexTitle: nil))
+                places.updateSections(sections)
             } catch {
                 let section = message(error is APIError ? "Prihlás sa v aplikácii na iPhone" : "Server nedostupný",
                                       error.localizedDescription)
@@ -142,6 +148,20 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 ("Zdroj", a.source),
                 ("Popis", String(a.description.prefix(200))),
             ])
+            done()
+        }
+        return item
+    }
+
+    private func carItem(_ car: Car) -> CPListItem {
+        let here = LocationProvider.shared.coordinate
+        let item = CPListItem(text: car.name, detailText: "\(car.stateText) · \(car.distanceKm(from: here).kmText)",
+                              image: UIImage(systemName: "car.side.fill"))
+        item.handler = { [weak self] _, done in
+            var rows = [("Stav", car.stateText), ("Vzdialenosť", car.distanceKm(from: here).kmText), ("Poloha", car.ageText)]
+            if let f = car.fuelPct { rows.append(("Palivo", "\(Int(f)) %")) }
+            if let b = car.batterySoc { rows.append(("Batéria", "\(Int(b)) %")) }
+            self?.showDetail(title: car.name, lat: car.lat, lng: car.lng, rows: rows)
             done()
         }
         return item

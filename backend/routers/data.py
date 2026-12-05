@@ -1324,6 +1324,22 @@ async def app_family(request: Request):  # noqa: ARG001
     return {"members": members, "events": recent[:40]}
 
 
+@router.get("/api/app/weather")
+@limiter.limit("60/minute")
+async def app_weather(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+):
+    """Weather at a point (now, 12 hours, 3 days) and the Slovak district's SHMÚ warnings."""
+    from services.app_weather import weather_at
+
+    try:
+        return await asyncio.to_thread(weather_at, lat, lon)
+    except ConnectionError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+
 @router.get("/api/news/latest")
 @limiter.limit("60/minute")
 async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001
