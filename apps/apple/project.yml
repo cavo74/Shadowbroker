@@ -48,6 +48,7 @@ targets:
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: "ShadowBroker ukazuje upozornenia a miesta v tvojom okolí."
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [sk.vytlacmi.shadowbroker.refresh]

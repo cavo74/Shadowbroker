@@ -2,6 +2,9 @@ import SwiftUI
 
 @main
 struct ShadowBrokerApp: App {
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
     @StateObject private var model = AppModel()
     @StateObject private var session = Session.shared
 

@@ -37,7 +37,20 @@ struct APIClient {
     func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
         var parts = URLComponents(url: Config.server.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         parts.queryItems = query
-        var request = URLRequest(url: parts.url!)
+        let request = URLRequest(url: parts.url!)
+        return try await send(request)
+    }
+
+    func post<T: Decodable>(_ path: String, json body: [String: Any]) async throws -> T {
+        var request = URLRequest(url: Config.server.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try await send(request)
+    }
+
+    private func send<T: Decodable>(_ original: URLRequest) async throws -> T {
+        var request = original
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.http(0) }

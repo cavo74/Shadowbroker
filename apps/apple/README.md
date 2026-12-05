@@ -21,3 +21,11 @@ Simulator: run the iOS target, then I/O > External Displays > CarPlay.
 The CarPlay entitlement is only applied to Simulator builds. A real car needs
 Apple's CarPlay entitlement (driving task) on a paid developer account; then
 add `CarPlay.entitlements` to device builds too.
+
+## Push notifications (paid Apple Developer account)
+
+The server pushes alerts through APNs once it has a key (`APNS_KEY_P8`, `APNS_KEY_ID`,
+`APNS_TEAM_ID`, optionally `APNS_TOPIC`). The app needs the Push Notifications capability:
+add `aps-environment` (`development`) to `Support/iOS.entitlements` and
+`Support/CarPlay.entitlements`. A free personal team cannot sign it, so it stays out
+until the account is paid; without it the app keeps its own local notifications.

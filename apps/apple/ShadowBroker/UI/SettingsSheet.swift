@@ -13,6 +13,7 @@ struct SettingsSheet: View {
     @State private var familyOn = Watch.familyOn
     @State private var carOn = Watch.carOn
     @State private var muted = Watch.muted
+    @ObservedObject private var push = PushManager.shared
 
     var body: some View {
         NavigationStack {
@@ -67,8 +68,10 @@ struct SettingsSheet: View {
                                 }
                             }
                         }
-                        Text("Kontroluje sa pri otvorení aplikácie a na pozadí približne každých 15 minút, keď to iOS dovolí. Seba si v zozname rodiny vypni.")
-                            .font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                        Text(push.active
+                             ? "Push zo servera: kontrola každé 2 minúty, aj keď je aplikácia zavretá. Seba si v zozname rodiny vypni."
+                             : "Kontroluje sa pri otvorení aplikácie a na pozadí približne každých 15 minút, keď to iOS dovolí. Seba si v zozname rodiny vypni.")
+                            .font(Theme.mono(10)).foregroundStyle(push.active ? Theme.green : Theme.dim)
                     }
                     .panel()
 
@@ -129,6 +132,7 @@ struct SettingsSheet: View {
                 }
             }
         }
+        .onDisappear { Task { await PushManager.shared.sync() } }
         .onDisappear { Task { await model.refresh(radiusKm: settings.radiusKm) } }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 620)

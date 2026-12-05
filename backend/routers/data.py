@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from limiter import limiter
 from auth import require_admin, require_layer_control, require_local_operator
 from services.data_fetcher import update_all_data
@@ -1338,6 +1338,33 @@ async def app_weather(
         return await asyncio.to_thread(weather_at, lat, lon)
     except ConnectionError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
+
+
+class PushRegistration(BaseModel):
+    token: str = Field(..., min_length=32, max_length=200, pattern=r"^[0-9a-fA-F]+$")
+    env: str = Field("production", pattern=r"^(production|development)$")
+    prefs: dict = Field(default_factory=dict)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lon: float | None = Field(None, ge=-180, le=180)
+
+
+@router.post("/api/app/push/register")
+@limiter.limit("30/minute")
+async def app_push_register(request: Request, body: PushRegistration):  # noqa: ARG001
+    """The phone app's APNs device token, its preferences and last position."""
+    from services import app_push
+
+    await asyncio.to_thread(app_push.register, body.token, body.env, body.prefs, body.lat, body.lon)
+    return {"ok": True, "push_configured": app_push.configured()}
+
+
+@router.delete("/api/app/push/register")
+@limiter.limit("30/minute")
+async def app_push_unregister(request: Request, token: str = Query(..., max_length=200)):  # noqa: ARG001
+    from services import app_push
+
+    await asyncio.to_thread(app_push.unregister, token)
+    return {"ok": True}
 
 
 @router.get("/api/news/latest")

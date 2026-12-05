@@ -991,6 +991,19 @@ def start_scheduler():
         misfire_grace_time=600,
     )
 
+    # Push notifications to the phone app (APNs) — every 2 minutes, idle without a key
+    from services.app_push import check_and_push
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(check_and_push, "app_push"),
+        "interval",
+        minutes=2,
+        next_run_time=datetime.utcnow() + timedelta(seconds=180),
+        id="app_push",
+        max_instances=1,
+        misfire_grace_time=120,
+    )
+
     # Slovak district weather and SHMÚ warnings — every 10 minutes while the layer is on
     _scheduler.add_job(
         lambda: _run_task_with_health(fetch_sk_weather, "fetch_sk_weather"),

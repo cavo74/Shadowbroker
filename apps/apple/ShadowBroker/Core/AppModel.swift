@@ -6,6 +6,10 @@ import SwiftUI
 
 @MainActor
 final class AppModel: ObservableObject {
+    /// The app's model, for notification taps that arrive outside the view tree.
+    static weak var current: AppModel?
+
+    init() { Self.current = self }
     @Published var nearby: NearbyResponse?
     @Published var updated: Date?
     @Published var error: String?
@@ -54,6 +58,7 @@ final class AppModel: ObservableObject {
             updated = Date()
             error = nil
             await loadCars()
+            Task { await PushManager.shared.sync() }
             if let nearby {
                 Notifier.process(nearby)
                 WidgetBridge.publish(nearby, radiusKm: radiusKm ?? LayerSettings.shared.radiusKm)

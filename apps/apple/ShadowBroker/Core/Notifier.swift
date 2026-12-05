@@ -23,7 +23,10 @@ enum Notifier {
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         enabled = granted
         UserDefaults.standard.set(false, forKey: primedKey)
-        if granted { scheduleBackgroundRefresh() }
+        if granted {
+            scheduleBackgroundRefresh()
+            PushManager.shared.start()
+        }
         return granted
     }
 
@@ -39,7 +42,8 @@ enum Notifier {
 
     /// `near` names the saved place an alert was found around (nil: around the user).
     static func process(_ found: [(alert: Alert, near: String?)]) {
-        guard enabled else { return }
+        // With server push on, the server sends these; avoid doubles.
+        guard enabled, !PushManager.shared.active else { return }
         let settings = LayerSettings.shared
         var places: [String: String] = [:]
         for f in found where places[f.alert.id] == nil { places[f.alert.id] = f.near ?? "" }
@@ -60,7 +64,7 @@ enum Notifier {
     }
 
     static func post(title: String, body: String, id: String) {
-        guard enabled else { return }
+        guard enabled, !PushManager.shared.active else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -73,6 +77,7 @@ enum Notifier {
         content.title = MapItem.alert(a).category + " · " + Theme.severityLabel(a.severity)
         content.body = "\(a.title) (\(a.distanceKm.kmText)" + (near.isEmpty ? ")" : " od \(near))")
         content.sound = .default
+        content.userInfo = ["lat": a.lat, "lon": a.lng]
         let request = UNNotificationRequest(identifier: "alert-\(a.id)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }
