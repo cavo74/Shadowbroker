@@ -75,6 +75,7 @@ export function getDefaultActiveLayers(): ActiveLayers {
     airfields: false,
     rail_stations: false,
     energy_stations: false,
+    parcel_lockers: false,
     fire_stations: false,
     hospitals: false,
     pharmacies: false,

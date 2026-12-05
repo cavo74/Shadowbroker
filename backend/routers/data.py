@@ -1055,7 +1055,7 @@ async def live_data_slow(
             "fishing_activity", "psk_reporter", "correlations", "uap_sightings", "wastewater",
             "crowdthreat", "threat_level", "trending_markets", "road_corridor_trends",
             "malware_threats", "cyber_threats", "scm_suppliers", "telegram_osint", "gt_risk",
-            "sar_scenes", "sar_anomalies", "sar_aoi_coverage", "sk_roads", "meshcore_nodes", "airfields", "rail_stations", "energy_stations", "fire_stations", "hospitals", "pharmacies", "embassies", "sk_weather", "radiation",
+            "sar_scenes", "sar_anomalies", "sar_aoi_coverage", "sk_roads", "meshcore_nodes", "airfields", "rail_stations", "energy_stations", "parcel_lockers", "fire_stations", "hospitals", "pharmacies", "embassies", "sk_weather", "radiation",
         )
         freshness = get_source_timestamps_snapshot()
         payload = {
@@ -1096,6 +1096,7 @@ async def live_data_slow(
             "meshcore_nodes": (d.get("meshcore_nodes") or []) if active_layers.get("meshcore", True) else [],
             "airfields": (d.get("airfields") or []) if active_layers.get("airfields", False) else [],
             "energy_stations": (d.get("energy_stations") or []) if active_layers.get("energy_stations", False) else [],
+            "parcel_lockers": (d.get("parcel_lockers") or []) if active_layers.get("parcel_lockers", False) else [],
             **{k: ((d.get(k) or []) if active_layers.get(k, False) else [])
                for k in ("fire_stations", "hospitals", "pharmacies", "embassies")},
             "sk_weather": (d.get("sk_weather") or []) if active_layers.get("sk_weather", False) else [],

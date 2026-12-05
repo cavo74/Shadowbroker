@@ -229,7 +229,8 @@
     "fireStations": "Hasiči",
     "hospitals": "Nemocnice",
     "pharmacies": "Lekárne",
-    "embassies": "Veľvyslanectvá a konzuláty"
+    "embassies": "Veľvyslanectvá a konzuláty",
+    "parcelLockers": "Výdajné boxy"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1186,6 +1187,10 @@
     "clearly_above_this_station_s_usual_level_ei5pba": "Výrazne nad bežnou úrovňou tejto stanice",
     "measured_vdsd91": "Merané:",
     "station_page_hwoqjo": "Stránka stanice",
-    "unvalidated_measurements_rain_raises_readings_fo_1h6h467": "Neoverené merania; dážď hodnoty na pár hodín zvýši. Oficiálne varovania: ÚVZ SR / SHMÚ."
+    "unvalidated_measurements_rain_raises_readings_fo_1h6h467": "Neoverené merania; dážď hodnoty na pár hodín zvýši. Oficiálne varovania: ÚVZ SR / SHMÚ.",
+    "parcel_locker_1yl63j0": "Výdajný box",
+    "out_of_service_per_the_carrier_grftac": "Mimo prevádzky (podľa dopravcu)",
+    "other_3u793b": "Ostatné",
+    "sps_and_gls_incl_alzabox_from_the_carriers_the_r_1hpekfo": "SPS a GLS (vrátane AlzaBoxov) priamo od dopravcov, ostatné z OpenStreetMap. Sivý box: mimo prevádzky."
   }
 }

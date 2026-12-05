@@ -696,6 +696,32 @@ export const svgEvFast = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="6" fill="#0e7490" stroke="#fde047" stroke-width="2"/><path d="M18.5 5.5 L9.5 17.5 H15 L13 26.5 L22.5 13.8 H17 Z" fill="#fde047" stroke="#0e7490" stroke-width="0.8" stroke-linejoin="round"/>',
 );
 
+// Parcel lockers: a block of compartments in the carrier's colour; a box out of service is grey.
+export const PARCEL_LOCKER_COLORS: Record<string, string> = {
+  packeta: '#e11d48',
+  sps: '#2563eb',
+  gls: '#facc15',
+  alza: '#16a34a',
+  posta: '#f59e0b',
+  dpd: '#7f1d1d',
+  other: '#64748b',
+  inactive: '#4b5563',
+};
+const parcelLockerBadge = (color: string) =>
+  mapBadge(
+    `<rect x="3" y="3" width="26" height="26" rx="5" fill="${color}" stroke="#ffffff" stroke-width="2"/>` +
+      '<rect x="8" y="8" width="16" height="16" rx="1.5" fill="#ffffff"/>' +
+      `<path d="M16 8 V24 M8 13.3 H16 M8 18.6 H16 M16 16 H24" stroke="${color}" stroke-width="1.5"/>` +
+      `<circle cx="20" cy="12" r="1.6" fill="${color}"/>`,
+  );
+/** Map image name -> data URL, one per carrier. */
+export const PARCEL_LOCKER_ICONS: Record<string, string> = Object.fromEntries(
+  Object.entries(PARCEL_LOCKER_COLORS).map(([carrier, color]) => [
+    `svgParcelLocker_${carrier}`,
+    parcelLockerBadge(color),
+  ]),
+);
+
 // Bratislava region transit (bus / tram / trolleybus) and the Pandora car.
 export const svgBus = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="7" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><rect x="9" y="7" width="14" height="16.5" rx="2.6" fill="#ffffff"/><rect x="10.7" y="9.2" width="10.6" height="6.6" rx="1" fill="#2563eb"/><circle cx="12.2" cy="19.6" r="1.3" fill="#2563eb"/><circle cx="19.8" cy="19.6" r="1.3" fill="#2563eb"/><rect x="10" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/><rect x="19" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/>',

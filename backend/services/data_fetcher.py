@@ -93,6 +93,7 @@ from services.fetchers.prediction_markets import fetch_prediction_markets  # noq
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
+from services.fetchers.sk_parcel_lockers import fetch_parcel_lockers  # noqa: F401
 from services.fetchers.sk_public_services import fetch_public_services  # noqa: F401
 from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
 from services.fetchers.radiation import fetch_radiation  # noqa: F401
@@ -965,6 +966,17 @@ def start_scheduler():
         hours=24,
         next_run_time=datetime.utcnow() + timedelta(seconds=150),
         id="energy_stations",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Parcel lockers in Slovakia (SPS, GLS, OSM) — daily
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_parcel_lockers, "fetch_parcel_lockers"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=180),
+        id="parcel_lockers",
         max_instances=1,
         misfire_grace_time=3600,
     )

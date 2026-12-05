@@ -229,7 +229,8 @@
     "fireStations": "Fire stations (SK)",
     "hospitals": "Hospitals (SK)",
     "pharmacies": "Pharmacies (SK)",
-    "embassies": "Embassies & consulates (SK)"
+    "embassies": "Embassies & consulates (SK)",
+    "parcelLockers": "Parcel lockers (SK)"
   },
   "gtLean": {
     "title": "Enable Derived OSINT on a lean node?",

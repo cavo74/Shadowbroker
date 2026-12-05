@@ -59,6 +59,7 @@ class DashboardData(TypedDict, total=False):
     meshcore_nodes: List[Dict[str, Any]]
     airfields: List[Dict[str, Any]]
     energy_stations: List[Dict[str, Any]]
+    parcel_lockers: List[Dict[str, Any]]
     fire_stations: List[Dict[str, Any]]
     hospitals: List[Dict[str, Any]]
     pharmacies: List[Dict[str, Any]]
@@ -130,6 +131,7 @@ latest_data: DashboardData = {
     "meshcore_nodes": [],
     "airfields": [],
     "energy_stations": [],
+    "parcel_lockers": [],
     "fire_stations": [],
     "hospitals": [],
     "pharmacies": [],
@@ -517,6 +519,7 @@ active_layers: dict[str, bool] = {
     "meshcore": True,
     "airfields": False,
     "energy_stations": False,
+    "parcel_lockers": False,
     "fire_stations": False,
     "hospitals": False,
     "pharmacies": False,

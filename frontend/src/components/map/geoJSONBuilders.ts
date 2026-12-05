@@ -41,6 +41,7 @@ import type {
   Airfield,
   RailStation,
   EnergyStation,
+  ParcelLocker,
   PublicService,
   RadiationStation,
   SkWeatherDistrict,
@@ -1520,6 +1521,33 @@ export function buildEnergyStationsGeoJSON(stations: EnergyStation[] | undefined
         },
         geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
       })),
+  };
+}
+
+const PARCEL_LOCKER_CARRIERS = new Set(['packeta', 'sps', 'gls', 'alza', 'posta', 'dpd']);
+
+export function buildParcelLockersGeoJSON(lockers: ParcelLocker[] | undefined): FC {
+  if (!lockers?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: lockers
+      .filter((l) => Number.isFinite(l.lat) && Number.isFinite(l.lng))
+      .map((l) => {
+        const carrier = PARCEL_LOCKER_CARRIERS.has(l.carrier) ? l.carrier : 'other';
+        return {
+          type: 'Feature' as const,
+          properties: {
+            id: l.id,
+            type: 'parcel_locker',
+            name: l.name,
+            carrier,
+            icon: `svgParcelLocker_${l.active === false ? 'inactive' : carrier}`,
+            // working boxes of the big networks win placement over the rest
+            rank: (l.active === false ? 100 : 0) + (carrier === 'other' ? 10 : 0),
+          },
+          geometry: { type: 'Point' as const, coordinates: [l.lng, l.lat] },
+        };
+      }),
   };
 }
 

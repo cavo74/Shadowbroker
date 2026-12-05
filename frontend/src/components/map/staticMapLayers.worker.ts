@@ -22,6 +22,7 @@ import {
   buildAirfieldsGeoJSON,
   buildRailStationsGeoJSON,
   buildEnergyStationsGeoJSON,
+  buildParcelLockersGeoJSON,
   buildSkWeatherGeoJSON,
   buildTransitGeoJSON,
   buildPandoraGeoJSON,
@@ -55,6 +56,7 @@ import type {
   Airfield,
   RailStation,
   EnergyStation,
+  ParcelLocker,
   SkWeatherDistrict,
   TransitVehicle,
   PandoraVehicle,
@@ -93,6 +95,7 @@ export type StaticMapLayersDataPayload = {
   airfields?: Airfield[];
   railStations?: RailStation[];
   energyStations?: EnergyStation[];
+  parcelLockers?: ParcelLocker[];
   skWeather?: SkWeatherDistrict[];
   baTransit?: TransitVehicle[];
   pandoraVehicles?: PandoraVehicle[];
@@ -136,6 +139,7 @@ export type StaticMapLayersBuildPayload = {
     airfields: boolean;
     rail_stations: boolean;
     energy_stations: boolean;
+    parcel_lockers: boolean;
     sk_weather: boolean;
     ba_transit: boolean;
     pandora: boolean;
@@ -170,6 +174,7 @@ export type StaticMapLayersResult = {
   airfieldsGeoJSON: FC;
   railStationsGeoJSON: FC;
   energyStationsGeoJSON: FC;
+  parcelLockersGeoJSON: FC;
   skWeatherGeoJSON: FC;
   transitGeoJSON: FC;
   pandoraGeoJSON: FC;
@@ -252,6 +257,7 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
     airfieldsGeoJSON: payload.activeLayers.airfields ? buildAirfieldsGeoJSON(staticData.airfields) : null,
     railStationsGeoJSON: payload.activeLayers.rail_stations ? buildRailStationsGeoJSON(staticData.railStations) : null,
     energyStationsGeoJSON: payload.activeLayers.energy_stations ? buildEnergyStationsGeoJSON(staticData.energyStations) : null,
+    parcelLockersGeoJSON: payload.activeLayers.parcel_lockers ? buildParcelLockersGeoJSON(staticData.parcelLockers) : null,
     skWeatherGeoJSON: payload.activeLayers.sk_weather ? buildSkWeatherGeoJSON(staticData.skWeather) : null,
     transitGeoJSON: payload.activeLayers.ba_transit ? buildTransitGeoJSON(staticData.baTransit) : null,
     pandoraGeoJSON: payload.activeLayers.pandora ? buildPandoraGeoJSON(staticData.pandoraVehicles) : null,

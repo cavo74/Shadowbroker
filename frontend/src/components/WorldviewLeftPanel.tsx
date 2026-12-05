@@ -34,6 +34,7 @@ import {
   Fuel,
   Hospital,
   Pill,
+  Package,
   Landmark,
   Car,
   Bus,
@@ -59,6 +60,7 @@ import {
 } from 'lucide-react';
 import RoadCorridorLayerControls from '@/components/RoadCorridorLayerControls';
 import EnergyFilterControls from '@/components/EnergyFilterControls';
+import ParcelLockerFilterControls from '@/components/ParcelLockerFilterControls';
 import { API_BASE } from '@/lib/api';
 import { useLiveUamapScraperOptIn } from '@/hooks/useLiveUamapScraperOptIn';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -130,6 +132,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   airfields: 'airfields',
   rail_stations: 'rail_stations',
   energy_stations: 'energy_stations',
+  parcel_lockers: 'parcel_lockers',
   fire_stations: 'fire_stations',
   hospitals: 'hospitals',
   pharmacies: 'pharmacies',
@@ -226,6 +229,7 @@ const WORLDVIEW_PANEL_DATA_KEYS = [
   'airfields',
   'rail_stations',
   'energy_stations',
+  'parcel_lockers',
   'fire_stations',
   'hospitals',
   'pharmacies',
@@ -1513,6 +1517,13 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
           icon: Fuel,
         },
         {
+          id: 'parcel_lockers',
+          name: t('layers.parcelLockers'),
+          source: 'SPS · GLS · OpenStreetMap',
+          count: data?.parcel_lockers?.length || 0,
+          icon: Package,
+        },
+        {
           id: 'sk_roads',
           name: t('layers.skRoads'),
           source: 'SSC zjazdnost.sk + OSM',
@@ -2268,6 +2279,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                                   )}
                                 {/* SAR inline controls — AOI editor button */}
                                 {active && layer.id === 'energy_stations' && <EnergyFilterControls />}
+                                {active && layer.id === 'parcel_lockers' && <ParcelLockerFilterControls />}
                                 {active && layer.id === 'road_corridor_trends' && (
                                   <RoadCorridorLayerControls viewBoundsRef={viewBoundsRef} />
                                 )}

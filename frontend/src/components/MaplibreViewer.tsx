@@ -110,6 +110,8 @@ import {
   svgBusStation,
   svgEvCharger,
   svgEvFast,
+  PARCEL_LOCKER_ICONS,
+  PARCEL_LOCKER_COLORS,
   svgFireStation,
   svgFireVolunteer,
   svgHospital,
@@ -220,6 +222,7 @@ import type { DashboardData, Flight, KiwiSDR, MaplibreViewerProps, Scanner, Ship
 import { useDataKeys } from '@/hooks/useDataStore';
 import { useTx } from '@/i18n';
 import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
+import { filterParcelLockers, PARCEL_CARRIER_LABELS, useParcelCarriers } from '@/lib/parcelLockerFilter';
 import EvAvailability from '@/components/EvAvailability';
 import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
 import { useBusStops } from '@/components/map/hooks/useBusStops';
@@ -409,6 +412,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'airfields',
   'rail_stations',
   'energy_stations',
+  'parcel_lockers',
   'sk_weather',
   'radiation',
   'weather',
@@ -676,6 +680,11 @@ const MaplibreViewer = ({
   const staticEnergyStations = useMemo(
     () => (activeLayers.energy_stations ? filterEnergyStations(allEnergyStations, energyFilter) : undefined),
     [activeLayers.energy_stations, allEnergyStations, energyFilter],
+  );
+  const parcelCarriers = useParcelCarriers();
+  const staticParcelLockers = useMemo(
+    () => (activeLayers.parcel_lockers ? filterParcelLockers(data?.parcel_lockers, parcelCarriers) : undefined),
+    [activeLayers.parcel_lockers, data?.parcel_lockers, parcelCarriers],
   );
 
   useEffect(() => {
@@ -1239,6 +1248,7 @@ const MaplibreViewer = ({
       loadImg('svgBusStation', svgBusStation);
       loadImg('svgEvCharger', svgEvCharger);
       loadImg('svgEvFast', svgEvFast);
+      Object.entries(PARCEL_LOCKER_ICONS).forEach(([name, url]) => loadImg(name, url));
       loadImg('svgFireStation', svgFireStation);
       loadImg('svgFireVolunteer', svgFireVolunteer);
       loadImg('svgHospital', svgHospital);
@@ -1629,6 +1639,7 @@ const MaplibreViewer = ({
       airfields: staticAirfields,
       railStations: staticRailStations,
       energyStations: staticEnergyStations,
+      parcelLockers: staticParcelLockers,
       skWeather: staticSkWeather,
       baTransit: staticBaTransit,
       pandoraVehicles: staticPandora,
@@ -1662,6 +1673,7 @@ const MaplibreViewer = ({
       staticAirfields,
       staticRailStations,
       staticEnergyStations,
+      staticParcelLockers,
       staticSkWeather,
       staticBaTransit,
       staticPandora,
@@ -1696,6 +1708,7 @@ const MaplibreViewer = ({
         airfields: activeLayers.airfields,
         rail_stations: activeLayers.rail_stations,
         energy_stations: activeLayers.energy_stations,
+        parcel_lockers: activeLayers.parcel_lockers,
         sk_weather: activeLayers.sk_weather,
         ba_transit: activeLayers.ba_transit || activeLayers.sk_buses,
         pandora: activeLayers.pandora,
@@ -1729,6 +1742,7 @@ const MaplibreViewer = ({
       activeLayers.airfields,
       activeLayers.rail_stations,
       activeLayers.energy_stations,
+      activeLayers.parcel_lockers,
       activeLayers.sk_weather,
       activeLayers.ba_transit,
       activeLayers.sk_buses,
@@ -1764,6 +1778,7 @@ const MaplibreViewer = ({
     airfieldsGeoJSON,
     railStationsGeoJSON,
     energyStationsGeoJSON,
+    parcelLockersGeoJSON,
     skWeatherGeoJSON,
     transitGeoJSON,
     pandoraGeoJSON,
@@ -2094,6 +2109,7 @@ const MaplibreViewer = ({
     airfieldsGeoJSON && 'airfields-small',
     railStationsGeoJSON && 'rail-stations-layer',
     energyStationsGeoJSON && 'energy-stations-layer',
+    parcelLockersGeoJSON && 'parcel-lockers-layer',
     skWeatherGeoJSON && 'sk-weather-warn',
     skWeatherGeoJSON && 'sk-weather-temp',
     transitGeoJSON && 'transit-layer',
@@ -2202,6 +2218,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
   useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'energy-stations-source', energyStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'parcel-lockers-source', parcelLockersGeoJSON, 120);
   useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
@@ -5546,6 +5563,28 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Parcel lockers (SPS, GLS, OpenStreetMap), one colour per carrier, filtered in the layer panel */}
+        <Source id="parcel-lockers-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="parcel-lockers-layer"
+            type="symbol"
+            minzoom={9}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.3, 12, 0.48, 15, 0.62],
+              'icon-allow-overlap': ['step', ['zoom'], false, 14, true],
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 15, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Rail stations (ŽSR GTFS) */}
         <Source id="rail-stations-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -6277,6 +6316,52 @@ const MaplibreViewer = ({
                     {st.source === 'TomTom' ? tx('Location and connectors: TomTom (missing in OpenStreetMap)')
                       : ev ? tx('Location and connectors: OpenStreetMap') : tx('OpenStreetMap · no live prices')}
                   </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'parcel_locker' &&
+          (() => {
+            const box = data?.parcel_lockers?.find((l) => sameEntityId(l.id, selectedEntity.id));
+            if (!box) return null;
+            const color = box.active === false ? PARCEL_LOCKER_COLORS.inactive
+              : PARCEL_LOCKER_COLORS[box.carrier] || PARCEL_LOCKER_COLORS.other;
+            const network = PARCEL_CARRIER_LABELS[box.carrier] ? box.network : box.network || tx('Parcel locker');
+            return (
+              <Popup
+                longitude={box.lng}
+                latitude={box.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}88`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: box.carrier === 'dpd' ? '#fca5a5' : color }}>
+                      {box.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">{network}</div>
+                  {box.active === false && (
+                    <div className="map-popup-row text-amber-300">{tx('Out of service (per the carrier)')}</div>
+                  )}
+                  {box.address && (
+                    <div className="map-popup-row">
+                      {tx('Address:')} <span className="text-white">{box.address}</span>
+                    </div>
+                  )}
+                  {box.opening_hours && (
+                    <div className="map-popup-row">
+                      {tx('Opening hours:')}{' '}
+                      <span className="text-white">{box.opening_hours === '24/7' ? 'NONSTOP' : box.opening_hours}</span>
+                    </div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{box.source}</div>
                 </div>
               </Popup>
             );

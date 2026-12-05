@@ -706,6 +706,23 @@ export interface EnergyStation {
   source: string;
 }
 
+export interface ParcelLocker {
+  id: string;
+  kind: 'parcel_locker';
+  /** packeta | sps | gls | alza | posta | dpd | other */
+  carrier: string;
+  /** Network name shown to people (e.g. "Packeta Z-BOX"); for "other" the OSM brand */
+  network: string;
+  name: string;
+  lat: number;
+  lng: number;
+  address: string;
+  opening_hours: string;
+  /** false when the carrier marks the box out of service (SPS) */
+  active: boolean;
+  source: string;
+}
+
 export interface RailStation {
   id: string;
   name: string;
@@ -1152,6 +1169,7 @@ export interface DashboardData {
   airfields?: Airfield[];
   rail_stations?: RailStation[];
   energy_stations?: EnergyStation[];
+  parcel_lockers?: ParcelLocker[];
   fire_stations?: PublicService[];
   hospitals?: PublicService[];
   pharmacies?: PublicService[];
@@ -1552,6 +1570,7 @@ export interface ActiveLayers {
   airfields: boolean;
   rail_stations: boolean;
   energy_stations: boolean;
+  parcel_lockers: boolean;
   fire_stations: boolean;
   hospitals: boolean;
   pharmacies: boolean;
