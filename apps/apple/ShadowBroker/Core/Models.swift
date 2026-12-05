@@ -246,10 +246,25 @@ struct Car: Decodable, Identifiable, Hashable {
 
 
 /// `/api/app/family`: family members' last fixes (OwnTracks).
-struct FamilyResponse: Decodable { let members: [FamilyMember] }
+struct FamilyResponse: Decodable {
+    let members: [FamilyMember]
+    let events: [FamilyEvent]?
+}
+
+/// Arriving at or leaving a zone (home, work…).
+struct FamilyEvent: Decodable, Identifiable, Hashable {
+    var id: String { "\(user)-\(tst)-\(zone)-\(kind)" }
+    let user: String
+    let name: String
+    let time: String?
+    let tst: Double
+    let zone: String
+    let kind: String      // enter, leave
+}
 
 struct FamilyMember: Decodable, Identifiable, Hashable {
     let id: String
+    let user: String?
     let name: String
     let tid: String?
     let color: String?

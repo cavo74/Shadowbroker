@@ -53,6 +53,22 @@ struct OverviewScreen: View {
                             } label: { FamilyRow(member: m, from: LocationProvider.shared.coordinate) }
                             .buttonStyle(.plain)
                         }
+                        if !model.familyEvents.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(model.familyEvents.prefix(6)) { e in
+                                    HStack(spacing: 8) {
+                                        Image(systemName: e.kind == "enter" ? "arrow.down.right.circle.fill" : "arrow.up.right.circle")
+                                            .foregroundStyle(e.kind == "enter" ? Theme.green : Theme.amber)
+                                        Text("\(e.name) \(e.kind == "enter" ? "→" : "←") \(e.zone)")
+                                            .font(Theme.mono(11)).foregroundStyle(.white).lineLimit(1)
+                                        Spacer()
+                                        Text(Date(timeIntervalSince1970: e.tst).formatted(.relative(presentation: .named)))
+                                            .font(Theme.mono(9)).foregroundStyle(Theme.dim)
+                                    }
+                                }
+                            }
+                            .panel()
+                        }
                     }
                     if let brief { WorldCard(brief: brief) }
                     SavedPlacesSection(reloadToken: reloadToken)

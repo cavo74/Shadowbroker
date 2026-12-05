@@ -1314,9 +1314,14 @@ async def app_family(request: Request):  # noqa: ARG001
     """Family members' last positions (OwnTracks), for the phone app."""
     from services.fetchers._store import _data_lock, latest_data
 
+    import time as _time
+
     with _data_lock:
         members = list(latest_data.get("family_members") or [])
-    return {"members": members}
+        events = list(latest_data.get("family_events") or [])
+    since = _time.time() - 48 * 3600
+    recent = sorted((e for e in events if (e.get("tst") or 0) >= since), key=lambda e: -(e.get("tst") or 0))
+    return {"members": members, "events": recent[:40]}
 
 
 @router.get("/api/news/latest")

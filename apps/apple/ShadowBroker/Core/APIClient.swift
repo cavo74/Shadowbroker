@@ -79,9 +79,8 @@ struct APIClient {
         return r.cars
     }
 
-    func family() async throws -> [FamilyMember] {
-        let r: FamilyResponse = try await get("api/app/family", [])
-        return r.members
+    func family() async throws -> FamilyResponse {
+        try await get("api/app/family", [])
     }
 
     func brief() async throws -> Brief { try await get("api/app/brief", []) }

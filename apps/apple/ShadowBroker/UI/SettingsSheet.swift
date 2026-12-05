@@ -10,6 +10,9 @@ struct SettingsSheet: View {
     @State private var signedOut = false
     @State private var notify = Notifier.enabled
     @ObservedObject private var saved = SavedPlaces.shared
+    @State private var familyOn = Watch.familyOn
+    @State private var carOn = Watch.carOn
+    @State private var muted = Watch.muted
 
     var body: some View {
         NavigationStack {
@@ -45,7 +48,26 @@ struct SettingsSheet: View {
                                 if on { notify = await Notifier.enable() } else { Notifier.disable() }
                             }
                         }
-                        Text("Kontroluje sa pri otvorení aplikácie a na pozadí približne každých 15 minút, keď to iOS dovolí.")
+                        Toggle(isOn: $carOn) { Text("Auto: poplach, nabíjanie, akumulátor").font(Theme.mono(13)) }
+                            .tint(Theme.cyan)
+                            .onChange(of: carOn) { _, on in Watch.carOn = on }
+                        Toggle(isOn: $familyOn) { Text("Rodina: príchody a odchody").font(Theme.mono(13)) }
+                            .tint(Theme.cyan)
+                            .onChange(of: familyOn) { _, on in Watch.familyOn = on }
+                        if familyOn {
+                            ForEach(model.family) { m in
+                                if let user = m.user {
+                                    Toggle(isOn: Binding(get: { !muted.contains(user) }, set: { on in
+                                        if on { muted.remove(user) } else { muted.insert(user) }
+                                        Watch.muted = muted
+                                    })) {
+                                        Text("   " + m.name).font(Theme.mono(12)).foregroundStyle(Theme.dim)
+                                    }
+                                    .tint(Theme.cyan)
+                                }
+                            }
+                        }
+                        Text("Kontroluje sa pri otvorení aplikácie a na pozadí približne každých 15 minút, keď to iOS dovolí. Seba si v zozname rodiny vypni.")
                             .font(Theme.mono(10)).foregroundStyle(Theme.dim)
                     }
                     .panel()

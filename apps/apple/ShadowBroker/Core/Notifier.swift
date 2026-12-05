@@ -59,6 +59,15 @@ enum Notifier {
         if fresh.count > 3 { postSummary(fresh.count - 3) }
     }
 
+    static func post(title: String, body: String, id: String) {
+        guard enabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
     private static func post(_ a: Alert, near: String) {
         let content = UNMutableNotificationContent()
         content.title = MapItem.alert(a).category + " · " + Theme.severityLabel(a.severity)
@@ -102,5 +111,7 @@ enum Notifier {
             }
         }
         process(found)
+        if let list = try? await APIClient.shared.cars() { Watch.cars(list) }
+        if let r = try? await APIClient.shared.family() { Watch.family(r.events ?? []) }
     }
 }
