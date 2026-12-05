@@ -720,6 +720,8 @@ export interface ParcelLocker {
   opening_hours: string;
   /** false when the carrier marks the box out of service (SPS) */
   active: boolean;
+  /** carrier's state note, e.g. Packeta "temporarily not accepting parcels" */
+  note?: string;
   source: string;
 }
 

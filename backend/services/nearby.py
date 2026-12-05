@@ -71,8 +71,8 @@ def _place(kind: str, it: dict[str, Any], pt: tuple[float, float], d: float) -> 
     detail = it.get("description") or ""
     if kind == "base":
         detail = " · ".join(x for x in (it.get("operator"), it.get("country")) if x)
-    elif kind == "parcel" and it.get("active") is False:
-        detail = "mimo prevádzky"
+    elif kind == "parcel":
+        detail = "mimo prevádzky" if it.get("active") is False else it.get("note") or ""
     elif kind == "volcano":
         year = it.get("last_eruption_year")
         detail = " · ".join(str(x) for x in (it.get("type"), it.get("country"),

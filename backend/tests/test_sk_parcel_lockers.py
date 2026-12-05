@@ -89,7 +89,53 @@ def test_fetch_keeps_cache_when_a_source_fails(monkeypatch, tmp_path):
         raise ConnectionError("down")
 
     monkeypatch.setattr(p, "_DOWNLOADS", {"osm": lambda: p.parse_osm([_el(1, brand="Z-Box")]), "sps": boom,
-                                          "gls": lambda: [{"id": "gls-1", "carrier": "gls"}]})
+                                          "gls": lambda: [{"id": "gls-1", "carrier": "gls"}], "packeta": lambda: []})
     p.fetch_parcel_lockers()
     assert [i["id"] for i in latest_data["parcel_lockers"]] == ["osm-node-1", "gls-1"]
     assert (tmp_path / "lockers.json").exists()
+
+
+def test_packeta_zboxes_with_state_and_hours():
+    def zbox(i, country="sk", sid="1", desc="V prevádzke", hours="00:00–23:59"):
+        return {"type": "zbox", "id": i, "name": f"Z-BOX Nitra, Štúrova {i}", "street": f"Štúrova {i}", "city": "Nitra",
+                "country": country, "latitude": "48.31", "longitude": "18.09",
+                "status": {"statusId": sid, "description": desc},
+                "openingHours": {"regular": {d: hours for d in ("monday", "tuesday", "wednesday", "thursday", "friday",
+                                                                 "saturday", "sunday")}}}
+
+    items = p.parse_packeta([
+        zbox("1"),
+        zbox("2", sid="2", desc="Dočasne neprijíma zásielky z kapacitných dôvodov", hours="06:00–22:00"),
+        zbox("3", sid="5", desc="Pobočka ukončila spoluprácu"),
+        zbox("4", country="cz"),
+    ])
+    assert [i["id"] for i in items] == ["packeta-1", "packeta-2"]
+    first, full = items
+    assert (first["name"], first["address"], first["opening_hours"], first["note"]) == (
+        "Nitra, Štúrova 1", "Štúrova 1, Nitra", "24/7", "")
+    assert full["active"] and full["note"].startswith("Dočasne")
+    assert full["opening_hours"].startswith("Mo 06:00-22:00; Tu")
+
+
+def test_packeta_without_key_falls_back_to_osm(monkeypatch):
+    monkeypatch.delenv("PACKETA_API_KEY", raising=False)
+    assert p._download_packeta() == []
+    osm = p.parse_osm([_el(1, brand="Z-Box")])
+    assert [i["id"] for i in p.merge({"osm": osm, "packeta": []})] == ["osm-node-1"]
+    assert [i["id"] for i in p.merge({"osm": osm, "packeta": [{"id": "packeta-1", "carrier": "packeta"}]})] == [
+        "packeta-1"]
+
+
+def test_packeta_error_hides_the_key(monkeypatch):
+    monkeypatch.setenv("PACKETA_API_KEY", "secretkey1234567")
+
+    def fail(url, label, timeout=60):
+        raise ConnectionError(f"curl failed for {url}")
+
+    monkeypatch.setattr(p, "_get_json", fail)
+    try:
+        p._download_packeta()
+    except ConnectionError as e:
+        assert "secretkey1234567" not in str(e) and "***" in str(e)
+    else:
+        raise AssertionError("expected ConnectionError")

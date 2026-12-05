@@ -6350,6 +6350,7 @@ const MaplibreViewer = ({
                   {box.active === false && (
                     <div className="map-popup-row text-amber-300">{tx('Out of service (per the carrier)')}</div>
                   )}
+                  {box.note && <div className="map-popup-row text-amber-300">{box.note}</div>}
                   {box.address && (
                     <div className="map-popup-row">
                       {tx('Address:')} <span className="text-white">{box.address}</span>

@@ -1519,7 +1519,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'parcel_lockers',
           name: t('layers.parcelLockers'),
-          source: 'SPS · GLS · OpenStreetMap',
+          source: 'Packeta · SPS · GLS · OSM',
           count: data?.parcel_lockers?.length || 0,
           icon: Package,
         },

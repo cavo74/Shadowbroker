@@ -1,7 +1,9 @@
 """Parcel lockers (Packeta Z-BOX, SPS balíkovo, GLS, AlzaBox, BalíkoBOX, DPD …) in Slovakia.
 
-Three sources feed one ``parcel_lockers`` layer:
+Four sources feed one ``parcel_lockers`` layer:
 
+* Packeta's pickup point feed (needs ``PACKETA_API_KEY``) lists every Z-BOX with
+  its state; without the key Z-BOXes come from OpenStreetMap;
 * SPS's own site API (``/places/all-boxes``) lists every balíkovo box with its
   state, no key needed;
 * GLS's public map feed lists its Balíkomaty and the AlzaBoxes it serves, which
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 from pathlib import Path
@@ -32,11 +35,14 @@ logger = logging.getLogger(__name__)
 _REFRESH_S = 24 * 60 * 60
 _STALE_MAX_S = 30 * 24 * 60 * 60
 _CACHE_FILE = Path(__file__).resolve().parents[2] / "data" / "sk_parcel_lockers.json"
-_SOURCES = ("osm", "sps", "gls")
+_SOURCES = ("osm", "sps", "gls", "packeta")
 _cache: dict[str, Any] = {s: [] for s in _SOURCES} | {f"{s}_fetched_at": 0.0 for s in _SOURCES}
 
 SPS_URL = "https://backend.sps-sro.sk/api/places/all-boxes"
 GLS_URL = "https://map.gls-slovakia.com/data/deliveryPoints/sk.json"
+PACKETA_URL = "https://pickup-point.api.packeta.com/v5/{key}/box/json?lang=sk"
+# Packeta status ids: 1 in service, 2 temporarily not accepting parcels (full), 5 closed for good.
+_PACKETA_CLOSED = {"5"}
 OSM_QUERY = (
     "[out:json][timeout:120];"
     'area["ISO3166-1"="SK"][admin_level=2]->.sk;'
@@ -56,7 +62,7 @@ CARRIER_LABELS = {
     "other": "",
 }
 # Carriers whose own source replaces their OSM lockers, by the source that brings them.
-_OWNED_BY_SOURCE = {"sps": ("sps",), "gls": ("gls", "alza")}
+_OWNED_BY_SOURCE = {"packeta": ("packeta",), "sps": ("sps",), "gls": ("gls", "alza")}
 
 _CARRIER_PATTERNS = (
     ("packeta", re.compile(r"packeta|z-?box|z[aá]sielkov|z[aá]silkov", re.I)),
@@ -96,6 +102,7 @@ def _locker(source: str, oid: str, carrier: str, name: str, lat: Any, lng: Any, 
         "address": extra.get("address") or "",
         "opening_hours": extra.get("opening_hours") or "",
         "active": extra.get("active", True),
+        "note": extra.get("note") or "",
         "source": extra.get("source_label") or source,
     }
 
@@ -186,6 +193,44 @@ def parse_gls(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+_WEEK = (("monday", "Mo"), ("tuesday", "Tu"), ("wednesday", "We"), ("thursday", "Th"), ("friday", "Fr"),
+         ("saturday", "Sa"), ("sunday", "Su"))
+
+
+def _packeta_hours(hours: Any) -> str:
+    regular = (hours or {}).get("regular") if isinstance(hours, dict) else None
+    if not isinstance(regular, dict):
+        return ""
+    days = [(short, str(regular.get(day) or "").replace("–", "-").strip()) for day, short in _WEEK]
+    if all(h in ("00:00-23:59", "00:00-24:00") for _, h in days):
+        return "24/7"
+    return "; ".join(f"{short} {h}" for short, h in days if h)
+
+
+def parse_packeta(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Slovak Z-BOXes from the Packeta box feed; boxes closed for good are left out."""
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        if str(r.get("country") or "").lower() != "sk" or r.get("type", "zbox") != "zbox":
+            continue
+        status = r.get("status") or {}
+        sid = str(status.get("statusId") or "1")
+        if sid in _PACKETA_CLOSED:
+            continue
+        name = str(r.get("name") or "")
+        item = _locker(
+            "packeta", str(r.get("id")), "packeta", re.sub(r"^Z-BOX\s+", "", name) or name,
+            r.get("latitude"), r.get("longitude"),
+            address=", ".join(p for p in (r.get("street"), r.get("city")) if p),
+            opening_hours=_packeta_hours(r.get("openingHours")),
+            note="" if sid == "1" else str(status.get("description") or ""),
+            source_label="Packeta",
+        )
+        if item:
+            out.append(item)
+    return out
+
+
 def merge(cache: dict[str, Any]) -> list[dict[str, Any]]:
     """All lockers; OSM ones of a carrier another source covers are left out."""
     owned = {c for src, carriers in _OWNED_BY_SOURCE.items() if cache.get(src) for c in carriers}
@@ -229,6 +274,20 @@ def _download_sps() -> list[dict[str, Any]]:
     return items
 
 
+def _download_packeta() -> list[dict[str, Any]]:
+    key = os.environ.get("PACKETA_API_KEY", "").strip()
+    if not key:
+        return []  # Z-BOXes then come from OpenStreetMap
+    try:
+        data = _get_json(PACKETA_URL.format(key=key), "sk-parcel-lockers-packeta", timeout=120)
+    except Exception as e:  # noqa: BLE001 — never log the key that is part of the URL
+        raise ConnectionError(str(e).replace(key, "***")) from None
+    items = parse_packeta(data if isinstance(data, list) else [])
+    if not items:
+        raise ValueError("no Slovak Z-BOXes in the answer")
+    return items
+
+
 def _download_gls() -> list[dict[str, Any]]:
     items = parse_gls((_get_json(GLS_URL, "sk-parcel-lockers-gls") or {}).get("items") or [])
     if not items:
@@ -237,7 +296,7 @@ def _download_gls() -> list[dict[str, Any]]:
 
 
 _DOWNLOADS: dict[str, Callable[[], list[dict[str, Any]]]] = {
-    "osm": _download_osm, "sps": _download_sps, "gls": _download_gls,
+    "osm": _download_osm, "sps": _download_sps, "gls": _download_gls, "packeta": _download_packeta,
 }
 
 

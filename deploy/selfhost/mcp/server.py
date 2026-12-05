@@ -1444,9 +1444,10 @@ async def parcel_lockers(
     carriers (any match): packeta (Packeta / Zásielkovňa Z-BOX), sps (SPS balíkovo box),
     gls (GLS Balíkomat), alza (AlzaBox), posta (Slovenská pošta BalíkoBOX), dpd (DPD Pickup),
     other (Tamburi, GymBeam, Direct4me …). Each result: network, name, address,
-    opening_hours, distance_km, bearing_deg and whether it is in service (SPS reports
-    that; others are assumed in service). Sources: SPS and GLS (incl. AlzaBox) from the
-    carriers, the rest from OpenStreetMap, refreshed daily; no live free-compartment counts.
+    opening_hours, distance_km, bearing_deg, whether it is in service (SPS reports that;
+    others are assumed in service) and a note such as Packeta's "temporarily not accepting
+    parcels" (full). Sources: Packeta, SPS and GLS (incl. AlzaBox) from the carriers, the
+    rest from OpenStreetMap, refreshed daily; no live free-compartment counts.
     """
     items = await load_parcel_lockers()
     if not items:
@@ -1470,6 +1471,7 @@ async def parcel_lockers(
         "address": box.get("address") or None,
         "opening_hours": box.get("opening_hours") or None,
         "in_service": box.get("active") is not False,
+        "note": box.get("note") or None,
         "listed_by": box.get("source"),
         "lat": box["lat"],
         "lon": box["lng"],
@@ -1477,7 +1479,7 @@ async def parcel_lockers(
         "bearing_deg": round(bearing_deg(lat, lon, box["lat"], box["lng"])),
     } for d, box in near[: max(1, min(50, int(limit)))]]
     return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
-            "source": "SPS, GLS (incl. AlzaBox) and OpenStreetMap"}
+            "source": "Packeta, SPS, GLS (incl. AlzaBox) and OpenStreetMap"}
 
 
 async def tomtom_extra(lat: float, lon: float, radius_m: int) -> list[dict[str, Any]]:

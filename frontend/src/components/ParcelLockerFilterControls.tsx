@@ -38,7 +38,7 @@ export default function ParcelLockerFilterControls() {
         })}
       </div>
       <div className="text-[9px] text-[var(--text-muted)] leading-snug">
-        {tx('SPS and GLS (incl. AlzaBox) from the carriers, the rest from OpenStreetMap. Grey box: out of service.')}
+        {tx('Packeta, SPS and GLS (incl. AlzaBox) from the carriers, the rest from OpenStreetMap. Grey box: out of service.')}
       </div>
     </div>
   );
