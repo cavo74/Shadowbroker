@@ -13,9 +13,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 PLACE_LAYERS = {"hospitals": "hospital", "pharmacies": "pharmacy", "fire_stations": "fire", "embassies": "embassy",
-                "energy_stations": "fuel"}
-# energy_stations holds both; each item's own kind decides
-ENERGY_KINDS = {"fuel": "fuel", "ev": "charger"}
+                "energy_stations": "fuel", "sk_roads": "road"}
+# Layers holding several kinds: each item's own kind decides, and kinds not listed are left out.
+ITEM_KINDS = {
+    "energy_stations": {"fuel": "fuel", "ev": "charger"},
+    "sk_roads": {"speed_camera": "speedcam", "police": "police", "weather": "roadweather"},
+}
+# Reference points shown at any zoom, the nearest to the middle of the view.
+WORLD_PLACE_LAYERS = (("military_bases", "base"), ("volcanoes", "volcano"))
+WORLD_PLACES_PER_KIND = 300
 PLACES_PER_KIND = 5
 PLACES_PER_KIND_BBOX = 60
 PLACES_MAX_SPAN_DEG = 1.2
@@ -50,32 +56,46 @@ def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float,
                 continue
             d = distance_km(lat, lon, *pt)
             if d <= radius_km:
-                k = ENERGY_KINDS.get(it.get("kind"), kind) if layer == "energy_stations" else kind
-                found.setdefault(k, []).append((d, it, pt))
+                k = ITEM_KINDS[layer].get(it.get("kind")) if layer in ITEM_KINDS else kind
+                if k:
+                    found.setdefault(k, []).append((d, it, pt))
     for kind, items in found.items():
         items.sort(key=lambda x: x[0])
-        for d, it, pt in items[:per_kind]:
-            out.append({
-                "id": str(it.get("id")),
-                "kind": kind,
-                "subtype": it.get("subtype") or "",
-                "name": it.get("name") or "",
-                "lat": pt[0],
-                "lng": pt[1],
-                "distance_km": round(d, 2),
-                "address": it.get("address") or "",
-                "phone": it.get("phone") or "",
-                "website": it.get("website") or "",
-                "opening_hours": it.get("opening_hours") or "",
-                "emergency": it.get("emergency"),
-                "country": it.get("country") or "",
-                "brand": it.get("brand") or "",
-                "fuels": it.get("fuels") or [],
-                "max_kw": it.get("max_kw"),
-                "sockets": it.get("sockets") or {},
-            })
+        out.extend(_place(kind, it, pt, d) for d, it, pt in items[:per_kind])
     out.sort(key=lambda p: p["distance_km"])
     return out
+
+
+def _place(kind: str, it: dict[str, Any], pt: tuple[float, float], d: float) -> dict[str, Any]:
+    name = it.get("name") or it.get("title") or ""
+    detail = it.get("description") or ""
+    if kind == "base":
+        detail = " · ".join(x for x in (it.get("operator"), it.get("country")) if x)
+    elif kind == "volcano":
+        year = it.get("last_eruption_year")
+        detail = " · ".join(str(x) for x in (it.get("type"), it.get("country"),
+                                              f"posledná erupcia {year}" if year else None) if x)
+    return {
+        "id": str(it.get("id") or f"{kind}-{pt[0]:.4f}-{pt[1]:.4f}"),
+        "kind": kind,
+        "subtype": it.get("subtype") or it.get("branch") or "",
+        "name": name,
+        "lat": pt[0],
+        "lng": pt[1],
+        "distance_km": round(d, 2),
+        "address": it.get("address") or "",
+        "phone": it.get("phone") or "",
+        "website": it.get("website") or "",
+        "opening_hours": it.get("opening_hours") or "",
+        "emergency": it.get("emergency"),
+        "country": it.get("country") or "",
+        "brand": it.get("brand") or "",
+        "fuels": it.get("fuels") or [],
+        "max_kw": it.get("max_kw"),
+        "sockets": it.get("sockets") or {},
+        "detail": detail,
+        "temperature_c": it.get("temperature_c"),
+    }
 
 
 def _road_alert(it: dict[str, Any]) -> dict[str, Any] | None:
@@ -192,6 +212,43 @@ def _weather_alert(it: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def _fire_alert(it: dict[str, Any]) -> dict[str, Any] | None:
+    frp = it.get("frp")
+    if not isinstance(frp, (int, float)):
+        return None
+    severity = "high" if frp >= 100 else "medium" if frp >= 30 else "low"
+    when = " ".join(x for x in (it.get("acq_date"), _hhmm(it.get("acq_time"))) if x)
+    return {
+        "kind": "wildfire",
+        "subtype": "hotspot",
+        "severity": severity,
+        "title": f"Požiar ({frp:.0f} MW)",
+        "description": f"Tepelná anomália z družice VIIRS{', ' + when + ' UTC' if when else ''}.",
+        "source": "NASA FIRMS",
+        "time": when or None,
+    }
+
+
+def _hhmm(v: Any) -> str:
+    s = str(v or "").zfill(4)
+    return f"{s[:2]}:{s[2:]}" if s.isdigit() and v not in (None, "") else ""
+
+
+def _jamming_alert(it: dict[str, Any]) -> dict[str, Any] | None:
+    sev = it.get("severity")
+    if sev not in ("low", "medium", "high"):
+        return None
+    return {
+        "kind": "jamming",
+        "subtype": sev,
+        "severity": sev,
+        "title": "Rušenie GPS",
+        "description": f"{it.get('degraded')} z {it.get('total')} lietadiel v tejto oblasti hlási zhoršenú presnosť polohy.",
+        "source": "ADS-B",
+        "time": None,
+    }
+
+
 def _centroid(it: dict[str, Any]) -> tuple[float, float] | None:
     """Middle of a GeoJSON polygon's outer ring (weather alert areas)."""
     geom = it.get("geometry") or {}
@@ -210,7 +267,11 @@ ALERT_LAYERS = (
     ("news", _news_alert, _news_point),
     ("liveuamap", _conflict_alert, _point),
     ("weather_alerts", _weather_alert, _centroid),
+    ("firms_fires", _fire_alert, _point),
+    ("gps_jamming", _jamming_alert, _point),
 )
+# Layers that would crowd out the rest: only the ones nearest the middle of the view.
+ALERT_CAPS = {"firms_fires": 300, "gps_jamming": 150}
 
 # Moving things: (layer, kind); each capped to the ones nearest the middle of the view.
 VEHICLE_LAYERS = (
@@ -219,12 +280,17 @@ VEHICLE_LAYERS = (
     ("commercial_flights", "aircraft"),
     ("trains", "train"),
     ("ships", "ship"),
+    ("ba_transit", "bus"),
 )
 VEHICLES_PER_KIND = 250
 
 
 def _vehicle(kind: str, it: dict[str, Any], pt: tuple[float, float]) -> dict[str, Any]:
-    if kind == "train":
+    if kind == "bus":
+        kind = "tram" if it.get("kind") == "tram" else "bus"
+        name = " → ".join(str(x) for x in (it.get("line"), it.get("headsign")) if x)
+        bits = [it.get("operator"), it.get("status")]
+    elif kind == "train":
         name = it.get("name") or it.get("number") or ""
         bits = [it.get("route"), f"{round(it['speed_kmh'])} km/h" if isinstance(it.get("speed_kmh"), (int, float)) else None,
                 it.get("operator"), it.get("status")]
@@ -261,6 +327,7 @@ def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit:
 
     alerts: list[dict[str, Any]] = []
     for layer, build, locate in ALERT_LAYERS:
+        found = []
         for it in data.get(layer) or []:
             pt = locate(it)
             if pt is None or not inside(pt):
@@ -268,8 +335,11 @@ def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit:
             alert = build(it)
             if alert is None:
                 continue
-            alerts.append({"id": str(it.get("id") or it.get("link") or f"{layer}-{pt}"), **alert,
-                           "lat": pt[0], "lng": pt[1], "distance_km": round(distance_km(clat, clon, *pt), 2)})
+            found.append({"id": str(it.get("id") or it.get("link") or f"{layer}-{pt[0]:.4f}-{pt[1]:.4f}"), **alert,
+                          "lat": pt[0], "lng": pt[1], "distance_km": round(distance_km(clat, clon, *pt), 2)})
+        if layer in ALERT_CAPS:
+            found = sorted(found, key=lambda a: a["distance_km"])[:ALERT_CAPS[layer]]
+        alerts.extend(found)
     alerts.sort(key=lambda a: (SEVERITY_RANK.get(a["severity"], 9), a["distance_km"]))
     vehicles: list[dict[str, Any]] = []
     for layer, kind in VEHICLE_LAYERS:
@@ -285,6 +355,14 @@ def in_bbox(data: dict[str, Any], s: float, w: float, n: float, e: float, limit:
         radius = distance_km(clat, clon, n, e)
         places = [p for p in _places(data, clat, clon, radius, per_kind=PLACES_PER_KIND_BBOX)
                   if inside((p["lat"], p["lng"]))]
+    for layer, kind in WORLD_PLACE_LAYERS:
+        found = []
+        for it in data.get(layer) or []:
+            pt = _point(it)
+            if pt is not None and inside(pt):
+                found.append((distance_km(clat, clon, *pt), it, pt))
+        found.sort(key=lambda x: x[0])
+        places.extend(_place(kind, it, pt, d) for d, it, pt in found[:WORLD_PLACES_PER_KIND])
     counts: dict[str, int] = {}
     for a in alerts:
         counts[a["severity"]] = counts.get(a["severity"], 0) + 1
@@ -382,4 +460,26 @@ def latest_news(items: list[dict[str, Any]], limit: int = 30) -> list[dict[str, 
             "lng": coords[1] if coords else None,
             "articles": int(it.get("cluster_count") or 1),
         })
+    return out
+
+
+FRONTLINE_MAX_POINTS = 400
+
+
+def frontline(geojson: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Occupied areas from the DeepState GeoJSON as plain rings of [lat, lng], thinned for a phone."""
+    out: list[dict[str, Any]] = []
+    for f in (geojson or {}).get("features") or []:
+        geom = f.get("geometry") or {}
+        polys = [geom.get("coordinates")] if geom.get("type") == "Polygon" else \
+            geom.get("coordinates") if geom.get("type") == "MultiPolygon" else []
+        name = (f.get("properties") or {}).get("name") or ""
+        for poly in polys or []:
+            if not poly or len(poly[0]) < 4:
+                continue
+            ring = poly[0]
+            step = max(1, len(ring) // FRONTLINE_MAX_POINTS)
+            pts = [[round(p[1], 4), round(p[0], 4)] for p in ring[::step] if len(p) >= 2]
+            if len(pts) >= 4:
+                out.append({"name": name, "ring": pts})
     return out

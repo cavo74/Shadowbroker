@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 /// `/api/nearby`: alerts and the nearest places around a point.
@@ -19,7 +20,7 @@ struct NearbyResponse: Decodable {
 /// Aircraft, ships and trains in view.
 struct Vehicle: Decodable, Identifiable, Hashable {
     let id: String
-    let kind: String          // aircraft, military, jet, ship, train
+    let kind: String          // aircraft, military, jet, ship, train, bus, tram
     let name: String
     let lat: Double
     let lng: Double
@@ -120,6 +121,8 @@ struct Place: Decodable, Identifiable, Hashable {
     var fuels: [String]? = nil
     var maxKw: Double? = nil
     var sockets: [String: Int]? = nil
+    var detail: String? = nil
+    var temperatureC: Double? = nil
 }
 
 /// `/api/trip/check`: car routes with live traffic and the reports on them.
@@ -348,5 +351,22 @@ enum GeoCoordinates: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if let line = try? c.decode([[Double]].self) { self = .line(line) } else { self = .point(try c.decode([Double].self)) }
+    }
+}
+
+/// `/api/app/frontline`: occupied areas in Ukraine as rings of [lat, lng].
+struct FrontlineResponse: Decodable {
+    let areas: [FrontArea]
+}
+
+struct FrontArea: Decodable, Identifiable {
+    let id = UUID()
+    let name: String
+    let ring: [[Double]]
+
+    private enum CodingKeys: String, CodingKey { case name, ring }
+
+    var coordinates: [CLLocationCoordinate2D] {
+        ring.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil }
     }
 }

@@ -52,6 +52,8 @@ enum MapItem: Identifiable, Hashable {
             case "news": return "SPRÁVY"
             case "conflict": return "KONFLIKT"
             case "weather": return "POČASIE"
+            case "wildfire": return "POŽIAR"
+            case "jamming": return "RUŠENIE GPS"
             default: return a.kind.uppercased()
             }
         case .place(let p): return Self.placeLabel(p.kind)
@@ -66,6 +68,8 @@ enum MapItem: Identifiable, Hashable {
         case "aircraft": return "LIETADLO"
         case "train": return "VLAK"
         case "ship": return "LOĎ"
+        case "bus": return "AUTOBUS"
+        case "tram": return "ELEKTRIČKA"
         default: return kind.uppercased()
         }
     }
@@ -78,6 +82,11 @@ enum MapItem: Identifiable, Hashable {
         case "embassy": return "VEĽVYSLANECTVO"
         case "fuel": return "ČERPACIA STANICA"
         case "charger": return "NABÍJAČKA"
+        case "speedcam": return "RÝCHLOSTNÝ RADAR"
+        case "police": return "POLÍCIA"
+        case "roadweather": return "CESTNÁ METEOSTANICA"
+        case "base": return "VOJENSKÁ ZÁKLADŇA"
+        case "volcano": return "SOPKA"
         default: return kind.uppercased()
         }
     }
@@ -92,6 +101,8 @@ enum MapItem: Identifiable, Hashable {
             case "news": return "newspaper.fill"
             case "conflict": return "exclamationmark.shield.fill"
             case "weather": return "cloud.bolt.fill"
+            case "wildfire": return "flame.fill"
+            case "jamming": return "location.slash.fill"
             default: return "exclamationmark.circle.fill"
             }
         case .place(let p): return placeSymbol(p.kind)
@@ -99,6 +110,8 @@ enum MapItem: Identifiable, Hashable {
             switch v.kind {
             case "train": return "tram.fill"
             case "ship": return "ferry.fill"
+            case "bus": return "bus.fill"
+            case "tram": return "lightrail.fill"
             default: return "airplane"
             }
         }
@@ -112,6 +125,11 @@ enum MapItem: Identifiable, Hashable {
         case "embassy": return "flag.fill"
         case "fuel": return "fuelpump.fill"
         case "charger": return "bolt.car.fill"
+        case "speedcam": return "camera.fill"
+        case "police": return "shield.fill"
+        case "roadweather": return "thermometer.medium"
+        case "base": return "star.fill"
+        case "volcano": return "mountain.2.fill"
         default: return "mappin"
         }
     }
@@ -128,6 +146,13 @@ enum MapItem: Identifiable, Hashable {
             case "embassy": return Theme.violet
             case "fuel": return Theme.amber
             case "charger": return Theme.cyan
+            case "speedcam": return Theme.red
+            case "police": return Color(red: 0.35, green: 0.55, blue: 1)
+            case "roadweather":
+                guard let t = p.temperatureC else { return Theme.dim }
+                return t <= 0 ? Color(red: 0.55, green: 0.8, blue: 1) : Theme.dim
+            case "base": return Theme.orange
+            case "volcano": return Theme.red
             default: return Theme.dim
             }
         case .vehicle(let v):
@@ -137,6 +162,8 @@ enum MapItem: Identifiable, Hashable {
             case "aircraft": return Theme.cyan
             case "train": return Theme.amber
             case "ship": return Theme.green
+            case "bus": return Theme.violet
+            case "tram": return Theme.amber
             default: return Theme.dim
             }
         }

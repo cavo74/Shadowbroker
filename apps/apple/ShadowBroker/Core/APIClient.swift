@@ -119,6 +119,11 @@ struct APIClient {
 
     func brief() async throws -> Brief { try await get("api/app/brief", []) }
 
+    func frontline() async throws -> [FrontArea] {
+        let r: FrontlineResponse = try await get("api/app/frontline", [])
+        return r.areas
+    }
+
     func news(limit: Int = 30) async throws -> [NewsItem] {
         let r: NewsResponse = try await get("api/news/latest", [URLQueryItem(name: "limit", value: String(limit))])
         return r.news

@@ -611,10 +611,18 @@ def effective_layers() -> dict[str, bool]:
     return {**active_layers, **overrides} if overrides else dict(active_layers)
 
 
+def app_layers() -> frozenset[str]:
+    """Layers the phone app needs whatever the dashboard shows (SB_APP_LAYERS, comma-separated)."""
+    import os
+
+    return frozenset(n.strip() for n in os.environ.get("SB_APP_LAYERS", "").split(",") if n.strip())
+
+
 def is_any_active(*layer_names: str) -> bool:
     """Return True if any of the given layer names is currently active."""
     overrides = get_layer_overrides()
+    always = app_layers()
     return any(
-        overrides.get(name, active_layers.get(name, True))
+        name in always or overrides.get(name, active_layers.get(name, True))
         for name in layer_names
     )

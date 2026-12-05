@@ -81,6 +81,8 @@ struct DetailSheet: View {
         case .vehicle:
             EmptyView()
         case .place(let p):
+            if let detail = p.detail, !detail.isEmpty { Field(label: "Detail", value: detail) }
+            if let t = p.temperatureC { Field(label: "Teplota", value: String(format: "%.1f °C", t), color: t <= 0 ? Theme.cyan : .white) }
             if !p.address.isEmpty { Field(label: "Adresa", value: p.address) }
             if !p.openingHours.isEmpty { Field(label: "Otvorené", value: p.openingHours) }
             if p.kind == "hospital", let er = p.emergency { Field(label: "Pohotovosť", value: er ? "áno" : "nie", color: er ? Theme.green : Theme.dim) }

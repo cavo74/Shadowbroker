@@ -1271,8 +1271,20 @@ async def map_items(
         snapshot = {k: list(latest_data.get(k) or []) for k in
                     ("hospitals", "pharmacies", "fire_stations", "embassies", "energy_stations", "sk_roads", "radiation", "earthquakes",
                      "news", "liveuamap", "weather_alerts", "military_flights", "private_jets", "commercial_flights",
-                     "trains", "ships")}
+                     "trains", "ships", "ba_transit", "firms_fires", "gps_jamming", "military_bases", "volcanoes")}
     return await asyncio.to_thread(in_bbox, snapshot, s, w, n, e, limit)
+
+
+@router.get("/api/app/frontline")
+@limiter.limit("30/minute")
+async def app_frontline(request: Request):  # noqa: ARG001
+    """Occupied areas in Ukraine (DeepState) as thinned rings for the phone app's map."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import frontline
+
+    with _data_lock:
+        geojson = latest_data.get("frontlines")
+    return {"areas": frontline(geojson)}
 
 
 @router.get("/api/app/brief")

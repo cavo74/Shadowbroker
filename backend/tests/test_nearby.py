@@ -1,6 +1,6 @@
 """Places and alerts around a point for the phone and CarPlay apps."""
 
-from services.nearby import in_bbox, latest_news, nearby
+from services.nearby import frontline, in_bbox, latest_news, nearby
 
 DATA = {
     "hospitals": [
@@ -94,3 +94,50 @@ def test_fuel_stations_and_chargers_are_separate_kinds():
     by_id = {p["id"]: p for p in got["places"]}
     assert by_id["f1"]["kind"] == "fuel" and by_id["f1"]["fuels"] == ["petrol", "diesel", "lpg"]
     assert by_id["e1"]["kind"] == "charger" and by_id["e1"]["max_kw"] == 150 and by_id["e1"]["sockets"] == {"ccs": 2}
+
+
+def test_speed_cameras_police_and_road_weather_are_places():
+    data = {"sk_roads": [
+        {"id": "c1", "kind": "speed_camera", "subtype": "fixed", "lat": 48.15, "lng": 17.1, "title": "Radar (90 km/h)"},
+        {"id": "p1", "kind": "police", "subtype": "station", "lat": 48.151, "lng": 17.1, "title": "Polícia"},
+        {"id": "w1", "kind": "weather", "subtype": "station", "lat": 48.152, "lng": 17.1, "title": "Nitra",
+         "description": "-3 °C, hmla", "severity": "info", "temperature_c": -3.0},
+        {"id": "s1", "kind": "condition", "subtype": "status", "severity": "info", "lat": 48.15, "lng": 17.1},
+    ]}
+    got = {p["id"]: p for p in nearby(data, 48.15, 17.1, radius_km=5)["places"]}
+    assert set(got) == {"c1", "p1", "w1"}
+    assert got["c1"]["kind"] == "speedcam" and got["c1"]["name"] == "Radar (90 km/h)"
+    assert got["w1"]["kind"] == "roadweather" and got["w1"]["temperature_c"] == -3.0 and got["w1"]["detail"] == "-3 °C, hmla"
+
+
+def test_map_shows_fires_jamming_buses_and_world_places():
+    data = {
+        "firms_fires": [{"lat": 48.1, "lng": 17.1, "frp": 120.0, "acq_date": "2026-12-05", "acq_time": "0130"}]
+                       + [{"lat": 48.0 + i * 0.001, "lng": 17.0, "frp": 2.0} for i in range(400)],
+        "gps_jamming": [{"lat": 48.5, "lng": 17.5, "severity": "high", "ratio": 0.8, "degraded": 9, "total": 10}],
+        "ba_transit": [{"id": "t1", "line": "4", "kind": "tram", "headsign": "Dúbravka", "operator": "DPB",
+                        "lat": 48.14, "lng": 17.1, "heading": 90, "status": "Na zastávke X"},
+                       {"id": "b1", "line": "12", "kind": "trolleybus", "headsign": "Klokočina", "operator": "MHD Nitra",
+                        "lat": 48.3, "lng": 18.08, "heading": None, "status": ""}],
+        "military_bases": [{"name": "Base", "country": "Slovakia", "operator": "OS SR", "branch": "air_force",
+                            "lat": 48.4, "lng": 17.2}],
+        "volcanoes": [{"name": "Far", "type": "Stratovolcano", "country": "Italy", "last_eruption_year": 2024,
+                       "lat": 37.7, "lng": 15.0}],
+    }
+    got = in_bbox(data, 47.0, 16.0, 49.0, 19.0)
+    fires = [a for a in got["alerts"] if a["kind"] == "wildfire"]
+    assert len(fires) == 300 and fires[0]["severity"] == "high" and "01:30" in fires[0]["description"]
+    assert [a["title"] for a in got["alerts"] if a["kind"] == "jamming"] == ["Rušenie GPS"]
+    buses = {v["id"]: v for v in got["vehicles"]}
+    assert buses["t1"]["kind"] == "tram" and buses["t1"]["name"] == "4 → Dúbravka"
+    assert buses["b1"]["kind"] == "bus" and buses["b1"]["detail"] == "MHD Nitra"
+    # bases show even zoomed out; the volcano is outside the box
+    assert [(p["kind"], p["detail"]) for p in got["places"]] == [("base", "OS SR · Slovakia")]
+
+
+def test_frontline_rings_are_lat_lng_and_thinned():
+    ring = [[30 + i * 0.001, 48 + (i % 2) * 0.01] for i in range(2000)]
+    geo = {"features": [{"properties": {"name": "occupied"}, "geometry": {"type": "MultiPolygon", "coordinates": [[ring]]}}]}
+    areas = frontline(geo)
+    assert len(areas) == 1 and areas[0]["name"] == "occupied"
+    assert len(areas[0]["ring"]) <= 401 and areas[0]["ring"][0] == [48.0, 30.0]

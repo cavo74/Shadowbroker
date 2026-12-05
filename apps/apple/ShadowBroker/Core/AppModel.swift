@@ -21,6 +21,17 @@ final class AppModel: ObservableObject {
     @Published var cars: [Car] = []
 
     @Published var weather: Weather?
+    /// Occupied areas in Ukraine, refreshed every half hour at most.
+    @Published var frontline: [FrontArea] = []
+    private var frontlineLoaded: Date?
+
+    func loadFrontline() async {
+        if let at = frontlineLoaded, Date().timeIntervalSince(at) < 1800 { return }
+        if let areas = try? await APIClient.shared.frontline() {
+            frontline = areas
+            frontlineLoaded = Date()
+        }
+    }
     @Published var family: [FamilyMember] = []
     @Published var familyEvents: [FamilyEvent] = []
     /// A family member's path drawn on the map, until closed.

@@ -19,6 +19,9 @@ final class LayerSettings: ObservableObject {
         Kind(id: "news", title: "Správy", symbol: "newspaper.fill"),
         Kind(id: "conflict", title: "Konflikty", symbol: "exclamationmark.shield.fill"),
         Kind(id: "weather", title: "Výstrahy počasia", symbol: "cloud.bolt.fill"),
+        Kind(id: "wildfire", title: "Požiare", symbol: "flame.fill"),
+        Kind(id: "jamming", title: "Rušenie GPS", symbol: "location.slash.fill"),
+        Kind(id: "frontline", title: "Front na Ukrajine", symbol: "flag.2.crossed.fill"),
     ]
     static let vehicleKinds = [
         Kind(id: "car", title: "Moje auto", symbol: "car.side.fill"),
@@ -28,6 +31,8 @@ final class LayerSettings: ObservableObject {
         Kind(id: "aircraft", title: "Dopravné lietadlá", symbol: "airplane"),
         Kind(id: "train", title: "Vlaky", symbol: "tram.fill"),
         Kind(id: "ship", title: "Lode", symbol: "ferry.fill"),
+        Kind(id: "bus", title: "Autobusy", symbol: "bus.fill"),
+        Kind(id: "tram", title: "Električky", symbol: "lightrail.fill"),
     ]
     static let placeKinds = [
         Kind(id: "hospital", title: "Nemocnice", symbol: "cross.case.fill"),
@@ -36,6 +41,11 @@ final class LayerSettings: ObservableObject {
         Kind(id: "embassy", title: "Veľvyslanectvá", symbol: "flag.fill"),
         Kind(id: "fuel", title: "Pumpy", symbol: "fuelpump.fill"),
         Kind(id: "charger", title: "Nabíjačky", symbol: "bolt.car.fill"),
+        Kind(id: "speedcam", title: "Radary", symbol: "camera.fill"),
+        Kind(id: "police", title: "Polícia", symbol: "shield.fill"),
+        Kind(id: "roadweather", title: "Cestné meteostanice", symbol: "thermometer.medium"),
+        Kind(id: "base", title: "Vojenské základne", symbol: "star.fill"),
+        Kind(id: "volcano", title: "Sopky", symbol: "mountain.2.fill"),
     ]
     static let radii: [Double] = [10, 25, 40, 80, 150]
 

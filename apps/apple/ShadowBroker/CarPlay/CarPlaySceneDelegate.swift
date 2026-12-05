@@ -79,6 +79,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         var sections: [CPListSection] = []
         var budget = maxItems
         if let here, here.speed > 3, here.course >= 0 {
+            let cams = data.places.filter { $0.kind == "speedcam" && $0.distanceKm <= 15
+                && Self.isAhead(lat: $0.lat, lng: $0.lng, of: here) }
+            if !cams.isEmpty {
+                let items = cams.prefix(3).map(placeItem)
+                budget -= items.count
+                sections.append(CPListSection(items: items, header: "Radary pred tebou", sectionIndexTitle: nil))
+            }
             let ahead = data.alerts.filter { Self.isAhead($0, of: here) }
             let rest = data.alerts.filter { !Self.isAhead($0, of: here) }
             if !ahead.isEmpty {
@@ -106,8 +113,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     /// Within 60° either side of the car's course.
     private static func isAhead(_ a: Alert, of here: CLLocation) -> Bool {
-        let lat1 = here.coordinate.latitude * .pi / 180, lat2 = a.lat * .pi / 180
-        let dLon = (a.lng - here.coordinate.longitude) * .pi / 180
+        isAhead(lat: a.lat, lng: a.lng, of: here)
+    }
+
+    private static func isAhead(lat: Double, lng: Double, of here: CLLocation) -> Bool {
+        let lat1 = here.coordinate.latitude * .pi / 180, lat2 = lat * .pi / 180
+        let dLon = (lng - here.coordinate.longitude) * .pi / 180
         let y = sin(dLon) * cos(lat2)
         let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
         let bearing = (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
