@@ -34,6 +34,8 @@ final class LayerSettings: ObservableObject {
         Kind(id: "pharmacy", title: "Lekárne", symbol: "pills.fill"),
         Kind(id: "fire", title: "Hasiči", symbol: "flame.fill"),
         Kind(id: "embassy", title: "Veľvyslanectvá", symbol: "flag.fill"),
+        Kind(id: "fuel", title: "Pumpy", symbol: "fuelpump.fill"),
+        Kind(id: "charger", title: "Nabíjačky", symbol: "bolt.car.fill"),
     ]
     static let radii: [Double] = [10, 25, 40, 80, 150]
 

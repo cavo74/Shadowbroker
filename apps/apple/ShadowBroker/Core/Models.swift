@@ -104,7 +104,7 @@ struct Alert: Decodable, Identifiable, Hashable {
 
 struct Place: Decodable, Identifiable, Hashable {
     let id: String
-    let kind: String          // hospital, pharmacy, fire, embassy
+    let kind: String          // hospital, pharmacy, fire, embassy, fuel, charger
     let subtype: String
     let name: String
     let lat: Double
@@ -116,6 +116,10 @@ struct Place: Decodable, Identifiable, Hashable {
     let openingHours: String
     let emergency: Bool?
     let country: String
+    var brand: String? = nil
+    var fuels: [String]? = nil
+    var maxKw: Double? = nil
+    var sockets: [String: Int]? = nil
 }
 
 /// `/api/trip/check`: car routes with live traffic and the reports on them.

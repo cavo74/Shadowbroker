@@ -85,6 +85,12 @@ struct DetailSheet: View {
             if !p.openingHours.isEmpty { Field(label: "Otvorené", value: p.openingHours) }
             if p.kind == "hospital", let er = p.emergency { Field(label: "Pohotovosť", value: er ? "áno" : "nie", color: er ? Theme.green : Theme.dim) }
             if p.kind == "embassy", !p.country.isEmpty { Field(label: "Krajina", value: p.country) }
+            if let brand = p.brand, !brand.isEmpty, brand != p.name { Field(label: "Značka", value: brand) }
+            if p.kind == "fuel", let fuels = p.fuels, !fuels.isEmpty { Field(label: "Palivá", value: Place.fuelText(fuels)) }
+            if p.kind == "charger" {
+                if let kw = p.maxKw { Field(label: "Výkon", value: String(format: "do %.0f kW", kw), color: kw >= 50 ? Theme.green : .white) }
+                if let sockets = p.sockets, !sockets.isEmpty { Field(label: "Konektory", value: Place.socketText(sockets)) }
+            }
         }
     }
 
@@ -177,4 +183,18 @@ struct TrainStopsView: View {
     }
 
     private func line(_ stop: TrainStop) -> Color { stop.passed ? Theme.dim.opacity(0.5) : Theme.cyan.opacity(0.5) }
+}
+
+extension Place {
+    static func fuelText(_ fuels: [String]) -> String {
+        let names = ["petrol": "benzín", "diesel": "nafta", "lpg": "LPG", "cng": "CNG", "adblue": "AdBlue", "electric": "nabíjanie"]
+        return fuels.map { names[$0] ?? $0 }.joined(separator: ", ")
+    }
+
+    static func socketText(_ sockets: [String: Int]) -> String {
+        let names = ["ccs": "CCS", "type2": "Type 2", "chademo": "CHAdeMO", "tesla": "Tesla", "schuko": "zásuvka"]
+        return sockets.sorted { $0.key < $1.key }
+            .map { $0.value > 0 ? "\(names[$0.key] ?? $0.key) ×\($0.value)" : names[$0.key] ?? $0.key }
+            .joined(separator: ", ")
+    }
 }

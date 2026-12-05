@@ -158,5 +158,6 @@ struct ShadowBrokerWidgets: WidgetBundle {
         AlertsWidget()
         StatusWidget()
         FamilyWidget()
+        ChargingLiveActivity()
     }
 }

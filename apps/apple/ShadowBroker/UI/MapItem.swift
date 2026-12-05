@@ -76,6 +76,8 @@ enum MapItem: Identifiable, Hashable {
         case "pharmacy": return "LEKÁREŇ"
         case "fire": return "HASIČI"
         case "embassy": return "VEĽVYSLANECTVO"
+        case "fuel": return "ČERPACIA STANICA"
+        case "charger": return "NABÍJAČKA"
         default: return kind.uppercased()
         }
     }
@@ -108,6 +110,8 @@ enum MapItem: Identifiable, Hashable {
         case "pharmacy": return "pills.fill"
         case "fire": return "flame.fill"
         case "embassy": return "flag.fill"
+        case "fuel": return "fuelpump.fill"
+        case "charger": return "bolt.car.fill"
         default: return "mappin"
         }
     }
@@ -122,6 +126,8 @@ enum MapItem: Identifiable, Hashable {
             case "pharmacy": return Theme.green
             case "fire": return Theme.orange
             case "embassy": return Theme.violet
+            case "fuel": return Theme.amber
+            case "charger": return Theme.cyan
             default: return Theme.dim
             }
         case .vehicle(let v):

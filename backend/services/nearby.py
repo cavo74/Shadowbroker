@@ -12,7 +12,10 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-PLACE_LAYERS = {"hospitals": "hospital", "pharmacies": "pharmacy", "fire_stations": "fire", "embassies": "embassy"}
+PLACE_LAYERS = {"hospitals": "hospital", "pharmacies": "pharmacy", "fire_stations": "fire", "embassies": "embassy",
+                "energy_stations": "fuel"}
+# energy_stations holds both; each item's own kind decides
+ENERGY_KINDS = {"fuel": "fuel", "ev": "charger"}
 PLACES_PER_KIND = 5
 PLACES_PER_KIND_BBOX = 60
 PLACES_MAX_SPAN_DEG = 1.2
@@ -39,17 +42,19 @@ def _point(item: dict[str, Any]) -> tuple[float, float] | None:
 def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float,
             per_kind: int = PLACES_PER_KIND) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
+    found: dict[str, list] = {}
     for layer, kind in PLACE_LAYERS.items():
-        found = []
         for it in data.get(layer) or []:
             pt = _point(it)
             if pt is None:
                 continue
             d = distance_km(lat, lon, *pt)
             if d <= radius_km:
-                found.append((d, it, pt))
-        found.sort(key=lambda x: x[0])
-        for d, it, pt in found[:per_kind]:
+                k = ENERGY_KINDS.get(it.get("kind"), kind) if layer == "energy_stations" else kind
+                found.setdefault(k, []).append((d, it, pt))
+    for kind, items in found.items():
+        items.sort(key=lambda x: x[0])
+        for d, it, pt in items[:per_kind]:
             out.append({
                 "id": str(it.get("id")),
                 "kind": kind,
@@ -64,6 +69,10 @@ def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float,
                 "opening_hours": it.get("opening_hours") or "",
                 "emergency": it.get("emergency"),
                 "country": it.get("country") or "",
+                "brand": it.get("brand") or "",
+                "fuels": it.get("fuels") or [],
+                "max_kw": it.get("max_kw"),
+                "sockets": it.get("sockets") or {},
             })
     out.sort(key=lambda p: p["distance_km"])
     return out

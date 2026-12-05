@@ -82,3 +82,15 @@ def test_bbox_vehicles_conflicts_and_weather():
     assert [(v["kind"], v["name"]) for v in got["vehicles"]] == [("military", "RCH1"), ("train", "R 601")]
     assert got["vehicles"][1]["detail"] == "Nitra → Bratislava · 80 km/h"
     assert {(a["kind"], a["severity"]) for a in got["alerts"]} == {("conflict", "high"), ("weather", "high")}
+
+
+def test_fuel_stations_and_chargers_are_separate_kinds():
+    data = {"energy_stations": [
+        {"id": "f1", "kind": "fuel", "name": "Station", "brand": "Brand", "lat": 48.15, "lng": 17.1,
+         "fuels": ["petrol", "diesel", "lpg"]},
+        {"id": "e1", "kind": "ev", "name": "Charger", "lat": 48.151, "lng": 17.1, "max_kw": 150, "sockets": {"ccs": 2}},
+    ]}
+    got = nearby(data, 48.15, 17.1, radius_km=5)
+    by_id = {p["id"]: p for p in got["places"]}
+    assert by_id["f1"]["kind"] == "fuel" and by_id["f1"]["fuels"] == ["petrol", "diesel", "lpg"]
+    assert by_id["e1"]["kind"] == "charger" and by_id["e1"]["max_kw"] == 150 and by_id["e1"]["sockets"] == {"ccs": 2}

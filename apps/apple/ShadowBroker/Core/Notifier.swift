@@ -117,7 +117,12 @@ enum Notifier {
         }
         process(found)
         let cars = try? await APIClient.shared.cars()
-        if let cars { Watch.cars(cars) }
+        if let cars {
+            Watch.cars(cars)
+            #if os(iOS)
+            await ChargingLive.update(cars)
+            #endif
+        }
         let family = try? await APIClient.shared.family()
         if let family { Watch.family(family.events ?? []) }
         let weather = try? await APIClient.shared.weather(lat: c.latitude, lon: c.longitude)

@@ -51,6 +51,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: "ShadowBroker ukazuje upozornenia a miesta v tvojom okolí."
         UIBackgroundModes: [fetch]
+        NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: sk.vytlacmi.shadowbroker
             CFBundleURLSchemes: [shadowbroker]

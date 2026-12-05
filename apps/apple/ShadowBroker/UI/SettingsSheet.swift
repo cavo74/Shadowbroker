@@ -12,6 +12,9 @@ struct SettingsSheet: View {
     @ObservedObject private var saved = SavedPlaces.shared
     @State private var familyOn = Watch.familyOn
     @State private var carOn = Watch.carOn
+    #if os(iOS)
+    @State private var chargingLive = ChargingLive.enabled
+    #endif
     @State private var muted = Watch.muted
     @ObservedObject private var push = PushManager.shared
 
@@ -52,6 +55,11 @@ struct SettingsSheet: View {
                         Toggle(isOn: $carOn) { Text("Auto: poplach, nabíjanie, akumulátor").font(Theme.mono(13)) }
                             .tint(Theme.cyan)
                             .onChange(of: carOn) { _, on in Watch.carOn = on }
+                        #if os(iOS)
+                        Toggle(isOn: $chargingLive) { Text("Nabíjanie auta na zamknutej obrazovke").font(Theme.mono(13)) }
+                            .tint(Theme.cyan)
+                            .onChange(of: chargingLive) { _, on in ChargingLive.enabled = on }
+                        #endif
                         Toggle(isOn: $familyOn) { Text("Rodina: príchody a odchody").font(Theme.mono(13)) }
                             .tint(Theme.cyan)
                             .onChange(of: familyOn) { _, on in Watch.familyOn = on }

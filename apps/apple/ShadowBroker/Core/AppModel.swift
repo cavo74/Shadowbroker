@@ -31,6 +31,9 @@ final class AppModel: ObservableObject {
         if let list = try? await APIClient.shared.cars() {
             cars = list
             Watch.cars(list)
+            #if os(iOS)
+            await ChargingLive.update(list)
+            #endif
         }
         if let r = try? await APIClient.shared.family() {
             family = r.members
