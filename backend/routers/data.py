@@ -1308,6 +1308,17 @@ async def app_cars(request: Request):  # noqa: ARG001
     return {"cars": cars}
 
 
+@router.get("/api/app/family")
+@limiter.limit("60/minute")
+async def app_family(request: Request):  # noqa: ARG001
+    """Family members' last positions (OwnTracks), for the phone app."""
+    from services.fetchers._store import _data_lock, latest_data
+
+    with _data_lock:
+        members = list(latest_data.get("family_members") or [])
+    return {"members": members}
+
+
 @router.get("/api/news/latest")
 @limiter.limit("60/minute")
 async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001

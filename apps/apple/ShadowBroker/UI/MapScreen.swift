@@ -14,6 +14,7 @@ struct MapScreen: View {
     @State private var centeredOnUser = false
     @State private var showSearch = false
     @State private var selectedCar: Car?
+    @State private var selectedMember: FamilyMember?
     @State private var clusterList: PinCluster?
 
     private var items: [MapItem] {
@@ -52,6 +53,13 @@ struct MapScreen: View {
                     }
                 }
             }
+            if settings.shows("family") {
+                ForEach(model.family) { m in
+                    Annotation(m.name, coordinate: m.coordinate, anchor: .center) {
+                        FamilyPin(member: m).onTapGesture { selectedMember = m }
+                    }
+                }
+            }
             if settings.shows("car") {
                 ForEach(model.cars) { car in
                     Annotation(car.name, coordinate: car.coordinate, anchor: .center) {
@@ -76,6 +84,9 @@ struct MapScreen: View {
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(item: $selectedCar) { car in
             CarSheet(car: car).presentationDetents([.fraction(0.55), .large]).presentationBackground(Theme.background)
+        }
+        .sheet(item: $selectedMember) { m in
+            FamilySheet(member: m).presentationDetents([.fraction(0.55), .large]).presentationBackground(Theme.background)
         }
         .sheet(item: $clusterList) { cluster in
             ClusterListSheet(items: cluster.items) { item in

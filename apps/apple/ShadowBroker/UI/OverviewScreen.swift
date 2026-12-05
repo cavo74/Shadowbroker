@@ -44,6 +44,16 @@ struct OverviewScreen: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    if settings.shows("family"), !model.family.isEmpty {
+                        SectionHeader(title: "rodina", trailing: "\(model.family.count)")
+                        ForEach(model.family) { m in
+                            Button {
+                                model.tab = .map
+                                model.send(.focus(m.lat, m.lng))
+                            } label: { FamilyRow(member: m, from: LocationProvider.shared.coordinate) }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     if let brief { WorldCard(brief: brief) }
                     SavedPlacesSection(reloadToken: reloadToken)
                     SectionHeader(title: "filter")

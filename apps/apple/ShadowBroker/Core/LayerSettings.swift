@@ -22,6 +22,7 @@ final class LayerSettings: ObservableObject {
     ]
     static let vehicleKinds = [
         Kind(id: "car", title: "Moje auto", symbol: "car.side.fill"),
+        Kind(id: "family", title: "Rodina", symbol: "person.2.fill"),
         Kind(id: "military", title: "Vojenské lietadlá", symbol: "airplane"),
         Kind(id: "jet", title: "Súkromné jety", symbol: "airplane"),
         Kind(id: "aircraft", title: "Dopravné lietadlá", symbol: "airplane"),

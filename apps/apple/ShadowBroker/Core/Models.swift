@@ -243,3 +243,28 @@ struct Car: Decodable, Identifiable, Hashable {
     let updated: Int?
     let ageS: Int?
 }
+
+
+/// `/api/app/family`: family members' last fixes (OwnTracks).
+struct FamilyResponse: Decodable { let members: [FamilyMember] }
+
+struct FamilyMember: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let tid: String?
+    let color: String?
+    let lat: Double
+    let lng: Double
+    let accM: Double?
+    let speedKmh: Double?
+    let heading: Double?
+    let battery: Double?
+    let charging: Bool?
+    let zone: String?
+    let leftZone: String?
+    let since: Double?
+    let updated: Double?
+    let ageS: Int?
+    let nearStop: String?
+    let nearPlace: String?
+}

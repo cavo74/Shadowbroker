@@ -15,8 +15,12 @@ final class AppModel: ObservableObject {
     @Published var tab: AppTab = .map
     @Published var cars: [Car] = []
 
+    @Published var family: [FamilyMember] = []
+
+    /// The owner's car and family: small, refreshed with the map.
     func loadCars() async {
         if let list = try? await APIClient.shared.cars() { cars = list }
+        if let list = try? await APIClient.shared.family() { family = list }
     }
     /// Menu and keyboard commands for the map screen.
     let commands = PassthroughSubject<MapCommand, Never>()
