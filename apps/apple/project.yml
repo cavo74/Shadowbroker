@@ -6,13 +6,16 @@ options:
     iOS: "17.0"
     macOS: "14.0"
   createIntermediateGroups: true
+# Your signing team goes in Support/Local.xcconfig (not in git), e.g. DEVELOPMENT_TEAM = ABCDE12345
+configFiles:
+  Debug: Support/Signing.xcconfig
+  Release: Support/Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "0.1.0"
     GENERATE_INFOPLIST_FILE: NO
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
 targets:
   ShadowBroker-iOS:

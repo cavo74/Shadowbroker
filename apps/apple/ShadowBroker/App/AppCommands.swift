@@ -3,7 +3,7 @@ import SwiftUI
 
 enum AppTab: Hashable { case map, overview, route, transit, dashboard }
 
-enum MapCommand { case search, refresh, zoomIn, zoomOut, locate, settings }
+enum MapCommand: Equatable { case search, refresh, zoomIn, zoomOut, locate, settings, focus(Double, Double) }
 
 /// Menu bar (Mac) and keyboard shortcuts (Mac and iPad with a keyboard).
 struct AppCommands: Commands {

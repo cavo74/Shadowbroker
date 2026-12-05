@@ -64,7 +64,7 @@ struct StopsResponse: Decodable {
     let stops: [Stop]?
 }
 
-struct Stop: Decodable, Hashable, Identifiable {
+struct Stop: Codable, Hashable, Identifiable {
     var id: String { "\(name)-\(lat)-\(lng)" }
     let name: String
     let lat: Double
@@ -196,4 +196,17 @@ struct TrainStop: Decodable, Hashable {
     let lat: Double
     let lng: Double
     let passed: Bool
+}
+
+
+/// `/api/app/brief`: the world situation for the overview.
+struct Brief: Decodable {
+    struct Threat: Decodable {
+        let score: Double?
+        let level: String
+        let drivers: [String]
+    }
+    let threat: Threat
+    let kpIndex: Double?
+    let kpText: String?
 }

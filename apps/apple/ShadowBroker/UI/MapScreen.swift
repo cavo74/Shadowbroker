@@ -93,6 +93,11 @@ struct MapScreen: View {
             case .zoomIn: zoom(by: 0.5)
             case .zoomOut: zoom(by: 2)
             case .refresh: if let visible { model.loadMap(visible) }
+            case .focus(let lat, let lon):
+                withAnimation {
+                    camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                                                        span: MKCoordinateSpan(latitudeDelta: 0.3, longitudeDelta: 0.3)))
+                }
             case .locate:
                 let c = location.coordinate
                 withAnimation {

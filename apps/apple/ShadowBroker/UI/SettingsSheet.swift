@@ -9,6 +9,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var signedOut = false
     @State private var notify = Notifier.enabled
+    @ObservedObject private var saved = SavedPlaces.shared
 
     var body: some View {
         NavigationStack {
@@ -36,7 +37,7 @@ struct SettingsSheet: View {
                     SectionHeader(title: "notifikácie")
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(isOn: $notify) {
-                            Text("Nové uzávierky a anomálie v okruhu").font(Theme.mono(13))
+                            Text("Nové uzávierky a anomálie v okruhu a pri mojich miestach").font(Theme.mono(13))
                         }
                         .tint(Theme.cyan)
                         .onChange(of: notify) { _, on in
@@ -48,6 +49,24 @@ struct SettingsSheet: View {
                             .font(Theme.mono(10)).foregroundStyle(Theme.dim)
                     }
                     .panel()
+
+                    if !saved.all.isEmpty {
+                        SectionHeader(title: "moje miesta", trailing: "\(saved.all.count)")
+                        VStack(spacing: 0) {
+                            ForEach(saved.all) { place in
+                                HStack {
+                                    Label(place.name, systemImage: "house.fill").font(Theme.mono(13))
+                                    Spacer()
+                                    Button { saved.remove(place) } label: {
+                                        Image(systemName: "trash").foregroundStyle(Theme.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.vertical, 6)
+                            }
+                        }
+                        .panel()
+                    }
 
                     SectionHeader(title: "účet")
                     VStack(alignment: .leading, spacing: 8) {

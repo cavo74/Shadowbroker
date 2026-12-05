@@ -4,6 +4,7 @@ import SwiftUI
 /// Stops around the current position and their next departures (Slovak timetables on the server).
 struct TransitScreen: View {
     @ObservedObject private var location = LocationProvider.shared
+    @ObservedObject private var favorites = FavoriteStops.shared
     @State private var stops: [Stop] = []
     @State private var open: Stop?
     @State private var departures: [String: DeparturesResponse] = [:]
@@ -19,6 +20,13 @@ struct TransitScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if !favorites.all.isEmpty {
+                        SectionHeader(title: "obľúbené", trailing: "\(favorites.all.count)")
+                        ForEach(favorites.all) { stop in
+                            StopCard(stop: stop, distance: distance(stop), expanded: open == stop,
+                                     departures: departures[stop.id]) { toggle(stop) }
+                        }
+                    }
                     HStack {
                         SectionHeader(title: "zastávky v okolí", trailing: "\(stops.count)")
                         if loading { ProgressView().controlSize(.small) }
@@ -28,7 +36,7 @@ struct TransitScreen: View {
                             .font(Theme.mono(12)).foregroundStyle(Theme.dim)
                     }
                     if let error { Text(error).font(Theme.mono(12)).foregroundStyle(Theme.red) }
-                    ForEach(stops) { stop in
+                    ForEach(stops.filter { !favorites.contains($0) }) { stop in
                         StopCard(stop: stop, distance: distance(stop), expanded: open == stop,
                                  departures: departures[stop.id]) {
                             toggle(stop)
@@ -49,6 +57,7 @@ struct TransitScreen: View {
     }
 
     private func loadStops() async {
+        if open == nil, let first = favorites.all.first { toggle(first) }
         guard inSlovakia else { stops = []; return }
         loading = true
         defer { loading = false }
@@ -81,6 +90,7 @@ struct TransitScreen: View {
 }
 
 struct StopCard: View {
+    @ObservedObject private var favorites = FavoriteStops.shared
     let stop: Stop
     let distance: Double
     let expanded: Bool
@@ -95,6 +105,11 @@ struct StopCard: View {
                     Text(stop.name).font(Theme.mono(14, .bold)).foregroundStyle(.white)
                     Spacer()
                     Text(distance.kmText).font(Theme.mono(11)).foregroundStyle(Theme.dim)
+                    Button { favorites.toggle(stop) } label: {
+                        Image(systemName: favorites.contains(stop) ? "star.fill" : "star")
+                            .font(.system(size: 13)).foregroundStyle(favorites.contains(stop) ? Theme.amber : Theme.dim)
+                    }
+                    .buttonStyle(.plain)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11)).foregroundStyle(Theme.dim)
                 }
             }

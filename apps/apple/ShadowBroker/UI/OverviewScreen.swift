@@ -8,6 +8,8 @@ struct OverviewScreen: View {
     @State private var kind = "all"
     @State private var selected: MapItem?
     @State private var news: [NewsItem] = []
+    @State private var brief: Brief?
+    @State private var reloadToken = 0
     @Environment(\.openURL) private var openURL
 
     private var alerts: [Alert] {
@@ -33,6 +35,8 @@ struct OverviewScreen: View {
                         LiveBadge(updated: model.updated, loading: model.loading)
                     }
                     stats
+                    if let brief { WorldCard(brief: brief) }
+                    SavedPlacesSection(reloadToken: reloadToken)
                     SectionHeader(title: "filter")
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
@@ -79,6 +83,7 @@ struct OverviewScreen: View {
             .refreshable {
                 await model.refresh()
                 await loadNews()
+                reloadToken += 1
             }
             .task { await loadNews() }
             .sheet(item: $selected) { item in
@@ -90,6 +95,7 @@ struct OverviewScreen: View {
     private func loadNews() async {
         await Session.shared.syncCookies()
         if let items = try? await APIClient.shared.news() { news = items }
+        if let b = try? await APIClient.shared.brief() { brief = b }
     }
 
     private var stats: some View {

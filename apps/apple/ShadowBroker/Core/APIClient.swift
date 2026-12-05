@@ -74,6 +74,8 @@ struct APIClient {
         try await get("api/trains/timetable", [URLQueryItem(name: "id", value: id)])
     }
 
+    func brief() async throws -> Brief { try await get("api/app/brief", []) }
+
     func news(limit: Int = 30) async throws -> [NewsItem] {
         let r: NewsResponse = try await get("api/news/latest", [URLQueryItem(name: "limit", value: String(limit))])
         return r.news

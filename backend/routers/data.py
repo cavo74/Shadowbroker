@@ -1275,6 +1275,28 @@ async def map_items(
     return await asyncio.to_thread(in_bbox, snapshot, s, w, n, e, limit)
 
 
+@router.get("/api/app/brief")
+@limiter.limit("60/minute")
+async def app_brief(request: Request):  # noqa: ARG001
+    """World situation for the phone app's overview: threat level and geomagnetic activity."""
+    from services.fetchers._store import _data_lock, latest_data
+
+    with _data_lock:
+        threat = latest_data.get("threat_level")
+        space = latest_data.get("space_weather")
+    threat = threat if isinstance(threat, dict) else {}
+    space = space if isinstance(space, dict) else {}
+    return {
+        "threat": {
+            "score": threat.get("score"),
+            "level": threat.get("level") or "UNKNOWN",
+            "drivers": [str(d) for d in (threat.get("drivers") or [])][:5],
+        },
+        "kp_index": space.get("kp_index"),
+        "kp_text": space.get("kp_text"),
+    }
+
+
 @router.get("/api/news/latest")
 @limiter.limit("60/minute")
 async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001

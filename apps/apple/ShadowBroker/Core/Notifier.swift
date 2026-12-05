@@ -34,9 +34,19 @@ enum Notifier {
     }
 
     static func process(_ response: NearbyResponse) {
+        process(response.alerts.map { ($0, nil) })
+    }
+
+    /// `near` names the saved place an alert was found around (nil: around the user).
+    static func process(_ found: [(alert: Alert, near: String?)]) {
         guard enabled else { return }
         let settings = LayerSettings.shared
-        let serious = response.alerts.filter { isSerious($0) && settings.shows($0.kind) && $0.planned != true }
+        var places: [String: String] = [:]
+        for f in found where places[f.alert.id] == nil { places[f.alert.id] = f.near ?? "" }
+        var unique = Set<String>()
+        let serious = found.map(\.alert).filter {
+            isSerious($0) && settings.shows($0.kind) && $0.planned != true && unique.insert($0.id).inserted
+        }
         var seen = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
         let fresh = serious.filter { !seen.contains($0.id) }
         seen.formUnion(serious.map(\.id))
@@ -45,14 +55,14 @@ enum Notifier {
             UserDefaults.standard.set(true, forKey: primedKey)
             return
         }
-        for a in fresh.prefix(3) { post(a) }
+        for a in fresh.prefix(3) { post(a, near: places[a.id] ?? "") }
         if fresh.count > 3 { postSummary(fresh.count - 3) }
     }
 
-    private static func post(_ a: Alert) {
+    private static func post(_ a: Alert, near: String) {
         let content = UNMutableNotificationContent()
         content.title = MapItem.alert(a).category + " · " + Theme.severityLabel(a.severity)
-        content.body = "\(a.title) (\(a.distanceKm.kmText))"
+        content.body = "\(a.title) (\(a.distanceKm.kmText)" + (near.isEmpty ? ")" : " od \(near))")
         content.sound = .default
         let request = UNNotificationRequest(identifier: "alert-\(a.id)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
@@ -80,10 +90,17 @@ enum Notifier {
         scheduleBackgroundRefresh()
         await Session.shared.syncCookies()
         let c = LocationProvider.shared.coordinate
+        var found: [(alert: Alert, near: String?)] = []
         if let response = try? await APIClient.shared.nearby(lat: c.latitude, lon: c.longitude,
                                                              radiusKm: LayerSettings.shared.radiusKm) {
-            process(response)
+            found += response.alerts.map { ($0, nil) }
             WidgetBridge.publish(response, radiusKm: LayerSettings.shared.radiusKm)
         }
+        for place in SavedPlaces.shared.all {
+            if let r = try? await APIClient.shared.nearby(lat: place.lat, lon: place.lon, radiusKm: SavedPlaces.radiusKm) {
+                found += r.alerts.map { ($0, place.name) }
+            }
+        }
+        process(found)
     }
 }
