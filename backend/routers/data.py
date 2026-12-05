@@ -1297,6 +1297,17 @@ async def app_brief(request: Request):  # noqa: ARG001
     }
 
 
+@router.get("/api/app/cars")
+@limiter.limit("60/minute")
+async def app_cars(request: Request):  # noqa: ARG001
+    """The owner's cars from Pandora Online (position and state), for the phone app."""
+    from services.fetchers._store import _data_lock, latest_data
+
+    with _data_lock:
+        cars = list(latest_data.get("pandora_vehicles") or [])
+    return {"cars": cars}
+
+
 @router.get("/api/news/latest")
 @limiter.limit("60/minute")
 async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001

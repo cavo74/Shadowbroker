@@ -210,3 +210,36 @@ struct Brief: Decodable {
     let kpIndex: Double?
     let kpText: String?
 }
+
+
+/// `/api/app/cars`: the owner's cars from Pandora Online.
+struct CarsResponse: Decodable { let cars: [Car] }
+
+struct Car: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let model: String?
+    let lat: Double
+    let lng: Double
+    let speedKmh: Double?
+    let heading: Double?
+    let moving: Bool?
+    let locked: Bool?
+    let alarm: Bool?
+    let engineRunning: Bool?
+    let ignition: Bool?
+    let engineTemp: Double?
+    let cabinTemp: Double?
+    let outsideTemp: Double?
+    let voltage: Double?
+    let fuelPct: Double?
+    let batterySoc: Double?
+    let evRangeKm: Double?
+    let rangeKm: Double?
+    let charging: Bool?
+    let pluggedIn: Bool?
+    let mileageKm: Double?
+    let online: Bool?
+    let updated: Int?
+    let ageS: Int?
+}

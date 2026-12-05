@@ -35,6 +35,15 @@ struct OverviewScreen: View {
                         LiveBadge(updated: model.updated, loading: model.loading)
                     }
                     stats
+                    if settings.shows("car") {
+                        ForEach(model.cars) { car in
+                            Button {
+                                model.tab = .map
+                                model.send(.focus(car.lat, car.lng))
+                            } label: { CarCard(car: car, from: LocationProvider.shared.coordinate) }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     if let brief { WorldCard(brief: brief) }
                     SavedPlacesSection(reloadToken: reloadToken)
                     SectionHeader(title: "filter")

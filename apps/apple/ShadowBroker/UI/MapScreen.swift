@@ -13,6 +13,8 @@ struct MapScreen: View {
     @State private var visible: MKCoordinateRegion?
     @State private var centeredOnUser = false
     @State private var showSearch = false
+    @State private var selectedCar: Car?
+    @State private var clusterList: PinCluster?
 
     private var items: [MapItem] {
         let data = model.mapData ?? model.nearby
@@ -46,7 +48,14 @@ struct MapScreen: View {
                             .onTapGesture { selected = cluster.lead }
                     } else {
                         ClusterPin(count: cluster.items.count, color: cluster.lead.color)
-                            .onTapGesture { withAnimation { camera = .region(cluster.region) } }
+                            .onTapGesture { open(cluster) }
+                    }
+                }
+            }
+            if settings.shows("car") {
+                ForEach(model.cars) { car in
+                    Annotation(car.name, coordinate: car.coordinate, anchor: .center) {
+                        CarPin(car: car).onTapGesture { selectedCar = car }
                     }
                 }
             }
@@ -65,6 +74,20 @@ struct MapScreen: View {
         .overlay(alignment: .bottom) { searchHere }
         .overlay(alignment: .trailing) { zoomButtons }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .sheet(item: $selectedCar) { car in
+            CarSheet(car: car).presentationDetents([.fraction(0.55), .large]).presentationBackground(Theme.background)
+        }
+        .sheet(item: $clusterList) { cluster in
+            ClusterListSheet(items: cluster.items) { item in
+                clusterList = nil
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    selected = item
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Theme.background)
+        }
         .sheet(isPresented: $showSearch) {
             SearchSheet { region in withAnimation { camera = .region(region) } }
                 .presentationDetents([.medium, .large])
@@ -84,6 +107,7 @@ struct MapScreen: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
                 if let visible { model.loadMap(visible) }
+                await model.loadCars()
             }
         }
         .onReceive(model.commands) { command in
@@ -110,6 +134,17 @@ struct MapScreen: View {
             centeredOnUser = true
             camera = .region(MKCoordinateRegion(center: new.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.4)))
             Task { await model.refresh(around: new.coordinate) }
+        }
+    }
+
+    /// Zoom into a group; when zooming no longer separates it (same spot), list its pins.
+    private func open(_ cluster: PinCluster) {
+        let span = visible?.span.latitudeDelta ?? 1
+        let r = cluster.region.span
+        if span < 0.03 || (r.latitudeDelta < 0.002 && r.longitudeDelta < 0.002) {
+            clusterList = cluster
+        } else {
+            withAnimation { camera = .region(cluster.region) }
         }
     }
 

@@ -13,6 +13,11 @@ final class AppModel: ObservableObject {
     @Published var mapData: NearbyResponse?
     private var mapTask: Task<Void, Never>?
     @Published var tab: AppTab = .map
+    @Published var cars: [Car] = []
+
+    func loadCars() async {
+        if let list = try? await APIClient.shared.cars() { cars = list }
+    }
     /// Menu and keyboard commands for the map screen.
     let commands = PassthroughSubject<MapCommand, Never>()
 
@@ -33,6 +38,7 @@ final class AppModel: ObservableObject {
                                                        radiusKm: radiusKm ?? LayerSettings.shared.radiusKm)
             updated = Date()
             error = nil
+            await loadCars()
             if let nearby {
                 Notifier.process(nearby)
                 WidgetBridge.publish(nearby, radiusKm: radiusKm ?? LayerSettings.shared.radiusKm)
