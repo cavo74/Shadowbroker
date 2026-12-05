@@ -87,7 +87,7 @@ struct DetailSheet: View {
             if !p.openingHours.isEmpty { Field(label: "Otvorené", value: p.openingHours) }
             if p.kind == "hospital", let er = p.emergency { Field(label: "Pohotovosť", value: er ? "áno" : "nie", color: er ? Theme.green : Theme.dim) }
             if p.kind == "embassy", !p.country.isEmpty { Field(label: "Krajina", value: p.country) }
-            if let brand = p.brand, !brand.isEmpty, brand != p.name { Field(label: "Značka", value: brand) }
+            if let brand = p.brand, !brand.isEmpty, brand != p.name { Field(label: p.kind == "parcel" ? "Sieť" : "Značka", value: brand) }
             if p.kind == "fuel", let fuels = p.fuels, !fuels.isEmpty { Field(label: "Palivá", value: Place.fuelText(fuels)) }
             if p.kind == "charger" {
                 if let kw = p.maxKw { Field(label: "Výkon", value: String(format: "do %.0f kW", kw), color: kw >= 50 ? Theme.green : .white) }

@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 PLACE_LAYERS = {"hospitals": "hospital", "pharmacies": "pharmacy", "fire_stations": "fire", "embassies": "embassy",
-                "energy_stations": "fuel", "sk_roads": "road"}
+                "energy_stations": "fuel", "parcel_lockers": "parcel", "sk_roads": "road"}
 # Layers holding several kinds: each item's own kind decides, and kinds not listed are left out.
 ITEM_KINDS = {
     "energy_stations": {"fuel": "fuel", "ev": "charger"},
@@ -71,6 +71,8 @@ def _place(kind: str, it: dict[str, Any], pt: tuple[float, float], d: float) -> 
     detail = it.get("description") or ""
     if kind == "base":
         detail = " · ".join(x for x in (it.get("operator"), it.get("country")) if x)
+    elif kind == "parcel" and it.get("active") is False:
+        detail = "mimo prevádzky"
     elif kind == "volcano":
         year = it.get("last_eruption_year")
         detail = " · ".join(str(x) for x in (it.get("type"), it.get("country"),
@@ -78,7 +80,7 @@ def _place(kind: str, it: dict[str, Any], pt: tuple[float, float], d: float) -> 
     return {
         "id": str(it.get("id") or f"{kind}-{pt[0]:.4f}-{pt[1]:.4f}"),
         "kind": kind,
-        "subtype": it.get("subtype") or it.get("branch") or "",
+        "subtype": it.get("subtype") or it.get("branch") or it.get("carrier") or "",
         "name": name,
         "lat": pt[0],
         "lng": pt[1],
@@ -89,7 +91,7 @@ def _place(kind: str, it: dict[str, Any], pt: tuple[float, float], d: float) -> 
         "opening_hours": it.get("opening_hours") or "",
         "emergency": it.get("emergency"),
         "country": it.get("country") or "",
-        "brand": it.get("brand") or "",
+        "brand": it.get("brand") or it.get("network") or "",
         "fuels": it.get("fuels") or [],
         "max_kw": it.get("max_kw"),
         "sockets": it.get("sockets") or {},

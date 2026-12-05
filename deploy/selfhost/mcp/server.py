@@ -245,7 +245,8 @@ server = MCPServer(
         "or flying low around an airport, `train_departures` / `train_connections` for train "
         "timetables and journeys in Slovakia and across Europe, and `bus_departures` for coaches and "
         "long-distance buses (set include_buses=true on train_connections for mixed journeys), "
-        "`fuel_stations` for petrol stations and EV chargers in Slovakia (filter by fuel or connector) "
+        "`fuel_stations` for petrol stations and EV chargers in Slovakia (filter by fuel or connector), "
+        "`parcel_lockers` for parcel lockers (Packeta Z-BOX, SPS balíkovo, GLS, AlzaBox, BalíkoBOX, DPD) near a point "
         "and `weather` for current conditions and the forecast anywhere, `my_car` for where the "
         "owner's own car is and its state (Pandora alarm, read-only)."
     ),
@@ -1412,6 +1413,71 @@ async def fuel_stations(
             row["availability"] = info
     return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
             "source": "OpenStreetMap and TomTom (locations); TomTom (live charger availability where shared)"}
+
+
+# --------------------------------------------------------------------------- parcel lockers
+ParcelCarrier = Literal["packeta", "sps", "gls", "alza", "posta", "dpd", "other"]
+_LOCKER_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
+
+
+async def load_parcel_lockers() -> list[dict[str, Any]]:
+    if _LOCKER_CACHE["items"] and time.time() - _LOCKER_CACHE["at"] < 3600:
+        return _LOCKER_CACHE["items"]
+    data = await sb_command("get_layer_slice", {"layers": ["parcel_lockers"]})
+    items = (data.get("layers") or {}).get("parcel_lockers") or []
+    if items:
+        _LOCKER_CACHE.update(at=time.time(), items=items)
+    return items
+
+
+@server.tool(annotations=READ_ONLY)
+async def parcel_lockers(
+    lat: float,
+    lon: float,
+    radius_km: float = 3,
+    carriers: list[ParcelCarrier] | None = None,
+    include_out_of_service: bool = False,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Parcel lockers (výdajné boxy) in Slovakia, nearest first.
+
+    carriers (any match): packeta (Packeta / Zásielkovňa Z-BOX), sps (SPS balíkovo box),
+    gls (GLS Balíkomat), alza (AlzaBox), posta (Slovenská pošta BalíkoBOX), dpd (DPD Pickup),
+    other (Tamburi, GymBeam, Direct4me …). Each result: network, name, address,
+    opening_hours, distance_km, bearing_deg and whether it is in service (SPS reports
+    that; others are assumed in service). Sources: SPS and GLS (incl. AlzaBox) from the
+    carriers, the rest from OpenStreetMap, refreshed daily; no live free-compartment counts.
+    """
+    items = await load_parcel_lockers()
+    if not items:
+        return {"count": 0, "results": [], "note": "Locker data is not loaded yet; try again in a few minutes."}
+    wanted = set(carriers or [])
+    radius = max(0.2, min(100.0, float(radius_km)))
+    near = []
+    for box in items:
+        if wanted and box.get("carrier") not in wanted:
+            continue
+        if not include_out_of_service and box.get("active") is False:
+            continue
+        d = haversine_km(lat, lon, box["lat"], box["lng"])
+        if d <= radius:
+            near.append((d, box))
+    near.sort(key=lambda pair: pair[0])
+    results = [{
+        "network": box.get("network") or None,
+        "carrier": box.get("carrier"),
+        "name": box.get("name"),
+        "address": box.get("address") or None,
+        "opening_hours": box.get("opening_hours") or None,
+        "in_service": box.get("active") is not False,
+        "listed_by": box.get("source"),
+        "lat": box["lat"],
+        "lon": box["lng"],
+        "distance_km": round(d, 2),
+        "bearing_deg": round(bearing_deg(lat, lon, box["lat"], box["lng"])),
+    } for d, box in near[: max(1, min(50, int(limit)))]]
+    return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
+            "source": "SPS, GLS (incl. AlzaBox) and OpenStreetMap"}
 
 
 async def tomtom_extra(lat: float, lon: float, radius_m: int) -> list[dict[str, Any]]:

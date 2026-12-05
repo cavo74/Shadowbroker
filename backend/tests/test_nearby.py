@@ -141,3 +141,16 @@ def test_frontline_rings_are_lat_lng_and_thinned():
     areas = frontline(geo)
     assert len(areas) == 1 and areas[0]["name"] == "occupied"
     assert len(areas[0]["ring"]) <= 401 and areas[0]["ring"][0] == [48.0, 30.0]
+
+
+def test_parcel_lockers_are_places_with_carrier_and_network():
+    data = {"parcel_lockers": [
+        {"id": "sps-1", "carrier": "sps", "network": "SPS balíkovo", "name": "Nitra, Štúrova",
+         "lat": 48.31, "lng": 18.09, "address": "Štúrova 5, Nitra", "opening_hours": "24/7", "active": True},
+        {"id": "sps-2", "carrier": "sps", "network": "SPS balíkovo", "name": "Nitra, Mostná",
+         "lat": 48.312, "lng": 18.09, "address": "", "opening_hours": "", "active": False},
+    ]}
+    places = nearby(data, 48.31, 18.09, 5)["places"]
+    box, broken = places
+    assert (box["kind"], box["subtype"], box["brand"], box["opening_hours"]) == ("parcel", "sps", "SPS balíkovo", "24/7")
+    assert broken["detail"] == "mimo prevádzky" and not box["detail"]

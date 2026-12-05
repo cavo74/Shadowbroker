@@ -105,7 +105,7 @@ struct Alert: Decodable, Identifiable, Hashable {
 
 struct Place: Decodable, Identifiable, Hashable {
     let id: String
-    let kind: String          // hospital, pharmacy, fire, embassy, fuel, charger
+    let kind: String          // hospital, pharmacy, fire, embassy, fuel, charger, parcel
     let subtype: String
     let name: String
     let lat: Double

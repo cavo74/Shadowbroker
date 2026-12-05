@@ -82,6 +82,7 @@ enum MapItem: Identifiable, Hashable {
         case "embassy": return "VEĽVYSLANECTVO"
         case "fuel": return "ČERPACIA STANICA"
         case "charger": return "NABÍJAČKA"
+        case "parcel": return "VÝDAJNÝ BOX"
         case "speedcam": return "RÝCHLOSTNÝ RADAR"
         case "police": return "POLÍCIA"
         case "roadweather": return "CESTNÁ METEOSTANICA"
@@ -117,6 +118,19 @@ enum MapItem: Identifiable, Hashable {
         }
     }
 
+    /// Parcel locker colour per carrier, the same as on the web map.
+    static func parcelColor(_ carrier: String) -> Color {
+        switch carrier {
+        case "packeta": return Color(red: 0.88, green: 0.11, blue: 0.28)
+        case "sps": return Color(red: 0.15, green: 0.39, blue: 0.92)
+        case "gls": return Color(red: 0.98, green: 0.80, blue: 0.08)
+        case "alza": return Color(red: 0.09, green: 0.64, blue: 0.29)
+        case "posta": return Color(red: 0.96, green: 0.62, blue: 0.04)
+        case "dpd": return Color(red: 0.86, green: 0.25, blue: 0.25)
+        default: return Theme.dim
+        }
+    }
+
     static func placeSymbol(_ kind: String) -> String {
         switch kind {
         case "hospital": return "cross.case.fill"
@@ -125,6 +139,7 @@ enum MapItem: Identifiable, Hashable {
         case "embassy": return "flag.fill"
         case "fuel": return "fuelpump.fill"
         case "charger": return "bolt.car.fill"
+        case "parcel": return "shippingbox.fill"
         case "speedcam": return "camera.fill"
         case "police": return "shield.fill"
         case "roadweather": return "thermometer.medium"
@@ -146,6 +161,7 @@ enum MapItem: Identifiable, Hashable {
             case "embassy": return Theme.violet
             case "fuel": return Theme.amber
             case "charger": return Theme.cyan
+            case "parcel": return p.detail == "mimo prevádzky" ? Theme.dim : Self.parcelColor(p.subtype)
             case "speedcam": return Theme.red
             case "police": return Color(red: 0.35, green: 0.55, blue: 1)
             case "roadweather":

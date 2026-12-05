@@ -41,6 +41,7 @@ final class LayerSettings: ObservableObject {
         Kind(id: "embassy", title: "Veľvyslanectvá", symbol: "flag.fill"),
         Kind(id: "fuel", title: "Pumpy", symbol: "fuelpump.fill"),
         Kind(id: "charger", title: "Nabíjačky", symbol: "bolt.car.fill"),
+        Kind(id: "parcel", title: "Výdajné boxy", symbol: "shippingbox.fill"),
         Kind(id: "speedcam", title: "Radary", symbol: "camera.fill"),
         Kind(id: "police", title: "Polícia", symbol: "shield.fill"),
         Kind(id: "roadweather", title: "Cestné meteostanice", symbol: "thermometer.medium"),
