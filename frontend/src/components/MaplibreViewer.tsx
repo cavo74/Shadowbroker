@@ -232,6 +232,7 @@ import { useBusStops } from '@/components/map/hooks/useBusStops';
 import StopDepartures from '@/components/StopDepartures';
 import { useStopRoute } from '@/components/map/hooks/useStopRoute';
 import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
+import { useCarHistory } from '@/components/map/hooks/useCarHistory';
 import AirportBoard from '@/components/AirportBoard';
 import PublicServiceDetails, { PUBLIC_SERVICE_COLORS } from '@/components/PublicServiceDetails';
 import RadiationDetails, { RADIATION_ICON_COLORS, radiationColor } from '@/components/RadiationDetails';
@@ -677,6 +678,11 @@ const MaplibreViewer = ({
       ? data?.family_members?.find((m) => sameEntityId(m.id, selectedEntity.id))
       : undefined;
   const familyTrack = useFamilyTrack(selectedFamily?.user ?? null, familyTrackHours, selectedFamily?.color ?? '#22d3ee');
+  const selectedCarId =
+    selectedEntity?.type === 'pandora_vehicle'
+      ? data?.pandora_vehicles?.find((x) => sameEntityId(x.id, selectedEntity.id))?.id ?? null
+      : null;
+  const carHistory = useCarHistory(selectedCarId);
   const allEnergyStations = useMemo(
     () => (tomtomChargers.length ? [...(data?.energy_stations || []), ...tomtomChargers] : data?.energy_stations),
     [data?.energy_stations, tomtomChargers],
@@ -6126,7 +6132,7 @@ const MaplibreViewer = ({
                 anchor="bottom"
                 offset={14}
               >
-                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 210 }}>
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 210, maxWidth: 320 }}>
                   <div className="flex justify-between items-start mb-0.5">
                     <div className="map-popup-title" style={{ color }}>{v.name}</div>
                     <button onClick={() => onEntityClick?.(null)}
@@ -6138,14 +6144,35 @@ const MaplibreViewer = ({
                     {v.engine_running ? ` · ${tx('engine running')}` : v.ignition ? ` · ${tx('ignition on')}` : ''}
                     {v.moving && v.speed_kmh != null ? ` · ${Math.round(v.speed_kmh)} km/h` : ''}
                   </div>
+                  {(() => {
+                    const doorNames: Record<string, string> = {
+                      driver: tx('driver'), passenger: tx('passenger'),
+                      back_left: tx('rear left'), back_right: tx('rear right'),
+                    };
+                    const open = [
+                      ...(v.doors_open ?? []).map((d) => `${tx('door')} ${doorNames[d] ?? d}`),
+                      v.trunk_open ? tx('trunk') : null,
+                      v.hood_open ? tx('hood') : null,
+                    ].filter(Boolean);
+                    const ok = 'text-emerald-300', warn = 'text-amber-300 font-bold';
+                    return (
+                      <div className="map-popup-row">
+                        {open.length
+                          ? <span className={warn}>{tx('Open:')} {open.join(', ')}</span>
+                          : <span className={ok}>{tx('Doors, trunk and hood closed')}</span>}
+                        {v.handbrake ? <span className="text-[var(--text-secondary)]"> · {tx('handbrake')}</span> : null}
+                        {v.service_mode ? <span className={warn}> · {tx('service mode')}</span> : null}
+                      </div>
+                    );
+                  })()}
                   {(v.cabin_temp != null || v.outside_temp != null || v.engine_temp != null) && (
                     <div className="map-popup-row">
                       {tx('Temperature:')}{' '}
                       <span className="text-white">
                         {[
                           temp(v.cabin_temp) && `${tx('cabin')} ${temp(v.cabin_temp)}`,
-                          temp(v.outside_temp) && `${tx('outside')} ${temp(v.outside_temp)}`,
-                          temp(v.engine_temp) && `${tx('engine')} ${temp(v.engine_temp)}`,
+                          v.outside_temp ? `${tx('outside')} ${temp(v.outside_temp)}` : null,
+                          v.engine_temp ? `${tx('engine')} ${temp(v.engine_temp)}` : null,
                         ].filter(Boolean).join(', ')}
                       </span>
                     </div>
@@ -6179,6 +6206,70 @@ const MaplibreViewer = ({
                       {tx('Mileage:')} <span className="text-white">{Math.round(v.mileage_km).toLocaleString('sk-SK')} km</span>
                     </div>
                   )}
+                  {carHistory && (() => {
+                    const h = carHistory;
+                    const when = (t: number) => {
+                      const d = new Date(t * 1000);
+                      const now = new Date();
+                      const hm = d.toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
+                      if (d.toDateString() === now.toDateString()) return `${tx('today')} ${hm}`;
+                      const y = new Date(now); y.setDate(now.getDate() - 1);
+                      if (d.toDateString() === y.toDateString()) return `${tx('yesterday')} ${hm}`;
+                      return `${d.getDate()}. ${d.getMonth() + 1}. ${hm}`;
+                    };
+                    const mins = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
+                    const eventLabel: Record<string, [string, string]> = {
+                      locked: [tx('Locked'), 'text-emerald-300'],
+                      unlocked: [tx('Unlocked'), 'text-[var(--text-secondary)]'],
+                      alarm: [tx('ALARM'), 'text-red-400 font-bold'],
+                      engine_start: [tx('Engine started'), 'text-amber-300'],
+                      engine_stop: [tx('Engine stopped'), 'text-[var(--text-secondary)]'],
+                      refuel: [tx('Refuelled'), 'text-cyan-300'],
+                      collision: [tx('Collision'), 'text-red-400 font-bold'],
+                      failed_start: [tx('Failed start'), 'text-amber-300'],
+                      power_loss: [tx('Power cut'), 'text-red-400 font-bold'],
+                      power_dip: [tx('Voltage dip'), 'text-amber-300'],
+                      trunk: [tx('Trunk opened'), 'text-amber-300'],
+                      tire_pressure: [tx('Low tyre pressure'), 'text-amber-300'],
+                    };
+                    const alarms = h.events.filter((e) => ['alarm', 'collision', 'power_loss'].includes(e.kind));
+                    return (
+                      <div className="mt-1 pt-1 border-t border-gray-700/50">
+                        <div className="map-popup-row">
+                          {tx('Trips:')}{' '}
+                          <span className="text-white">
+                            {tx('today')} {Math.round(h.today.km)} km · 7 {tx('days')} {Math.round(h.week.km)} km · 30 {tx('days')} {Math.round(h.month.km)} km
+                          </span>
+                          <span className="text-[var(--text-secondary)]"> ({h.month.trips})</span>
+                        </div>
+                        {h.trips.slice(0, 3).map((t) => (
+                          <div key={t.start} className="map-popup-row text-[11px]">
+                            <span className="text-white">{when(t.start)}</span>
+                            <span className="text-[var(--text-secondary)]">
+                              {' · '}{t.km.toFixed(1)} km{t.end ? ` · ${mins(t.end - t.start)}` : ''}{t.max_kmh != null ? ` · max ${Math.round(t.max_kmh)} km/h` : ''}
+                            </span>
+                          </div>
+                        ))}
+                        {alarms.length > 0 && (
+                          <div className="map-popup-row text-red-400 font-bold">
+                            {tx('Alarms in 30 days:')} {alarms.length} · {tx('last')} {when(alarms[0].time)}
+                          </div>
+                        )}
+                        <div className="map-popup-row text-[11px]">
+                          {h.events.slice(0, 4).map((e, i) => {
+                            const [label, cls] = eventLabel[e.kind] ?? [e.kind, ''];
+                            return (
+                              <span key={`${e.time}-${i}`}>
+                                {i > 0 && <span className="text-[var(--text-muted)]"> · </span>}
+                                <span className={cls}>{label}</span>{' '}
+                                <span className="text-[var(--text-muted)]">{when(e.time)}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="map-popup-row">
                     <a href={`https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`} target="_blank"
                       rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300 underline">{tx('Navigate to the car')}</a>

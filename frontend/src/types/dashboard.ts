@@ -562,6 +562,46 @@ export interface PandoraVehicle {
   updated: number | null;
   age_s: number | null;
   source: string;
+  doors_open?: string[];
+  trunk_open?: boolean;
+  hood_open?: boolean;
+  handbrake?: boolean;
+  autostart?: boolean;
+  service_mode?: boolean;
+  tire_pressure?: Record<string, number> | null;
+  km_to_service?: number | null;
+  days_to_service?: number | null;
+}
+
+/** `/api/app/cars/{id}/history`: trips and events from Pandora's feed, newest first. */
+export interface CarTrip {
+  start: number;
+  end: number | null;
+  km: number;
+  max_kmh: number | null;
+  from: [number, number] | null;
+  to: [number, number] | null;
+  alarm: boolean;
+}
+
+export interface CarEvent {
+  time: number;
+  kind: string;
+  at: [number, number] | null;
+}
+
+export interface CarTotals {
+  trips: number;
+  km: number;
+  drive_s: number;
+}
+
+export interface CarHistory {
+  trips: CarTrip[];
+  events: CarEvent[];
+  today: CarTotals;
+  week: CarTotals;
+  month: CarTotals;
 }
 
 // ─── FAMILY (OwnTracks) ─────────────────────────────────────────────────
