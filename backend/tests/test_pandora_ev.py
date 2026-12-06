@@ -117,3 +117,41 @@ def test_dedupe_sites_keeps_first_of_a_doubled_site():
     b = {"id": "tt-b", "lat": 48.321719, "lng": 18.035457}
     c = {"id": "tt-c", "lat": 48.323013, "lng": 18.037134}
     assert [s["id"] for s in ev_availability.dedupe_sites([a, b, c])] == ["tt-a", "tt-c"]
+
+
+def test_parse_vehicles_reads_doors_trunk_and_handbrake():
+    devices = {7: {"id": 7, "name": "Car"}}
+    bits = 1 | (1 << 21) | (1 << 25) | (1 << 27)
+    updates = {"stats": {"7": {"x": 48.1, "y": 17.1, "bit_state_1": bits, "can": {"CAN_TMPS_forvard_left": 2.4}}}}
+    [car] = parse_vehicles(devices, updates, now=0)
+    assert car["doors_open"] == ["driver"]
+    assert car["trunk_open"] and car["handbrake"] and not car["hood_open"]
+    assert car["tire_pressure"] == {"front_left": 2.4}
+    assert car["km_to_service"] is None
+
+
+def test_parse_history_shifts_unit_clock_and_sums_trips():
+    from services.fetchers.pandora import parse_history
+
+    now = 1_000_000
+    feed = [
+        {"type": 2, "obj": {"start": now - 3600 + 7200, "end": now - 1800 + 7200, "dtime_rec": now - 3600 + 5,
+                            "len": 12.34, "speed": 88, "start_x": 48302631, "start_y": 18059345,
+                            "end_x": 48309459, "end_y": 18104179, "alarm": 0}},
+        {"type": 2, "obj": {"start": now - 10 * 86400, "end": now - 10 * 86400 + 600, "len": 5}},
+        {"type": 0, "obj": {"time": now - 60 + 7200, "dtime_rec": now - 55, "eventid1": 3, "x": 48.3, "y": 18.0}},
+        {"type": 0, "obj": {"time": now - 30, "eventid1": 999}},
+    ]
+    h = parse_history(feed, now)
+    assert h["trips"][0]["start"] == now - 3600
+    assert h["trips"][0]["from"] == [48.302631, 18.059345]
+    assert h["today"] == {"trips": 1, "km": 12.3, "drive_s": 1800}
+    assert h["month"]["trips"] == 2
+    assert h["events"] == [{"time": now - 60, "kind": "alarm", "at": [48.3, 18.0]}]
+
+
+def test_parse_history_drops_repeated_entries():
+    from services.fetchers.pandora import parse_history
+
+    trip = {"type": 2, "obj": {"id": 5, "start": 100, "end": 400, "len": 3}}
+    assert len(parse_history([trip, trip], now=500)["trips"]) == 1

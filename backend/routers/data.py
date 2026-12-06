@@ -1322,6 +1322,21 @@ async def app_cars(request: Request):  # noqa: ARG001
     return {"cars": cars}
 
 
+@router.get("/api/app/cars/{car_id}/history")
+@limiter.limit("30/minute")
+async def app_car_history(request: Request, car_id: str, days: int = Query(30, ge=1, le=90)):  # noqa: ARG001
+    """The car's trips and events (locking, alarms, trunk) from Pandora's event feed."""
+    from services.fetchers.pandora import history
+
+    try:
+        result = await asyncio.to_thread(history, car_id, days)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail="Pandora is not answering") from e
+    if result is None:
+        raise HTTPException(status_code=404, detail="No such car")
+    return result
+
+
 @router.get("/api/app/family")
 @limiter.limit("60/minute")
 async def app_family(request: Request):  # noqa: ARG001

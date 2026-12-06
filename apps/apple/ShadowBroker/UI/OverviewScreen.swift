@@ -7,6 +7,7 @@ struct OverviewScreen: View {
     @State private var severity = "all"
     @State private var kind = "all"
     @State private var selected: MapItem?
+    @State private var selectedCar: Car?
     @State private var news: [NewsItem] = []
     @State private var brief: Brief?
     @State private var reloadToken = 0
@@ -48,10 +49,7 @@ struct OverviewScreen: View {
                     if settings.shows("car"), !model.cars.isEmpty {
                         SectionHeader(title: "Moje auto")
                         ForEach(model.cars) { car in
-                            Button {
-                                model.tab = .map
-                                model.send(.focus(car.lat, car.lng))
-                            } label: { CarCard(car: car, from: LocationProvider.shared.coordinate) }
+                            Button { selectedCar = car } label: { CarCard(car: car, from: LocationProvider.shared.coordinate) }
                             .buttonStyle(.plain)
                         }
                     }
@@ -133,6 +131,12 @@ struct OverviewScreen: View {
             .task { await loadNews() }
             .sheet(item: $selected) { item in
                 DetailSheet(item: item).presentationDetents([.fraction(0.45), .large]).presentationBackground(Theme.background)
+            }
+            .sheet(item: $selectedCar) { car in
+                CarSheet(car: car).presentationDetents([.large]).presentationBackground(Theme.background)
+                    #if os(macOS)
+                    .frame(minWidth: 460, minHeight: 640)
+                    #endif
             }
         }
     }

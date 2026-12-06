@@ -93,6 +93,10 @@ struct APIClient {
         return r.cars
     }
 
+    func carHistory(id: String, days: Int = 30) async throws -> CarHistory {
+        try await get("api/app/cars/\(id)/history", [URLQueryItem(name: "days", value: String(days))])
+    }
+
     func family() async throws -> FamilyResponse {
         try await get("api/app/family", [])
     }

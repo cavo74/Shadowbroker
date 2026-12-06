@@ -31,6 +31,19 @@ _TIMEOUT = 20
 
 # bit_state_1 flags (pandora_cas.enums.BitStatus)
 _LOCKED, _ALARM, _ENGINE, _IGNITION = 1 << 0, 1 << 1, 1 << 2, 1 << 3
+_AUTOSTART = 1 << 4
+_DOORS = (("driver", 1 << 21), ("passenger", 1 << 22), ("back_left", 1 << 23), ("back_right", 1 << 24))
+_TRUNK, _HOOD, _HANDBRAKE = 1 << 25, 1 << 26, 1 << 27
+_SERVICE_MODE = 1 << 34
+
+# Primary event ids of the event feed (pandora_cas.enums.PrimaryEventID) worth showing.
+_EVENTS = {
+    1: "locked", 2: "unlocked", 3: "alarm", 4: "engine_start", 5: "engine_stop", 9: "refuel",
+    10: "collision", 13: "failed_start", 16: "power_loss", 17: "trunk", 19: "power_dip",
+    34: "alarm", 179: "tire_pressure",
+}
+_HISTORY_TTL_S = 300
+_history: dict[str, tuple[float, dict[str, Any]]] = {}
 
 _lock = threading.Lock()
 _state: dict[str, Any] = {"token": None, "devices": {}, "devices_at": 0.0, "warned": False}
@@ -123,6 +136,7 @@ def parse_vehicles(devices: dict[int, dict[str, Any]], updates: dict[str, Any], 
         # dtime is the unit's local clock; dtime_rec and time.online are UTC epochs.
         updated = _num(st.get("dtime_rec")) or _num(t.get("online"))
         soc = _num(st.get("SOC"))
+        tires = {k: _num(st.get(f"CAN_TMPS_{k}")) for k in ("forvard_left", "forvard_right", "back_left", "back_right")}
         out.append({
             "id": f"pandora-{dev_id}",
             "name": dev.get("name") or dev.get("model") or "Auto",
@@ -148,6 +162,20 @@ def parse_vehicles(devices: dict[int, dict[str, Any]], updates: dict[str, Any], 
             "charging": bool(st.get("charging_slow") or st.get("charging_fast")),
             "plugged_in": bool(st.get("charging_connect")),
             "mileage_km": _num(st.get("mileage_CAN")) or _num(st.get("mileage")),
+            "doors_open": [name for name, bit in _DOORS if bits & bit],
+            "trunk_open": bool(bits & _TRUNK),
+            "hood_open": bool(bits & _HOOD),
+            "handbrake": bool(bits & _HANDBRAKE),
+            "autostart": bool(bits & _AUTOSTART),
+            "service_mode": bool(bits & _SERVICE_MODE),
+            "engine_rpm": _num(st.get("engine_rpm")) or None,
+            "battery_temp": _num(st.get("battery_temperature")) or None,
+            "battery_soh": _num(st.get("SOH")) or None,
+            # CAN values that read 0 when the car does not report them
+            "tire_pressure": {k.replace("forvard", "front"): v for k, v in tires.items() if v} or None,
+            "km_to_service": _num(st.get("CAN_mileage_to_maintenance")) or None,
+            "days_to_service": _num(st.get("CAN_days_to_maintenance")) or None,
+            "consumption": _num(st.get("CAN_consumption")) or None,
             "gsm_level": _num(st.get("gsm_level")),
             "online": bool(st.get("online")),
             "updated": int(updated) if updated else None,
@@ -186,3 +214,94 @@ def fetch_pandora() -> None:
         logger.warning("Pandora: update failed: %s", type(e).__name__ if "access_token" in str(e) else e)
     finally:
         _lock.release()
+
+
+def _utc(local: Any, received: Any) -> int | None:
+    """Event feed times are on the unit's own clock; shift them by its whole-quarter-hour
+    offset from the server's receive time, which is UTC."""
+    t, rec = _num(local), _num(received)
+    if t is None:
+        return None
+    if rec is None:
+        return int(t)
+    return int(t - round((t - rec) / 900) * 900)
+
+
+def _point(x: Any, y: Any) -> list[float] | None:
+    lat, lng = _num(x), _num(y)
+    if lat is None or lng is None or (lat == 0 and lng == 0):
+        return None
+    if abs(lat) > 90 or abs(lng) > 180:  # trips carry micro-degrees
+        lat, lng = lat / 1e6, lng / 1e6
+    return [round(lat, 6), round(lng, 6)]
+
+
+def parse_history(feed: list[dict[str, Any]], now: float) -> dict[str, Any]:
+    """Trips and notable events from the unit's event feed, newest first, with totals."""
+    trips, events, seen = [], [], set()
+    for entry in feed or []:
+        obj = entry.get("obj") or {}
+        # the feed repeats some entries; each carries its own id
+        key = (entry.get("type"), obj.get("id"))
+        if obj.get("id") is not None and key in seen:
+            continue
+        seen.add(key)
+        rec = obj.get("dtime_rec")
+        if entry.get("type") == 2:
+            start = _utc(obj.get("start"), rec)
+            if start is None:
+                continue
+            # the trip is recorded when it starts: shift its end by the same offset
+            end = _num(obj.get("end"))
+            end = int(end - (_num(obj.get("start")) - start)) if end is not None else None
+            trips.append({
+                "start": start,
+                "end": end,
+                "km": round(_num(obj.get("len")) or 0, 1),
+                "max_kmh": _num(obj.get("speed")),
+                "from": _point(obj.get("start_x"), obj.get("start_y")),
+                "to": _point(obj.get("end_x"), obj.get("end_y")),
+                "alarm": bool(obj.get("alarm")),
+            })
+        elif entry.get("type") == 0:
+            kind = _EVENTS.get(int(_num(obj.get("eventid1")) or 0))
+            at = _utc(obj.get("time") or entry.get("time"), rec)
+            if not kind or at is None:
+                continue
+            events.append({"time": at, "kind": kind, "at": _point(obj.get("x"), obj.get("y"))})
+    trips.sort(key=lambda t: -t["start"])
+    events.sort(key=lambda e: -e["time"])
+
+    def totals(days: int) -> dict[str, Any]:
+        since = now - days * 86400
+        recent = [t for t in trips if t["start"] >= since]
+        return {
+            "trips": len(recent),
+            "km": round(sum(t["km"] for t in recent), 1),
+            "drive_s": sum(max(0, (t["end"] or t["start"]) - t["start"]) for t in recent),
+        }
+
+    return {"trips": trips, "events": events, "today": totals(1), "week": totals(7), "month": totals(30)}
+
+
+def history(car_id: str, days: int = 30) -> dict[str, Any] | None:
+    """The car's trips and events over the last days, cached for five minutes.
+    None when the car is not one of the owner's."""
+    if not configured() or not car_id.startswith("pandora-"):
+        return None
+    try:
+        dev_id = int(car_id.removeprefix("pandora-"))
+    except ValueError:
+        return None
+    if dev_id not in _state["devices"]:
+        return None
+    key = f"{dev_id}:{days}"
+    cached = _history.get(key)
+    now = time.time()
+    if cached and now - cached[0] < _HISTORY_TTL_S:
+        return cached[1]
+    with _lock:
+        body = _get("/api/lenta", {"id": dev_id, "from": int(now - days * 86400), "to": int(now)})
+    result = parse_history((body or {}).get("lenta") or [], now)
+    _history[key] = (now, result)
+    return result

@@ -249,6 +249,47 @@ struct Car: Decodable, Identifiable, Hashable {
     let online: Bool?
     let updated: Int?
     let ageS: Int?
+    let doorsOpen: [String]?
+    let trunkOpen: Bool?
+    let hoodOpen: Bool?
+    let handbrake: Bool?
+    let autostart: Bool?
+    let serviceMode: Bool?
+    let engineRpm: Double?
+    let batteryTemp: Double?
+    let batterySoh: Double?
+    let tirePressure: [String: Double]?
+    let kmToService: Double?
+    let daysToService: Double?
+    let consumption: Double?
+}
+
+/// `/api/app/cars/{id}/history`: trips and events from Pandora's event feed, newest first.
+struct CarHistory: Decodable {
+    struct Trip: Decodable, Hashable {
+        let start: Int
+        let end: Int?
+        let km: Double
+        let maxKmh: Double?
+        let from: [Double]?
+        let to: [Double]?
+        let alarm: Bool?
+    }
+    struct Event: Decodable, Hashable {
+        let time: Int
+        let kind: String
+        let at: [Double]?
+    }
+    struct Totals: Decodable, Hashable {
+        let trips: Int
+        let km: Double
+        let driveS: Int
+    }
+    let trips: [Trip]
+    let events: [Event]
+    let today: Totals
+    let week: Totals
+    let month: Totals
 }
 
 

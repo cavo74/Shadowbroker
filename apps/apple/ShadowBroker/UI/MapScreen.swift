@@ -381,7 +381,7 @@ private struct Sheets: ViewModifier {
                     .presentationBackground(Theme.background)
             }
             .sheet(item: $selectedCar) { car in
-                CarSheet(car: car).presentationDetents([.fraction(0.55), .large]).presentationBackground(Theme.background)
+                CarSheet(car: car).presentationDetents([.fraction(0.6), .large]).presentationBackground(Theme.background)
             }
             .sheet(item: $selectedMember) { m in
                 FamilySheet(member: m).presentationDetents([.fraction(0.55), .large]).presentationBackground(Theme.background)
