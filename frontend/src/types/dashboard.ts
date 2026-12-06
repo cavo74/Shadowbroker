@@ -498,6 +498,288 @@ export interface Volcano {
   lng: number;
 }
 
+// ─── SLOVAKIA ROADS (SSC + OSM) ─────────────────────────────────────────
+
+export interface SkRoadItem {
+  id: string;
+  kind: 'situation' | 'condition' | 'weather' | 'speed_camera' | 'police' | string;
+  subtype?: string;
+  lat: number;
+  lng: number;
+  title: string;
+  description?: string;
+  severity: 'critical' | 'warning' | 'caution' | 'info' | 'ok' | string;
+  planned?: boolean;
+  temperature_c?: number;
+  source: string;
+}
+
+// ─── MESHCORE NODES ─────────────────────────────────────────────────────
+
+export interface MeshCoreNode {
+  id: string;
+  public_key: string;
+  name: string;
+  node_type: 'companion' | 'repeater' | 'room' | 'sensor' | string;
+  lat: number;
+  lng: number;
+  last_advert?: string | null;
+  freq_mhz?: number | null;
+  sf?: number | null;
+  bw_khz?: number | null;
+  cr?: number | null;
+  source: string;
+}
+
+// ─── BRATISLAVA REGION TRANSIT ──────────────────────────────────────────
+
+export interface PandoraVehicle {
+  id: string;
+  name: string;
+  model: string;
+  lat: number;
+  lng: number;
+  speed_kmh: number | null;
+  heading: number | null;
+  moving: boolean;
+  locked: boolean;
+  alarm: boolean;
+  engine_running: boolean;
+  ignition: boolean;
+  engine_temp: number | null;
+  cabin_temp: number | null;
+  outside_temp: number | null;
+  voltage: number | null;
+  fuel_pct: number | null;
+  battery_soc?: number | null;
+  ev_range_km?: number | null;
+  range_km?: number | null;
+  charging?: boolean;
+  plugged_in?: boolean;
+  mileage_km: number | null;
+  gsm_level: number | null;
+  online: boolean;
+  updated: number | null;
+  age_s: number | null;
+  source: string;
+}
+
+// ─── FAMILY (OwnTracks) ─────────────────────────────────────────────────
+
+export interface FamilyMember {
+  id: string;
+  user: string;
+  name: string;
+  tid: string;
+  color: string;
+  lat: number;
+  lng: number;
+  acc_m: number | null;
+  speed_kmh: number | null;
+  heading: number | null;
+  battery: number | null;
+  charging: boolean;
+  zone: string | null;
+  left_zone: string | null;
+  since: number | null;
+  updated: number;
+  updated_local: string;
+  age_s: number;
+  near_stop?: string;
+  near_stop_m?: number;
+  near_place?: string;
+}
+
+export interface TransitVehicle {
+  id: string;
+  line: string;
+  kind: 'bus' | 'tram' | 'trolleybus' | string;
+  headsign: string;
+  operator: string;
+  lat: number;
+  lng: number;
+  heading: number | null;
+  status: string;
+  source: string;
+  category?: 'mhd' | 'regional';
+}
+
+// ─── RAIL STATIONS ──────────────────────────────────────────────────────
+
+export interface RailDeparture {
+  time: string;
+  train: string;
+  to: string;
+}
+
+export interface SkWeatherWarning {
+  event: string;
+  level: number;
+  color: string;
+  type: string;
+  onset: string | null;
+  expires: string | null;
+  description: string;
+  instruction: string;
+}
+
+export interface SkWeatherDistrict {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  temp?: number | null;
+  feels_like?: number | null;
+  precip_mm?: number | null;
+  weather_code?: number | null;
+  summary?: string;
+  wind_kmh?: number | null;
+  gusts_kmh?: number | null;
+  snow_cm?: number | null;
+  observed?: string | null;
+  warnings: SkWeatherWarning[];
+  max_level: number;
+  source: string;
+}
+
+/** Fire station, hospital, pharmacy or embassy in Slovakia (OpenStreetMap). */
+export interface PublicService {
+  id: string;
+  kind: 'fire' | 'hospital' | 'pharmacy' | 'embassy';
+  /** fire: professional | volunteer | industrial | other; embassy: embassy | consulate | ... */
+  subtype: string;
+  name: string;
+  operator: string;
+  lat: number;
+  lng: number;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  opening_hours: string;
+  emergency?: boolean | null;
+  beds?: number | null;
+  speciality?: string;
+  brand?: string;
+  country?: string;
+  /** embassy: ISO code of the country it is in (SK, or abroad for Slovak missions) */
+  host?: string;
+  source: string;
+}
+
+export interface RadiationStation {
+  id: string;
+  network: 'SHMÚ' | 'BfS ODL' | 'Safecast' | string;
+  name: string;
+  country: string;
+  lat: number;
+  lng: number;
+  /** gamma dose rate in µSv/h */
+  usv_h: number;
+  level: 'normal' | 'elevated' | 'high' | 'very_high' | 'unknown';
+  usual_usv_h: number | null;
+  ratio: number | null;
+  anomaly: boolean;
+  alarm: boolean;
+  measured_at: string | null;
+  sensor: string;
+  url: string;
+}
+
+export interface EnergyStation {
+  id: string;
+  kind: 'fuel' | 'ev';
+  name: string;
+  brand: string;
+  lat: number;
+  lng: number;
+  fuels: string[];
+  fuels_listed: boolean;
+  sockets: Record<string, number>;
+  max_kw: number | null;
+  capacity?: number | null;
+  fee?: boolean | null;
+  customers_only?: boolean;
+  opening_hours: string;
+  shop?: boolean;
+  address: string;
+  source: string;
+}
+
+export interface ParcelLocker {
+  id: string;
+  kind: 'parcel_locker';
+  /** packeta | sps | gls | alza | posta | dpd | other */
+  carrier: string;
+  /** Network name shown to people (e.g. "Packeta Z-BOX"); for "other" the OSM brand */
+  network: string;
+  name: string;
+  lat: number;
+  lng: number;
+  address: string;
+  opening_hours: string;
+  /** false when the carrier marks the box out of service (SPS) */
+  active: boolean;
+  /** carrier's state note, e.g. Packeta "temporarily not accepting parcels" */
+  note?: string;
+  source: string;
+}
+
+export interface RoadStop {
+  id: string;
+  kind: 'rest_area' | 'services' | 'toilets' | 'truck_parking' | 'emergency_bay';
+  name: string;
+  /** false when the name is the generic default (e.g. "WC") */
+  named: boolean;
+  lat: number;
+  lng: number;
+  operator: string;
+  opening_hours: string;
+  fee: boolean | null;
+  /** fee value when OSM gives an amount, e.g. "0.3€" */
+  fee_text: string;
+  customers_only: boolean;
+  wheelchair: boolean | null;
+  changing_table: boolean | null;
+  /** rest areas: whether OSM marks toilets there */
+  toilets: boolean | null;
+  capacity: number | null;
+  source: string;
+}
+
+export interface RailStation {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  trains_today: number;
+  next_departures: RailDeparture[];
+  source: string;
+}
+
+// ─── AIRFIELDS ──────────────────────────────────────────────────────────
+
+export interface Airfield {
+  id: string;
+  ident: string;
+  icao: string;
+  iata: string;
+  name: string;
+  size: 'large' | 'medium' | 'small' | string;
+  municipality: string;
+  country: string;
+  lat: number;
+  lng: number;
+  elevation_m?: number | null;
+  scheduled_service?: boolean;
+  runway_length_m?: number | null;
+  runway_surface?: string;
+  runway_lighted?: boolean;
+  runway_count?: number;
+  wikipedia?: string;
+  source: string;
+}
+
 // ─── UAP SIGHTINGS ─────────────────────────────────────────────────────
 
 export interface UAPSighting {
@@ -742,6 +1024,7 @@ export interface SpaceWeather {
 export interface Weather {
   time: number;
   host: string;
+  path?: string;
 }
 
 // ─── AIRPORTS ───────────────────────────────────────────────────────────────
@@ -905,6 +1188,22 @@ export interface DashboardData {
   air_quality?: AirQualityStation[];
   volcanoes?: Volcano[];
   fishing_activity?: FishingEvent[];
+  sk_roads?: SkRoadItem[];
+  meshcore_nodes?: MeshCoreNode[];
+  airfields?: Airfield[];
+  rail_stations?: RailStation[];
+  energy_stations?: EnergyStation[];
+  parcel_lockers?: ParcelLocker[];
+  road_stops?: RoadStop[];
+  fire_stations?: PublicService[];
+  hospitals?: PublicService[];
+  pharmacies?: PublicService[];
+  embassies?: PublicService[];
+  sk_weather?: SkWeatherDistrict[];
+  radiation?: RadiationStation[];
+  ba_transit?: TransitVehicle[];
+  pandora_vehicles?: PandoraVehicle[];
+  family_members?: FamilyMember[];
 
   // Cross-layer correlations
   correlations?: CorrelationAlert[];
@@ -1291,6 +1590,25 @@ export interface ActiveLayers {
   air_quality: boolean;
   volcanoes: boolean;
   fishing_activity: boolean;
+  sk_roads: boolean;
+  meshcore: boolean;
+  airfields: boolean;
+  rail_stations: boolean;
+  energy_stations: boolean;
+  parcel_lockers: boolean;
+  road_stops: boolean;
+  fire_stations: boolean;
+  hospitals: boolean;
+  pharmacies: boolean;
+  embassies: boolean;
+  sk_weather: boolean;
+  radiation: boolean;
+  weather_radar: boolean;
+  ba_transit: boolean;
+  sk_buses: boolean;
+  bus_stops: boolean;
+  pandora: boolean;
+  family: boolean;
   sentinel_hub: boolean;
   trains: boolean;
   shodan_overlay: boolean;
@@ -1344,7 +1662,7 @@ export interface MaplibreViewerProps {
   onRightClick: (coords: { lat: number; lng: number }) => void;
   regionDossier: RegionDossier | null;
   regionDossierLoading: boolean;
-  onViewStateChange?: (vs: { zoom: number; latitude: number }) => void;
+  onViewStateChange?: (vs: { zoom: number; latitude: number; longitude?: number }) => void;
   measureMode: boolean;
   onMeasureClick: (coords: { lat: number; lng: number }) => void;
   measurePoints: MeasurePoint[];

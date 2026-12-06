@@ -322,6 +322,7 @@ from services.mesh.mesh_router import (
 
 from limiter import limiter
 from auth import (
+    require_layer_control,
     _allow_insecure_admin,
     _anonymous_mode_state,
     _check_scoped_auth,
@@ -3994,7 +3995,7 @@ class LayerUpdate(BaseModel):
     layers: dict[str, bool]
 
 
-@app.post("/api/layers", dependencies=[Depends(require_local_operator)])
+@app.post("/api/layers", dependencies=[Depends(require_layer_control)])
 @limiter.limit("30/minute")
 async def update_layers(update: LayerUpdate, request: Request):
     """Receive frontend layer toggle state. Starts/stops streams accordingly."""

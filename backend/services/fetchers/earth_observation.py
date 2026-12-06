@@ -260,10 +260,12 @@ def fetch_weather():
         if response.status_code == 200:
             data = response.json()
             if "radar" in data and "past" in data["radar"]:
-                latest_time = data["radar"]["past"][-1]["time"]
+                latest = data["radar"]["past"][-1]
                 with _data_lock:
                     latest_data["weather"] = {
-                        "time": latest_time,
+                        "time": latest["time"],
+                        # v2 tiles live under {host}{path}/256/{z}/{x}/{y}/{color}/{options}.png
+                        "path": latest.get("path", ""),
                         "host": data.get("host", "https://tilecache.rainviewer.com"),
                     }
                 _mark_fresh("weather")

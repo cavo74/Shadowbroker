@@ -253,7 +253,7 @@ export default function VoiceMicButton() {
           >
             {state.providerResolved === 'local_text' || state.providerResolved === 'anthropic_text'
               ? 'TXT'
-              : 'NO AI'}
+              : t('ui.voice.noAi')}
           </span>
         )}
       </button>
