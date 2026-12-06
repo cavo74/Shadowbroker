@@ -1,42 +1,6 @@
 import MapKit
 import SwiftUI
 
-/// One tap layer switches over the map, with how many of each are in view.
-struct LayerBar: View {
-    @ObservedObject var settings: LayerSettings
-    let counts: [String: Int]
-
-    private var kinds: [LayerSettings.Kind] {
-        LayerSettings.alertKinds + LayerSettings.vehicleKinds + LayerSettings.placeKinds
-    }
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(kinds) { kind in
-                    let on = settings.shows(kind.id)
-                    let n = counts[kind.id] ?? 0
-                    Button { settings.binding(kind.id).wrappedValue.toggle() } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: kind.symbol).font(.system(size: 10, weight: .bold))
-                            Text(kind.title.uppercased()).font(Theme.mono(10, .semibold))
-                            if n > 0 { Text("\(n)").font(Theme.mono(10, .bold)).opacity(0.75) }
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(on ? Color.black : Color.white.opacity(0.75))
-                        .background(on ? Theme.cyan : Color.black.opacity(0.7))
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(on ? Theme.cyan : Theme.border, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-    }
-}
-
 /// Finds a town, address or place with Apple's search and returns its region.
 @MainActor
 final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {

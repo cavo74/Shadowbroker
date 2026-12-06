@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// Layers, radius, pin grouping, the account and the data sources.
+/// Layers, radius, notifications, the account and the data sources.
 struct SettingsSheet: View {
     @ObservedObject private var settings = LayerSettings.shared
     @EnvironmentObject private var model: AppModel
@@ -17,17 +17,28 @@ struct SettingsSheet: View {
     #endif
     @State private var muted = Watch.muted
     @ObservedObject private var push = PushManager.shared
+    /// Shown as the Settings tab rather than a sheet: no Done button.
+    var inTab = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    SectionHeader(title: "upozornenia")
-                    kinds(LayerSettings.alertKinds)
-                    SectionHeader(title: "v pohybe")
-                    kinds(LayerSettings.vehicleKinds)
-                    SectionHeader(title: "miesta")
-                    kinds(LayerSettings.placeKinds)
+                    NavigationLink {
+                        ScrollView { LayersPanel(query: .constant("")).padding(18) }
+                            .background(Theme.background)
+                            .navigationTitle("Vrstvy")
+                    } label: {
+                        HStack {
+                            Label("Vrstvy na mape", systemImage: "square.3.layers.3d").font(Theme.mono(13))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Theme.dim)
+                        }
+                        .foregroundStyle(.white)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .panel()
 
                     SectionHeader(title: "okruh", trailing: "\(Int(settings.radiusKm)) km")
                     HStack(spacing: 6) {
@@ -35,11 +46,6 @@ struct SettingsSheet: View {
                             Chip(title: "\(Int(r)) km", selected: settings.radiusKm == r) { settings.radiusKm = r }
                         }
                     }
-                    Toggle(isOn: $settings.clusters) {
-                        Text("Zoskupovať blízke body").font(Theme.mono(13))
-                    }
-                    .tint(Theme.cyan)
-                    .panel()
 
                     SectionHeader(title: "notifikácie")
                     VStack(alignment: .leading, spacing: 6) {
@@ -135,8 +141,10 @@ struct SettingsSheet: View {
             .background(Theme.background)
             .navigationTitle("Nastavenia")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Hotovo") { dismiss() }
+                if !inTab {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Hotovo") { dismiss() }
+                    }
                 }
             }
         }
@@ -145,18 +153,5 @@ struct SettingsSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 620)
         #endif
-    }
-
-    private func kinds(_ list: [LayerSettings.Kind]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(list) { k in
-                Toggle(isOn: settings.binding(k.id)) {
-                    Label(k.title, systemImage: k.symbol).font(Theme.mono(13))
-                }
-                .tint(Theme.cyan)
-                .padding(.vertical, 6)
-            }
-        }
-        .panel()
     }
 }

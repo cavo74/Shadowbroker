@@ -15,6 +15,7 @@ struct ShadowBrokerApp: App {
                 .environmentObject(session)
                 .preferredColorScheme(.dark)
                 .tint(Theme.cyan)
+                .environment(\.locale, Locale(identifier: "sk_SK"))
         }
         .commands { AppCommands(model: model) }
         #if os(macOS)
@@ -44,21 +45,30 @@ struct RootView: View {
     }
 
     var body: some View {
-        TabView(selection: $model.tab) {
-            MapScreen().tabItem { Label("Mapa", systemImage: "map") }.tag(AppTab.map)
-            OverviewScreen().tabItem { Label("Prehľad", systemImage: "list.bullet.rectangle") }.tag(AppTab.overview)
-            RouteScreen().tabItem { Label("Trasa", systemImage: "car") }.tag(AppTab.route)
-            TransitScreen().tabItem { Label("MHD", systemImage: "bus") }.tag(AppTab.transit)
-            if showsDashboard {
-                DashboardScreen().tabItem { Label("Dashboard", systemImage: "globe") }.tag(AppTab.dashboard)
-            }
-        }
+        content
         .task {
             await session.syncCookies()
             Notifier.scheduleBackgroundRefresh()
         }
         .sheet(isPresented: $session.showLogin) { LoginView() }
         .onOpenURL { open($0) }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if os(macOS)
+        MacRootView()
+        #else
+        TabView(selection: $model.tab) {
+            MapScreen().tabItem { Label("Mapa", systemImage: "map") }.tag(AppTab.map)
+            OverviewScreen().tabItem { Label("Prehľad", systemImage: "chart.bar") }.tag(AppTab.overview)
+            RouteScreen().tabItem { Label("Trasa", systemImage: "car") }.tag(AppTab.route)
+            TransitScreen().tabItem { Label("MHD", systemImage: "bus") }.tag(AppTab.transit)
+            SettingsSheet(inTab: true).tabItem { Label("Nastavenia", systemImage: "gearshape") }.tag(AppTab.settings)
+            if showsDashboard {
+                DashboardScreen().tabItem { Label("Dashboard", systemImage: "globe") }.tag(AppTab.dashboard)
+            }
+        }
+        #endif
     }
 
     /// Links from the widgets: shadowbroker://map?lat=…&lon=… or shadowbroker://overview.

@@ -1,7 +1,7 @@
 import Combine
 import SwiftUI
 
-enum AppTab: Hashable { case map, overview, route, transit, dashboard }
+enum AppTab: Hashable { case map, overview, route, transit, settings, dashboard }
 
 enum MapCommand: Equatable { case search, refresh, zoomIn, zoomOut, locate, settings, focus(Double, Double) }
 

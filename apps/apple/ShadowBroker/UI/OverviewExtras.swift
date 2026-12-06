@@ -16,18 +16,18 @@ struct RadiationRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            GlowPin(symbol: "atom", color: color).scaleEffect(0.85)
+            IconTile(symbol: "atom", color: color)
             VStack(alignment: .leading, spacing: 3) {
-                Text(station.network.uppercased()).font(Theme.mono(9, .semibold)).foregroundStyle(Theme.dim)
-                Text(station.name).font(Theme.mono(13, .bold)).foregroundStyle(.white).lineLimit(1)
+                Text(station.network).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
+                Text(station.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                 if let usual = station.usualUsvH {
-                    Text(String(format: "bežne %.3f µSv/h", usual)).font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                    Text(String(format: "bežne %.3f µSv/h", usual)).font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(String(format: "%.3f", station.usvH)).font(Theme.mono(15, .bold)).foregroundStyle(color)
-                Text("µSv/h · \(station.distanceKm.kmText)").font(Theme.mono(9)).foregroundStyle(Theme.dim)
+                Text(String(format: "%.3f", station.usvH)).font(.system(size: 18, weight: .bold)).foregroundStyle(color)
+                Text("µSv/h · \(station.distanceKm.kmText)").font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
         }
         .panel(stroke: station.anomaly ? Theme.red.opacity(0.7) : Theme.border)
@@ -47,18 +47,8 @@ struct NewsRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text("RIZIKO \(Int(item.riskScore))").font(Theme.mono(9, .bold)).foregroundStyle(color)
-                if item.articles > 1 {
-                    Text("· \(item.articles) článkov").font(Theme.mono(9)).foregroundStyle(Theme.dim)
-                }
-                Spacer()
-                Text(item.source.uppercased()).font(Theme.mono(9)).foregroundStyle(Theme.dim).lineLimit(1)
-            }
-            Text(item.title).font(Theme.mono(13, .bold)).foregroundStyle(.white).multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(stroke: item.riskScore >= 8 ? Theme.red.opacity(0.5) : Theme.border)
+        ListRow(symbol: "newspaper.fill", color: color, category: "Riziko \(Int(item.riskScore))"
+                    + (item.articles > 1 ? " · \(item.articles) článkov" : ""),
+                title: item.title, meta: item.source)
     }
 }

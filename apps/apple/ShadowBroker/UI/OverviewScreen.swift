@@ -26,20 +26,27 @@ struct OverviewScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("SITUAČNÝ PREHĽAD").font(Theme.mono(12, .semibold)).foregroundStyle(Theme.dim)
-                            Text(Date().formatted(date: .abbreviated, time: .shortened)).font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Prehľad").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                            Label {
+                                Text("\(model.placeName ?? "Moja poloha") a okolie · \(Int(settings.radiusKm)) km")
+                                    .foregroundStyle(Theme.dim)
+                            } icon: {
+                                Image(systemName: "mappin.circle").foregroundStyle(Theme.cyan)
+                            }
+                            .font(.system(size: 17))
                         }
                         Spacer()
-                        LiveBadge(updated: model.updated, loading: model.loading)
+                        LiveBadge(updated: model.updated, loading: model.loading).padding(.top, 8)
                     }
                     stats
                     if let weather = model.weather {
-                        SectionHeader(title: "počasie")
+                        SectionHeader(title: "Počasie", subtitle: model.placeName ?? weather.district)
                         WeatherCard(weather: weather)
                     }
-                    if settings.shows("car") {
+                    if settings.shows("car"), !model.cars.isEmpty {
+                        SectionHeader(title: "Moje auto")
                         ForEach(model.cars) { car in
                             Button {
                                 model.tab = .map
@@ -49,7 +56,7 @@ struct OverviewScreen: View {
                         }
                     }
                     if settings.shows("family"), !model.family.isEmpty {
-                        SectionHeader(title: "rodina", trailing: "\(model.family.count)")
+                        SectionHeader(title: "Rodina", trailing: "\(model.family.count)")
                         ForEach(model.family) { m in
                             Button {
                                 model.tab = .map
@@ -66,7 +73,7 @@ struct OverviewScreen: View {
                                         Text("\(e.name) \(e.kind == "enter" ? "→" : "←") \(e.zone)")
                                             .font(Theme.mono(11)).foregroundStyle(.white).lineLimit(1)
                                         Spacer()
-                                        Text(Date(timeIntervalSince1970: e.tst).formatted(.relative(presentation: .named)))
+                                        Text(Date(timeIntervalSince1970: e.tst).formatted(Date.RelativeFormatStyle(presentation: .named, locale: Locale(identifier: "sk_SK"))))
                                             .font(Theme.mono(9)).foregroundStyle(Theme.dim)
                                     }
                                 }
@@ -76,7 +83,6 @@ struct OverviewScreen: View {
                     }
                     if let brief { WorldCard(brief: brief) }
                     SavedPlacesSection(reloadToken: reloadToken)
-                    SectionHeader(title: "filter")
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             Chip(title: "Všetko", selected: severity == "all") { severity = "all" }
@@ -93,7 +99,7 @@ struct OverviewScreen: View {
                             Chip(title: "Zemetrasenia", selected: kind == "earthquake") { kind = "earthquake" }
                         }
                     }
-                    SectionHeader(title: "udalosti", trailing: "\(alerts.count) záznamov")
+                    SectionHeader(title: "Najnovšie udalosti", trailing: "\(alerts.count)")
                     if alerts.isEmpty {
                         Text(model.error ?? "Žiadne upozornenia v okolí.").font(Theme.mono(12)).foregroundStyle(Theme.dim)
                     }
@@ -101,17 +107,17 @@ struct OverviewScreen: View {
                         Button { selected = .alert(a) } label: { AlertRow(alert: a) }.buttonStyle(.plain)
                     }
                     if settings.shows("radiation"), let stations = model.nearby?.radiationStations, !stations.isEmpty {
-                        SectionHeader(title: "radiácia v okolí", trailing: "µSv/h")
+                        SectionHeader(title: "Radiácia v okolí", trailing: "µSv/h")
                         ForEach(stations) { st in RadiationRow(station: st) }
                     }
                     if !news.isEmpty {
-                        SectionHeader(title: "správy", trailing: "\(news.count)")
+                        SectionHeader(title: "Správy", trailing: "\(news.count)")
                         ForEach(news.prefix(12)) { item in
                             Button { if let url = URL(string: item.link) { openURL(url) } } label: { NewsRow(item: item) }
                                 .buttonStyle(.plain)
                         }
                     }
-                    SectionHeader(title: "miesta v okolí", trailing: "\(places.count)")
+                    SectionHeader(title: "Miesta v okolí", trailing: "\(places.count)")
                     ForEach(places) { p in
                         Button { selected = .place(p) } label: { PlaceRow(place: p) }.buttonStyle(.plain)
                     }
@@ -140,10 +146,10 @@ struct OverviewScreen: View {
     private var stats: some View {
         let by = model.nearby?.counts.bySeverity ?? [:]
         return HStack(spacing: 8) {
-            StatTile(symbol: "exclamationmark.triangle.fill", value: (by["critical"] ?? 0) + (by["high"] ?? 0),
-                     label: "Kritické", note: "vysoká priorita", color: Theme.red)
-            StatTile(symbol: "dot.radiowaves.left.and.right", value: model.nearby?.counts.alerts ?? 0,
-                     label: "Aktívne", note: "upozornenia", color: Theme.amber)
+            StatTile(symbol: "exclamationmark.octagon", value: (by["critical"] ?? 0) + (by["high"] ?? 0),
+                     label: "Vážne", note: "vysoká priorita", color: Theme.red)
+            StatTile(symbol: "exclamationmark.triangle", value: model.nearby?.counts.alerts ?? 0,
+                     label: "Udalosti", note: "v okruhu", color: Theme.amber)
             StatTile(symbol: "mappin.and.ellipse", value: model.nearby?.counts.places ?? 0,
                      label: "Miesta", note: "v okolí", color: Theme.cyan)
         }
@@ -158,11 +164,54 @@ struct StatTile: View {
     let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: symbol).foregroundStyle(color).font(.system(size: 13))
-            Text("\(value)").font(Theme.mono(26, .bold)).foregroundStyle(.white)
-            Text(label.uppercased()).font(Theme.mono(10, .bold)).foregroundStyle(color)
-            Text(note).font(Theme.mono(9)).foregroundStyle(Theme.dim)
+        VStack(spacing: 8) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).foregroundStyle(color).font(.system(size: 18, weight: .semibold))
+                Text(label).font(.system(size: 16, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+            }
+            Text("\(value)").font(.system(size: 36, weight: .bold)).foregroundStyle(.white)
+                .minimumScaleFactor(0.6).lineLimit(1)
+            Capsule().fill(color).frame(height: 3)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 10)
+        .background(Theme.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(note)
+    }
+}
+
+/// "pred 14 min" from an ISO time, or nil.
+func relativeTime(_ iso: String?) -> String? {
+    guard let iso else { return nil }
+    let f = ISO8601DateFormatter()
+    let date = f.date(from: iso) ?? { f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: iso) }()
+    return date.map { $0.formatted(Date.RelativeFormatStyle(presentation: .named, locale: Locale(identifier: "sk_SK"))) }
+}
+
+/// A list row: coloured symbol tile, category, title, a dim line and a chevron.
+struct ListRow: View {
+    let symbol: String
+    let color: Color
+    let category: String
+    let title: String
+    let meta: String
+    var trailing: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            IconTile(symbol: symbol, color: color)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(category).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
+                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    .multilineTextAlignment(.leading).lineLimit(3)
+                if !meta.isEmpty { Text(meta).font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(1) }
+            }
+            Spacer(minLength: 4)
+            if let trailing { Text(trailing).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.dim) }
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.dim)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
@@ -174,19 +223,10 @@ struct AlertRow: View {
 
     var body: some View {
         let item = MapItem.alert(alert)
-        VStack(alignment: .leading, spacing: 5) {
-            Text(item.category).font(Theme.mono(10, .semibold)).foregroundStyle(Theme.dim)
-            Text(alert.title).font(Theme.mono(14, .bold)).foregroundStyle(.white).multilineTextAlignment(.leading)
-            HStack(spacing: 8) {
-                Text(alert.source.uppercased()).font(Theme.mono(9)).foregroundStyle(Theme.dim).lineLimit(1)
-                Text(Theme.severityLabel(alert.severity)).font(Theme.mono(9, .bold)).foregroundStyle(Theme.severity(alert.severity))
-                Spacer()
-                Text(alert.distanceKm.kmText).font(Theme.mono(10)).foregroundStyle(Theme.dim)
-                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(Theme.dim)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(stroke: Theme.severity(alert.severity).opacity(alert.severity == "critical" ? 0.6 : 0.15))
+        let color = alert.kind == "news" ? item.color : Theme.severity(alert.severity)
+        ListRow(symbol: item.symbol, color: color, category: item.category, title: alert.title,
+                meta: [relativeTime(alert.time), alert.source.isEmpty ? nil : alert.source].compactMap { $0 }.joined(separator: " · "),
+                trailing: alert.distanceKm.kmText)
     }
 }
 
@@ -195,16 +235,7 @@ struct PlaceRow: View {
 
     var body: some View {
         let item = MapItem.place(place)
-        HStack(spacing: 12) {
-            GlowPin(symbol: item.symbol, color: item.color).scaleEffect(0.85)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.category).font(Theme.mono(9, .semibold)).foregroundStyle(Theme.dim)
-                Text(place.name).font(Theme.mono(13, .bold)).foregroundStyle(.white).lineLimit(2)
-                if !place.address.isEmpty { Text(place.address).font(Theme.mono(10)).foregroundStyle(Theme.dim).lineLimit(1) }
-            }
-            Spacer()
-            Text(place.distanceKm.kmText).font(Theme.mono(11)).foregroundStyle(Theme.cyan)
-        }
-        .panel()
+        ListRow(symbol: item.symbol, color: item.color, category: item.category, title: place.name,
+                meta: place.address, trailing: place.distanceKm.kmText)
     }
 }

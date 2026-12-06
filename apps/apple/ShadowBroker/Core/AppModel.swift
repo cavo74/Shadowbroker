@@ -18,9 +18,22 @@ final class AppModel: ObservableObject {
     @Published var mapData: NearbyResponse?
     private var mapTask: Task<Void, Never>?
     @Published var tab: AppTab = .map
+    /// The pin shown in the Mac inspector.
+    @Published var inspected: MapItem?
     @Published var cars: [Car] = []
 
     @Published var weather: Weather?
+    /// The town around the centre, for the map's "around you" card.
+    @Published var placeName: String?
+    private var namedCenter: CLLocation?
+
+    private func nameCenter() async {
+        let here = CLLocation(latitude: center.latitude, longitude: center.longitude)
+        if let last = namedCenter, last.distance(from: here) < 2000, placeName != nil { return }
+        namedCenter = here
+        let mark = try? await CLGeocoder().reverseGeocodeLocation(here).first
+        if let name = mark?.locality ?? mark?.subAdministrativeArea { placeName = name }
+    }
     /// Occupied areas in Ukraine, refreshed every half hour at most.
     @Published var frontline: [FrontArea] = []
     private var frontlineLoaded: Date?
@@ -59,6 +72,7 @@ final class AppModel: ObservableObject {
     let commands = PassthroughSubject<MapCommand, Never>()
 
     func send(_ command: MapCommand) {
+        if command == .settings { tab = .settings; return }
         if tab != .map, command != .refresh { tab = .map }
         commands.send(command)
         if command == .refresh { Task { await refresh() } }
@@ -75,6 +89,7 @@ final class AppModel: ObservableObject {
                                                        radiusKm: radiusKm ?? LayerSettings.shared.radiusKm)
             updated = Date()
             error = nil
+            Task { await nameCenter() }
             await loadCars()
             Task { await PushManager.shared.sync() }
             if let nearby {

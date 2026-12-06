@@ -46,15 +46,15 @@ enum MapItem: Identifiable, Hashable {
         switch self {
         case .alert(let a):
             switch a.kind {
-            case "road": return "DOPRAVA"
-            case "radiation": return "RADIÁCIA"
-            case "earthquake": return "ZEMETRASENIE"
-            case "news": return "SPRÁVY"
-            case "conflict": return "KONFLIKT"
-            case "weather": return "POČASIE"
-            case "wildfire": return "POŽIAR"
-            case "jamming": return "RUŠENIE GPS"
-            default: return a.kind.uppercased()
+            case "road": return "Doprava"
+            case "radiation": return "Radiácia"
+            case "earthquake": return "Zemetrasenie"
+            case "news": return "Správy"
+            case "conflict": return "Konflikt"
+            case "weather": return "Počasie"
+            case "wildfire": return "Požiar"
+            case "jamming": return "Rušenie GPS"
+            default: return a.kind.capitalized
             }
         case .place(let p): return Self.placeLabel(p.kind)
         case .vehicle(let v): return Self.vehicleLabel(v.kind)
@@ -63,63 +63,51 @@ enum MapItem: Identifiable, Hashable {
 
     static func vehicleLabel(_ kind: String) -> String {
         switch kind {
-        case "military": return "VOJENSKÉ LIETADLO"
-        case "jet": return "SÚKROMNÝ JET"
-        case "aircraft": return "LIETADLO"
-        case "train": return "VLAK"
-        case "ship": return "LOĎ"
-        case "bus": return "AUTOBUS"
-        case "tram": return "ELEKTRIČKA"
-        default: return kind.uppercased()
+        case "military": return "Vojenské lietadlo"
+        case "jet": return "Súkromný jet"
+        case "aircraft": return "Lietadlo"
+        case "train": return "Vlak"
+        case "ship": return "Loď"
+        case "bus": return "Autobus"
+        case "tram": return "Električka"
+        default: return kind.capitalized
         }
     }
 
     static func placeLabel(_ kind: String) -> String {
         switch kind {
-        case "hospital": return "NEMOCNICA"
-        case "pharmacy": return "LEKÁREŇ"
-        case "fire": return "HASIČI"
-        case "embassy": return "VEĽVYSLANECTVO"
-        case "fuel": return "ČERPACIA STANICA"
-        case "charger": return "NABÍJAČKA"
-        case "parcel": return "VÝDAJNÝ BOX"
-        case "rest": return "ODPOČÍVADLO"
+        case "hospital": return "Nemocnica"
+        case "pharmacy": return "Lekáreň"
+        case "fire": return "Hasiči"
+        case "embassy": return "Veľvyslanectvo"
+        case "fuel": return "Čerpacia stanica"
+        case "charger": return "Nabíjačka"
+        case "parcel": return "Výdajný box"
+        case "rest": return "Odpočívadlo"
         case "wc": return "WC"
-        case "truckpark": return "PARKOVISKO PRE KAMIÓNY"
-        case "bay": return "NÚDZOVÝ ZÁLIV"
-        case "speedcam": return "RÝCHLOSTNÝ RADAR"
-        case "police": return "POLÍCIA"
-        case "roadweather": return "CESTNÁ METEOSTANICA"
-        case "base": return "VOJENSKÁ ZÁKLADŇA"
-        case "volcano": return "SOPKA"
-        default: return kind.uppercased()
+        case "truckpark": return "Parkovisko pre kamióny"
+        case "bay": return "Núdzový záliv"
+        case "speedcam": return "Rýchlostný radar"
+        case "police": return "Polícia"
+        case "roadweather": return "Cestná meteostanica"
+        case "base": return "Vojenská základňa"
+        case "volcano": return "Sopka"
+        default: return kind.capitalized
         }
     }
 
-    static func symbol(for item: MapItem) -> String {
-        switch item {
-        case .alert(let a):
-            switch a.kind {
-            case "road": return a.subtype == "closure" ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
-            case "radiation": return "atom"
-            case "earthquake": return "waveform.path.ecg"
-            case "news": return "newspaper.fill"
-            case "conflict": return "exclamationmark.shield.fill"
-            case "weather": return "cloud.bolt.fill"
-            case "wildfire": return "flame.fill"
-            case "jamming": return "location.slash.fill"
-            default: return "exclamationmark.circle.fill"
-            }
-        case .place(let p): return placeSymbol(p.kind)
-        case .vehicle(let v):
-            switch v.kind {
-            case "train": return "tram.fill"
-            case "ship": return "ferry.fill"
-            case "bus": return "bus.fill"
-            case "tram": return "lightrail.fill"
-            default: return "airplane"
-            }
+    /// The layer the item belongs to, as in the layer settings.
+    var kind: String {
+        switch self {
+        case .alert(let a): return a.kind
+        case .place(let p): return p.kind
+        case .vehicle(let v): return v.kind
         }
+    }
+
+    /// The same symbol as the item's layer in the layer settings.
+    static func symbol(for item: MapItem) -> String {
+        LayerSettings.kind(item.kind)?.symbol ?? "exclamationmark.circle.fill"
     }
 
     /// Parcel locker colour per carrier, the same as on the web map.
@@ -135,72 +123,42 @@ enum MapItem: Identifiable, Hashable {
         }
     }
 
-    static func placeSymbol(_ kind: String) -> String {
+    static func placeSymbol(_ kind: String) -> String { LayerSettings.kind(kind)?.symbol ?? "mappin" }
+
+    /// Each layer's colour, shared by its map pins and its row in the layer settings.
+    static func kindColor(_ kind: String) -> Color {
         switch kind {
-        case "hospital": return "cross.case.fill"
-        case "pharmacy": return "pills.fill"
-        case "fire": return "flame.fill"
-        case "embassy": return "flag.fill"
-        case "fuel": return "fuelpump.fill"
-        case "charger": return "bolt.car.fill"
-        case "parcel": return "shippingbox.fill"
-        case "rest": return "cup.and.saucer.fill"
-        case "wc": return "toilet.fill"
-        case "truckpark": return "truck.box.fill"
-        case "bay": return "car.side.fill"
-        case "speedcam": return "camera.fill"
-        case "police": return "shield.fill"
-        case "roadweather": return "thermometer.medium"
-        case "base": return "star.fill"
-        case "volcano": return "mountain.2.fill"
-        default: return "mappin"
+        case "speedcam", "hospital", "volcano", "conflict", "frontline", "military": return Theme.red
+        case "police", "truckpark": return Color(red: 0.35, green: 0.55, blue: 1)
+        case "roadweather": return Color(red: 0.55, green: 0.8, blue: 1)
+        case "road", "fuel", "train", "tram", "weather", "jamming", "parcel": return Theme.amber
+        case "fire", "wildfire", "earthquake", "base", "bay": return Theme.orange
+        case "bus", "jet", "embassy", "news": return Theme.violet
+        case "pharmacy", "ship", "family", "radiation", "rest": return Theme.green
+        default: return Theme.cyan
         }
     }
 
+    /// The layer's colour; a serious alert turns red or orange, and a few places show their state.
     static func color(for item: MapItem) -> Color {
         switch item {
         case .alert(let a):
-            return a.kind == "news" ? (a.severity == "high" ? Theme.red : Theme.violet) : Theme.severity(a.severity)
+            return ["critical", "high"].contains(a.severity) ? Theme.severity(a.severity) : kindColor(a.kind)
         case .place(let p):
             switch p.kind {
-            case "hospital": return p.emergency == true ? Theme.red : Theme.cyan
-            case "pharmacy": return Theme.green
-            case "fire": return Theme.orange
-            case "embassy": return Theme.violet
-            case "fuel": return Theme.amber
-            case "charger": return Theme.cyan
             case "parcel": return p.detail == "mimo prevádzky" ? Theme.dim : Self.parcelColor(p.subtype)
-            case "rest": return Theme.green
-            case "wc": return Theme.cyan
-            case "truckpark": return Color(red: 0.35, green: 0.55, blue: 1)
-            case "bay": return Theme.orange
-            case "speedcam": return Theme.red
-            case "police": return Color(red: 0.35, green: 0.55, blue: 1)
-            case "roadweather":
-                guard let t = p.temperatureC else { return Theme.dim }
-                return t <= 0 ? Color(red: 0.55, green: 0.8, blue: 1) : Theme.dim
-            case "base": return Theme.orange
-            case "volcano": return Theme.red
-            default: return Theme.dim
+            case "roadweather": return (p.temperatureC ?? 1) <= 0 ? kindColor(p.kind) : Theme.dim
+            default: return kindColor(p.kind)
             }
-        case .vehicle(let v):
-            switch v.kind {
-            case "military": return Theme.red
-            case "jet": return Theme.violet
-            case "aircraft": return Theme.cyan
-            case "train": return Theme.amber
-            case "ship": return Theme.green
-            case "bus": return Theme.violet
-            case "tram": return Theme.amber
-            default: return Theme.dim
-            }
+        case .vehicle(let v): return kindColor(v.kind)
         }
     }
 
-    /// Aircraft and ships point where they head (the airplane symbol points east, i.e. 90°).
+    /// Aircraft point where they head (the airplane symbol points east, i.e. 90°). Buses, trams,
+    /// trains and ships are drawn side on, so turning them would only tilt them.
     var rotation: Angle {
-        guard case .vehicle(let v) = self, let h = v.heading, v.kind != "train" else { return .zero }
-        return .degrees(v.kind == "ship" ? 0 : h - 90)
+        guard case .vehicle(let v) = self, let h = v.heading, ["aircraft", "military", "jet"].contains(v.kind) else { return .zero }
+        return .degrees(h - 90)
     }
 }
 

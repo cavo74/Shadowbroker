@@ -2,10 +2,14 @@ import MapKit
 import SwiftUI
 
 struct MapScreen: View {
+    /// The Mac layout: the sidebar holds the layers and the inspector the details, so the map
+    /// shows only its own controls and the alerts strip.
+    var desktop = false
     @EnvironmentObject private var model: AppModel
+    @AppStorage("mapSatellite") private var satellite = false
     @ObservedObject private var location = LocationProvider.shared
     @ObservedObject private var settings = LayerSettings.shared
-    @State private var showSettings = false
+    @State private var showLayers = false
     @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: Config.fallbackLatitude, longitude: Config.fallbackLongitude),
         span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)))
@@ -45,16 +49,9 @@ struct MapScreen: View {
             map
                 .overlay { if radar.on { RadarLayer(proxy: proxy) } }
         }
-        .safeAreaInset(edge: .top) { header }
-        .overlay(alignment: .bottom) { searchHere }
-        .overlay(alignment: .bottomLeading) {
-            VStack(alignment: .leading, spacing: 8) {
-                RadarControls()
-                trailChip
-            }
-            .padding(.leading, 12).padding(.bottom, 36)
-        }
-        .overlay(alignment: .trailing) { zoomButtons }
+        .safeAreaInset(edge: .top) { if !desktop { header } }
+        .overlay(alignment: .bottom) { if desktop { desktopBottom } else { bottomBar } }
+        .overlay(alignment: .top) { if desktop { desktopTop } }
         .modifier(sheets)
         .task {
             location.start()
@@ -88,7 +85,7 @@ struct MapScreen: View {
         .onReceive(model.commands) { command in
             switch command {
             case .search: showSearch = true
-            case .settings: showSettings = true
+            case .settings: break
             case .zoomIn: zoom(by: 0.5)
             case .zoomOut: zoom(by: 2)
             case .refresh: if let visible { model.loadMap(visible) }
@@ -97,11 +94,7 @@ struct MapScreen: View {
                     camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                                                         span: MKCoordinateSpan(latitudeDelta: 0.3, longitudeDelta: 0.3)))
                 }
-            case .locate:
-                let c = location.coordinate
-                withAnimation {
-                    camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.4)))
-                }
+            case .locate: locate()
             }
         }
         .onChange(of: location.location) { _, new in
@@ -125,8 +118,8 @@ struct MapScreen: View {
             ForEach(clusters) { cluster in
                 Annotation("", coordinate: cluster.coordinate, anchor: .center) {
                     if cluster.items.count == 1 {
-                        GlowPin(symbol: cluster.lead.symbol, color: cluster.lead.color, rotation: cluster.lead.rotation)
-                            .onTapGesture { selected = cluster.lead }
+                        MapPin(item: cluster.lead, selected: chosen?.id == cluster.lead.id)
+                            .onTapGesture { select(cluster.lead) }
                     } else {
                         ClusterPin(count: cluster.items.count, color: cluster.lead.color)
                             .onTapGesture { open(cluster) }
@@ -152,9 +145,9 @@ struct MapScreen: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(satellite ? .hybrid(elevation: .flat, pointsOfInterest: .excludingAll)
+                            : .standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapScaleView()
         }
@@ -169,15 +162,83 @@ struct MapScreen: View {
     }
 
     private var sheets: Sheets {
-        Sheets(showSettings: $showSettings, selectedCar: $selectedCar, selectedMember: $selectedMember,
-               clusterList: $clusterList, showSearch: $showSearch, selected: $selected, camera: $camera)
+        Sheets(showLayers: $showLayers, counts: counts, selectedCar: $selectedCar, selectedMember: $selectedMember,
+               clusterList: $clusterList, showSearch: $showSearch, selected: $selected, camera: $camera, select: select)
+    }
+
+    /// The pin shown as chosen: in the Mac inspector, or in the sheet on the phone.
+    private var chosen: MapItem? { desktop ? model.inspected : selected }
+
+    private func select(_ item: MapItem) {
+        if desktop { model.inspected = item } else { selected = item }
+    }
+
+    /// Mac: where and how far on the left, map or satellite on the right.
+    private var desktopTop: some View {
+        HStack(spacing: 10) {
+            Menu {
+                Button("Moja poloha") { locate() }
+                if !SavedPlaces.shared.all.isEmpty {
+                    Divider()
+                    ForEach(SavedPlaces.shared.all) { p in
+                        Button(p.name) { model.send(.focus(p.lat, p.lon)) }
+                    }
+                }
+            } label: {
+                Label("\(model.placeName ?? "Moja poloha") a okolie", systemImage: "mappin.circle")
+            }
+            .fixedSize()
+            Menu {
+                ForEach(LayerSettings.radii, id: \.self) { r in
+                    Button("\(Int(r)) km") {
+                        settings.radiusKm = r
+                        Task { await model.refresh(radiusKm: r) }
+                    }
+                }
+            } label: {
+                Text("\(Int(settings.radiusKm)) km")
+            }
+            .fixedSize()
+            Spacer()
+            Picker("", selection: $satellite) {
+                Text("Mapa").tag(false)
+                Text("Satelit").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
+        .padding(12)
+    }
+
+    /// Mac: map buttons above the strip of alerts in view.
+    private var desktopBottom: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 8) {
+                    RadarControls()
+                    trailChip
+                }
+                Spacer()
+                VStack(spacing: 8) {
+                    MapRoundButton(symbol: "location", label: "Moja poloha") { locate() }
+                    zoomButtons
+                    MapRoundButton(symbol: radar.on ? "cloud.rain.fill" : "cloud.rain", active: radar.on, label: "Radar zrážok") {
+                        radar.on.toggle()
+                    }
+                }
+            }
+            AlertsStrip(alerts: items.compactMap { if case .alert(let a) = $0 { return a } else { return nil } },
+                        select: { a in select(.alert(a)) },
+                        showAll: { model.tab = .overview })
+        }
+        .padding(12)
     }
 
     @ViewBuilder private var trailChip: some View {
         if let trail = model.trail {
             Button { model.trail = nil } label: {
                 Label("Trasa: \(trail.name)  ✕", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    .font(Theme.mono(11, .bold)).foregroundStyle(.black)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.black)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(trail.color).clipShape(Capsule())
             }
@@ -200,24 +261,56 @@ struct MapScreen: View {
     private var zoomButtons: some View {
         VStack(spacing: 0) {
             zoomButton("plus") { zoom(by: 0.5) }
-            Rectangle().fill(Theme.cyan.opacity(0.35)).frame(width: 28, height: 1)
+            Rectangle().fill(Color.white.opacity(0.14)).frame(width: 26, height: 1)
             zoomButton("minus") { zoom(by: 2) }
         }
-        .background(Color.black.opacity(0.7))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.cyan.opacity(0.5), lineWidth: 1))
-        .padding(.trailing, 12)
+        .background(.ultraThinMaterial)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
     }
 
     private func zoomButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(Theme.cyan)
-                .frame(width: 44, height: 44)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func locate() {
+        let c = location.coordinate
+        withAnimation {
+            camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.4)))
+        }
+    }
+
+    /// Map buttons on the right, the radar player and trail on the left, the "around you" card below.
+    private var bottomBar: some View {
+        VStack(spacing: 10) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 8) {
+                    RadarControls()
+                    trailChip
+                }
+                Spacer()
+                VStack(spacing: 10) {
+                    zoomButtons
+                    MapRoundButton(symbol: radar.on ? "cloud.rain.fill" : "cloud.rain", active: radar.on, label: "Radar zrážok") {
+                        radar.on.toggle()
+                    }
+                    MapRoundButton(symbol: "square.3.layers.3d", label: "Vrstvy") { showLayers = true }
+                    MapRoundButton(symbol: "location", label: "Moja poloha") { locate() }
+                }
+            }
+            .padding(.horizontal, 14)
+            searchHere
+            NearbyCard(nearby: model.nearby, place: model.placeName, radiusKm: settings.radiusKm) { model.tab = .overview }
+                .padding(.horizontal, 10)
+        }
+        .padding(.bottom, 8)
     }
 
     private func zoom(by factor: Double) {
@@ -231,58 +324,62 @@ struct MapScreen: View {
     }
 
     private var header: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("ShadowBroker").font(Theme.mono(17, .semibold)).foregroundStyle(.white)
+                AppTitle()
                 Spacer()
                 LiveBadge(updated: model.updated, loading: model.loading)
-                roundButton(radar.on ? "cloud.rain.fill" : "cloud.rain", active: radar.on) { radar.on.toggle() }
-                roundButton("magnifyingglass") { showSearch = true }
-                roundButton("slider.horizontal.3") { showSettings = true }
             }
             .padding(.horizontal, 16)
-            LayerBar(settings: settings, counts: counts)
+            Button { showSearch = true } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
+                    Text("Hľadať miesto alebo objekt").font(.system(size: 17))
+                    Spacer()
+                }
+                .foregroundStyle(Theme.dim)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(.ultraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.12), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            GroupBar(settings: settings, counts: counts) { showLayers = true }
         }
-        .padding(.vertical, 8)
-        .background(LinearGradient(colors: [Theme.background.opacity(0.95), .clear], startPoint: .top, endPoint: .bottom))
-    }
-
-    private func roundButton(_ symbol: String, active: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(active ? Color.black : Theme.cyan)
-                .frame(width: 36, height: 36)
-                .background(active ? Theme.cyan : Color.black.opacity(0.65))
-                .clipShape(Circle())
-                .overlay(Circle().stroke(Theme.cyan.opacity(0.5), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
+        .padding(.top, 4).padding(.bottom, 10)
+        .background(LinearGradient(colors: [Theme.background, Theme.background.opacity(0.85), .clear],
+                                   startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .top))
     }
 
     /// The map reloads by itself after every move; only an error is shown here.
     @ViewBuilder private var searchHere: some View {
         if let error = model.error {
-            Text(error).font(Theme.mono(11)).foregroundStyle(Theme.red)
-                .padding(10).background(Color.black.opacity(0.75)).clipShape(RoundedRectangle(cornerRadius: 8))
-                .padding(.bottom, 24)
+            Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                .padding(10).background(Theme.panel).clipShape(RoundedRectangle(cornerRadius: 10))
         }
     }
 }
 
 /// The map's sheets, kept apart so the body stays small enough to type-check.
 private struct Sheets: ViewModifier {
-    @Binding var showSettings: Bool
+    @Binding var showLayers: Bool
+    let counts: [String: Int]
     @Binding var selectedCar: Car?
     @Binding var selectedMember: FamilyMember?
     @Binding var clusterList: PinCluster?
     @Binding var showSearch: Bool
     @Binding var selected: MapItem?
     @Binding var camera: MapCameraPosition
+    let select: (MapItem) -> Void
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showSettings) { SettingsSheet() }
+            .sheet(isPresented: $showLayers) {
+                LayersSheet(counts: counts)
+                    .presentationDetents([.large])
+                    .presentationBackground(Theme.background)
+            }
             .sheet(item: $selectedCar) { car in
                 CarSheet(car: car).presentationDetents([.fraction(0.55), .large]).presentationBackground(Theme.background)
             }
@@ -294,7 +391,7 @@ private struct Sheets: ViewModifier {
                     clusterList = nil
                     Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 400_000_000)
-                        selected = item
+                        select(item)
                     }
                 }
                 .presentationDetents([.medium, .large])
@@ -307,7 +404,7 @@ private struct Sheets: ViewModifier {
             }
             .sheet(item: $selected) { item in
                 DetailSheet(item: item)
-                    .presentationDetents([.fraction(0.45), .large])
+                    .presentationDetents([.fraction(0.6), .large])
                     .presentationBackground(Theme.background)
             }
     }

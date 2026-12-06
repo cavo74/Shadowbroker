@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Weather where you are, with SHMÚ warnings on top.
+/// Weather where you are: SHMÚ warnings as banners above a card with now, the next hours and three days.
 struct WeatherCard: View {
     let weather: Weather
 
-    private func warnColor(_ level: Int?) -> Color {
+    static func warnColor(_ level: Int?) -> Color {
         switch level ?? 2 {
         case 4: return Theme.red
         case 3: return Theme.orange
@@ -22,69 +22,122 @@ struct WeatherCard: View {
         guard let d = f.date(from: iso) else { return iso }
         f.locale = Locale(identifier: "sk_SK")
         f.dateFormat = "EEEE"
-        return f.string(from: d).capitalized
+        let name = f.string(from: d)
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(weather.warnings, id: \.self) { w in
-                VStack(alignment: .leading, spacing: 3) {
-                    Label((w.event ?? "Výstraha").uppercased(), systemImage: "exclamationmark.triangle.fill")
-                        .font(Theme.mono(11, .bold)).foregroundStyle(warnColor(w.level))
-                    if let d = w.description, !d.isEmpty {
-                        Text(d).font(Theme.mono(10)).foregroundStyle(.white.opacity(0.8)).lineLimit(3)
-                    }
-                    if let exp = w.expires {
-                        Text("do " + exp.prefix(16).replacingOccurrences(of: "T", with: " "))
-                            .font(Theme.mono(9)).foregroundStyle(Theme.dim)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(warnColor(w.level).opacity(0.7)))
-            }
-            HStack(alignment: .center, spacing: 14) {
+        VStack(spacing: 12) {
+            ForEach(weather.warnings, id: \.self) { WarningBanner(warning: $0) }
+            card
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
                 Image(systemName: WeatherSymbol.name(weather.weatherCode, day: weather.isDay ?? true))
                     .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 34))
+                    .font(.system(size: 46))
+                    .frame(width: 64)
+                divider
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(deg(weather.temp)).font(Theme.mono(28, .bold)).foregroundStyle(.white)
-                    Text(weather.summary).font(Theme.mono(11)).foregroundStyle(Theme.dim)
+                    Text(deg(weather.temp)).font(.system(size: 42, weight: .bold)).foregroundStyle(.white)
+                    Text(weather.summary.prefix(1).uppercased() + weather.summary.dropFirst()).font(.system(size: 16)).foregroundStyle(Theme.dim).lineLimit(2)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("pocitovo \(deg(weather.feelsLike))").font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                Spacer(minLength: 0)
+                divider
+                VStack(alignment: .trailing, spacing: 8) {
+                    fact("Pocitovo", deg(weather.feelsLike))
                     if let w = weather.windKmh {
-                        Text("vietor \(Int(w)) km/h" + (weather.gustsKmh.map { ", nárazy \(Int($0))" } ?? ""))
-                            .font(Theme.mono(10)).foregroundStyle((weather.gustsKmh ?? 0) >= 60 ? Theme.orange : Theme.dim)
+                        fact("Vietor", "\(Int(w.rounded())) km/h",
+                             color: (weather.gustsKmh ?? 0) >= 60 ? Theme.orange : .white)
                     }
-                    if let d = weather.district { Text("okres \(d)").font(Theme.mono(9)).foregroundStyle(Theme.dim) }
                 }
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(weather.hours, id: \.self) { h in
-                        VStack(spacing: 4) {
-                            Text(h.time).font(Theme.mono(9)).foregroundStyle(Theme.dim)
-                            Image(systemName: WeatherSymbol.name(h.weatherCode)).symbolRenderingMode(.multicolor).font(.system(size: 15))
-                            Text(deg(h.temp)).font(Theme.mono(11, .semibold)).foregroundStyle(.white)
+            .padding(.bottom, 16)
+            Divider().overlay(Theme.border)
+            HStack(spacing: 0) {
+                ForEach(weather.hours.prefix(6), id: \.self) { h in
+                    VStack(spacing: 6) {
+                        Text(h.time).font(.system(size: 14)).foregroundStyle(Theme.dim)
+                        Image(systemName: WeatherSymbol.name(h.weatherCode))
+                            .symbolRenderingMode(.multicolor).font(.system(size: 20)).frame(height: 24)
+                        Text(deg(h.temp)).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                        if weather.hours.prefix(6).contains(where: { ($0.precipProb ?? 0) >= 20 }) {
                             Text((h.precipProb ?? 0) >= 20 ? "\(Int(h.precipProb ?? 0)) %" : " ")
-                                .font(Theme.mono(8)).foregroundStyle(Theme.cyan)
+                                .font(.system(size: 11)).foregroundStyle(Theme.cyan)
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
             }
+            .padding(.vertical, 14)
             Divider().overlay(Theme.border)
             ForEach(Array(weather.days.enumerated()), id: \.offset) { i, d in
-                HStack {
-                    Text(dayName(d.date, i)).font(Theme.mono(11)).foregroundStyle(.white).frame(width: 80, alignment: .leading)
-                    Image(systemName: WeatherSymbol.name(d.weatherCode)).symbolRenderingMode(.multicolor).frame(width: 24)
-                    Text(d.summary).font(Theme.mono(10)).foregroundStyle(Theme.dim).lineLimit(1)
-                    Spacer()
-                    Text("\(deg(d.min)) / \(deg(d.max))").font(Theme.mono(11, .semibold)).foregroundStyle(.white)
+                if i > 0 { Divider().overlay(Theme.border) }
+                HStack(spacing: 10) {
+                    Text(dayName(d.date, i)).font(.system(size: 16)).foregroundStyle(.white)
+                        .frame(width: 84, alignment: .leading)
+                    Image(systemName: WeatherSymbol.name(d.weatherCode)).symbolRenderingMode(.multicolor)
+                        .font(.system(size: 18)).frame(width: 28)
+                    Text(d.summary.prefix(1).uppercased() + d.summary.dropFirst()).font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text("\(deg(d.min)) / \(deg(d.max))").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                 }
+                .padding(.vertical, 11)
             }
         }
-        .panel(stroke: weather.warnings.isEmpty ? Theme.border : warnColor(weather.warnings.map { $0.level ?? 2 }.max()).opacity(0.6))
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 4)
+        .background(Theme.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border, lineWidth: 1))
+    }
+
+    private var divider: some View { Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1, height: 56) }
+
+    private func fact(_ label: String, _ value: String, color: Color = .white) -> some View {
+        HStack(spacing: 6) {
+            Text(label).font(.system(size: 15)).foregroundStyle(Theme.dim)
+            Text(value).font(.system(size: 15, weight: .semibold)).foregroundStyle(color)
+        }
+    }
+}
+
+/// A SHMÚ warning: tinted banner with the event, what to expect and until when.
+struct WarningBanner: View {
+    let warning: Weather.Warning
+
+    private var until: String? {
+        guard let exp = warning.expires else { return nil }
+        let f = ISO8601DateFormatter()
+        guard let date = f.date(from: exp) else { return "Platí do " + exp.prefix(16).replacingOccurrences(of: "T", with: " ") }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "sk_SK")
+        out.dateFormat = "d. M. · HH:mm"
+        return "Platí do " + out.string(from: date)
+    }
+
+    var body: some View {
+        let color = WeatherCard.warnColor(warning.level)
+        HStack(spacing: 14) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 26))
+                .foregroundStyle(color)
+                .frame(width: 36)
+            Rectangle().fill(color.opacity(0.5)).frame(width: 1).padding(.vertical, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(warning.event ?? "Výstraha").font(.system(size: 17, weight: .bold)).foregroundStyle(color)
+                if let d = warning.description?.split(whereSeparator: \.isWhitespace).joined(separator: " "), !d.isEmpty {
+                    Text(d).font(.system(size: 15)).foregroundStyle(.white).lineLimit(3)
+                }
+                if let until { Text(until).font(.system(size: 14)).foregroundStyle(Theme.dim) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(color.opacity(0.13))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(color.opacity(0.6), lineWidth: 1))
     }
 }

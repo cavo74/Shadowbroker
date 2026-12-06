@@ -47,7 +47,7 @@ final class PushManager: NSObject, ObservableObject {
         #endif
         let prefs: [String: Any] = [
             "radius_km": settings.radiusKm,
-            "hidden": Array(settings.hidden),
+            "hidden": settings.effectiveHidden,
             "places": SavedPlaces.shared.all.map { ["name": $0.name, "lat": $0.lat, "lon": $0.lon] },
             "muted_family": Array(Watch.muted),
             "car": Watch.carOn,

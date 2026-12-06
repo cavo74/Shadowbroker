@@ -54,17 +54,19 @@ extension MapItem {
     }
 }
 
+/// A group of nearby pins: a dark disc with a white ring and the count.
 struct ClusterPin: View {
     let count: Int
     let color: Color
 
     var body: some View {
-        ZStack {
-            Circle().fill(color.opacity(0.3)).frame(width: 42, height: 42).blur(radius: 5)
-            Circle().fill(Color.black.opacity(0.82)).frame(width: 32, height: 32)
-                .overlay(Circle().stroke(color, lineWidth: 2))
-            Text("\(count)").font(Theme.mono(12, .bold)).foregroundStyle(color)
-        }
-        .shadow(color: color.opacity(0.8), radius: 6)
+        Text("\(count)")
+            .font(.system(size: count > 99 ? 12 : 14, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(Theme.background.opacity(0.88)))
+            .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 2))
+            .overlay(Circle().stroke(color, lineWidth: 2).padding(-4).opacity(0.55))
+            .shadow(color: .black.opacity(0.6), radius: 3)
     }
 }

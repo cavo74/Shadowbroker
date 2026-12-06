@@ -59,7 +59,7 @@ struct SavedPlaceRow: View {
         let serious = (by["critical"] ?? 0) + (by["high"] ?? 0)
         let worst = data?.alerts.first
         HStack(spacing: 12) {
-            GlowPin(symbol: "house.fill", color: serious > 0 ? Theme.orange : Theme.green).scaleEffect(0.85)
+            IconTile(symbol: "house.fill", color: serious > 0 ? Theme.orange : Theme.green)
             VStack(alignment: .leading, spacing: 3) {
                 Text(place.name).font(Theme.mono(14, .bold)).foregroundStyle(.white)
                 if let worst {
