@@ -112,6 +112,8 @@ import {
   svgEvFast,
   PARCEL_LOCKER_ICONS,
   PARCEL_LOCKER_COLORS,
+  ROAD_STOP_ICONS,
+  ROAD_STOP_COLORS,
   svgFireStation,
   svgFireVolunteer,
   svgHospital,
@@ -223,6 +225,7 @@ import { useDataKeys } from '@/hooks/useDataStore';
 import { useTx } from '@/i18n';
 import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
 import { filterParcelLockers, PARCEL_CARRIER_LABELS, useParcelCarriers } from '@/lib/parcelLockerFilter';
+import { filterRoadStops, useRoadStopKinds } from '@/lib/roadStopFilter';
 import EvAvailability from '@/components/EvAvailability';
 import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
 import { useBusStops } from '@/components/map/hooks/useBusStops';
@@ -413,6 +416,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'rail_stations',
   'energy_stations',
   'parcel_lockers',
+  'road_stops',
   'sk_weather',
   'radiation',
   'weather',
@@ -685,6 +689,11 @@ const MaplibreViewer = ({
   const staticParcelLockers = useMemo(
     () => (activeLayers.parcel_lockers ? filterParcelLockers(data?.parcel_lockers, parcelCarriers) : undefined),
     [activeLayers.parcel_lockers, data?.parcel_lockers, parcelCarriers],
+  );
+  const roadStopKinds = useRoadStopKinds();
+  const staticRoadStops = useMemo(
+    () => (activeLayers.road_stops ? filterRoadStops(data?.road_stops, roadStopKinds) : undefined),
+    [activeLayers.road_stops, data?.road_stops, roadStopKinds],
   );
 
   useEffect(() => {
@@ -1249,6 +1258,7 @@ const MaplibreViewer = ({
       loadImg('svgEvCharger', svgEvCharger);
       loadImg('svgEvFast', svgEvFast);
       Object.entries(PARCEL_LOCKER_ICONS).forEach(([name, url]) => loadImg(name, url));
+      Object.entries(ROAD_STOP_ICONS).forEach(([name, url]) => loadImg(name, url));
       loadImg('svgFireStation', svgFireStation);
       loadImg('svgFireVolunteer', svgFireVolunteer);
       loadImg('svgHospital', svgHospital);
@@ -1640,6 +1650,7 @@ const MaplibreViewer = ({
       railStations: staticRailStations,
       energyStations: staticEnergyStations,
       parcelLockers: staticParcelLockers,
+      roadStops: staticRoadStops,
       skWeather: staticSkWeather,
       baTransit: staticBaTransit,
       pandoraVehicles: staticPandora,
@@ -1674,6 +1685,7 @@ const MaplibreViewer = ({
       staticRailStations,
       staticEnergyStations,
       staticParcelLockers,
+      staticRoadStops,
       staticSkWeather,
       staticBaTransit,
       staticPandora,
@@ -1709,6 +1721,7 @@ const MaplibreViewer = ({
         rail_stations: activeLayers.rail_stations,
         energy_stations: activeLayers.energy_stations,
         parcel_lockers: activeLayers.parcel_lockers,
+        road_stops: activeLayers.road_stops,
         sk_weather: activeLayers.sk_weather,
         ba_transit: activeLayers.ba_transit || activeLayers.sk_buses,
         pandora: activeLayers.pandora,
@@ -1743,6 +1756,7 @@ const MaplibreViewer = ({
       activeLayers.rail_stations,
       activeLayers.energy_stations,
       activeLayers.parcel_lockers,
+      activeLayers.road_stops,
       activeLayers.sk_weather,
       activeLayers.ba_transit,
       activeLayers.sk_buses,
@@ -1779,6 +1793,7 @@ const MaplibreViewer = ({
     railStationsGeoJSON,
     energyStationsGeoJSON,
     parcelLockersGeoJSON,
+    roadStopsGeoJSON,
     skWeatherGeoJSON,
     transitGeoJSON,
     pandoraGeoJSON,
@@ -2110,6 +2125,8 @@ const MaplibreViewer = ({
     railStationsGeoJSON && 'rail-stations-layer',
     energyStationsGeoJSON && 'energy-stations-layer',
     parcelLockersGeoJSON && 'parcel-lockers-layer',
+    roadStopsGeoJSON && 'road-stops-major',
+    roadStopsGeoJSON && 'road-stops-minor',
     skWeatherGeoJSON && 'sk-weather-warn',
     skWeatherGeoJSON && 'sk-weather-temp',
     transitGeoJSON && 'transit-layer',
@@ -2219,6 +2236,7 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'energy-stations-source', energyStationsGeoJSON, 120);
   useImperativeSource(mapForHook, 'parcel-lockers-source', parcelLockersGeoJSON, 120);
+  useImperativeSource(mapForHook, 'road-stops-source', roadStopsGeoJSON, 120);
   useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
   useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
   useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
@@ -5585,6 +5603,48 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        {/* Rest areas, motorway services and truck parking from zoom 7; WC and emergency bays from zoom 11 */}
+        <Source id="road-stops-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="road-stops-minor"
+            type="symbol"
+            minzoom={11}
+            filter={['==', ['get', 'minor'], 1]}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.38, 15, 0.58],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 15, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+          <Layer
+            id="road-stops-major"
+            type="symbol"
+            minzoom={7}
+            filter={['==', ['get', 'minor'], 0]}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.34, 11, 0.5, 15, 0.65],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#bae6fd', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
         {/* Rail stations (ŽSR GTFS) */}
         <Source id="rail-stations-source" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -6363,6 +6423,75 @@ const MaplibreViewer = ({
                     </div>
                   )}
                   <div className="mt-1 text-[10px] text-[var(--text-muted)]">{box.source}</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'road_stop' &&
+          (() => {
+            const st = data?.road_stops?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            if (!st) return null;
+            const color = ROAD_STOP_COLORS[st.kind] || '#94a3b8';
+            const kindNames: Record<string, string> = {
+              rest_area: tx('Rest area'),
+              services: tx('Motorway services'),
+              toilets: tx('Public toilet'),
+              truck_parking: tx('Truck parking'),
+              emergency_bay: tx('Emergency bay'),
+            };
+            const yes = (v: boolean | null) => (v ? tx('yes') : tx('no'));
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}aa`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: '#e0f2fe' }}>
+                      {st.named ? st.name : kindNames[st.kind]}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {kindNames[st.kind]}
+                    {st.operator && st.operator !== st.name ? ` · ${st.operator}` : ''}
+                  </div>
+                  {(st.kind === 'rest_area' || st.kind === 'services') && st.toilets != null && (
+                    <div className="map-popup-row">
+                      WC: <span className="text-white">{yes(st.toilets)}</span>
+                    </div>
+                  )}
+                  {st.fee != null && (
+                    <div className="map-popup-row">
+                      {tx('Paid:')} <span className="text-white">{st.fee ? st.fee_text || tx('yes') : tx('no')}</span>
+                    </div>
+                  )}
+                  {st.customers_only && <div className="map-popup-row text-amber-300">{tx('Customers only')}</div>}
+                  {st.wheelchair != null && (
+                    <div className="map-popup-row">
+                      {tx('Wheelchair accessible:')} <span className="text-white">{yes(st.wheelchair)}</span>
+                    </div>
+                  )}
+                  {st.changing_table && <div className="map-popup-row">{tx('Baby changing table')}</div>}
+                  {st.capacity != null && (
+                    <div className="map-popup-row">
+                      {tx('Spaces:')} <span className="text-white">{st.capacity}</span>
+                    </div>
+                  )}
+                  {st.opening_hours && (
+                    <div className="map-popup-row">
+                      {tx('Opening hours:')}{' '}
+                      <span className="text-white">{st.opening_hours === '24/7' ? 'NONSTOP' : st.opening_hours}</span>
+                    </div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">OpenStreetMap</div>
                 </div>
               </Popup>
             );

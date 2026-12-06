@@ -60,6 +60,7 @@ class DashboardData(TypedDict, total=False):
     airfields: List[Dict[str, Any]]
     energy_stations: List[Dict[str, Any]]
     parcel_lockers: List[Dict[str, Any]]
+    road_stops: List[Dict[str, Any]]
     fire_stations: List[Dict[str, Any]]
     hospitals: List[Dict[str, Any]]
     pharmacies: List[Dict[str, Any]]
@@ -132,6 +133,7 @@ latest_data: DashboardData = {
     "airfields": [],
     "energy_stations": [],
     "parcel_lockers": [],
+    "road_stops": [],
     "fire_stations": [],
     "hospitals": [],
     "pharmacies": [],
@@ -520,6 +522,7 @@ active_layers: dict[str, bool] = {
     "airfields": False,
     "energy_stations": False,
     "parcel_lockers": False,
+    "road_stops": False,
     "fire_stations": False,
     "hospitals": False,
     "pharmacies": False,

@@ -230,7 +230,8 @@
     "hospitals": "Nemocnice",
     "pharmacies": "Lekárne",
     "embassies": "Veľvyslanectvá a konzuláty",
-    "parcelLockers": "Výdajné boxy"
+    "parcelLockers": "Výdajné boxy",
+    "roadStops": "Odpočívadlá a WC"
   },
   "gtLean": {
     "title": "Zapnúť odvodený OSINT na slabom uzle?",
@@ -1191,6 +1192,18 @@
     "parcel_locker_1yl63j0": "Výdajný box",
     "out_of_service_per_the_carrier_grftac": "Mimo prevádzky (podľa dopravcu)",
     "other_3u793b": "Ostatné",
-    "packeta_sps_and_gls_incl_alzabox_from_the_carrie_1fz8cqh": "Packeta, SPS a GLS (vrátane AlzaBoxov) priamo od dopravcov, ostatné z OpenStreetMap. Sivý box: mimo prevádzky."
+    "packeta_sps_and_gls_incl_alzabox_from_the_carrie_1fz8cqh": "Packeta, SPS a GLS (vrátane AlzaBoxov) priamo od dopravcov, ostatné z OpenStreetMap. Sivý box: mimo prevádzky.",
+    "rest_areas_1kag7m7": "Odpočívadlá",
+    "motorway_services_jymt7v": "Diaľničný areál",
+    "truck_parking_1692amy": "Parkovisko pre kamióny",
+    "emergency_bays_z4nl8z": "Núdzové zálivy",
+    "emergency_bay_btrie8": "Núdzový záliv",
+    "rest_area_85vel8": "Odpočívadlo",
+    "public_toilet_f2d9yt": "Verejné WC",
+    "customers_only_ago3sc": "Len pre zákazníkov",
+    "wheelchair_accessible_pno615": "Bezbariérové:",
+    "baby_changing_table_18ti962": "Prebaľovací pult",
+    "spaces_1g2dmm": "Miest:",
+    "openstreetmap_wc_and_emergency_bays_from_zoom_11_h6swf0": "OpenStreetMap. WC a núdzové zálivy od priblíženia 11. Voľné miesta na parkoviskách naživo nie sú dostupné."
   }
 }

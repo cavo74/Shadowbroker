@@ -35,6 +35,7 @@ import {
   Hospital,
   Pill,
   Package,
+  Coffee,
   Landmark,
   Car,
   Bus,
@@ -61,6 +62,7 @@ import {
 import RoadCorridorLayerControls from '@/components/RoadCorridorLayerControls';
 import EnergyFilterControls from '@/components/EnergyFilterControls';
 import ParcelLockerFilterControls from '@/components/ParcelLockerFilterControls';
+import RoadStopFilterControls from '@/components/RoadStopFilterControls';
 import { API_BASE } from '@/lib/api';
 import { useLiveUamapScraperOptIn } from '@/hooks/useLiveUamapScraperOptIn';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -133,6 +135,7 @@ const FRESHNESS_MAP: Record<string, string> = {
   rail_stations: 'rail_stations',
   energy_stations: 'energy_stations',
   parcel_lockers: 'parcel_lockers',
+  road_stops: 'road_stops',
   fire_stations: 'fire_stations',
   hospitals: 'hospitals',
   pharmacies: 'pharmacies',
@@ -230,6 +233,7 @@ const WORLDVIEW_PANEL_DATA_KEYS = [
   'rail_stations',
   'energy_stations',
   'parcel_lockers',
+  'road_stops',
   'fire_stations',
   'hospitals',
   'pharmacies',
@@ -1524,6 +1528,13 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
           icon: Package,
         },
         {
+          id: 'road_stops',
+          name: t('layers.roadStops'),
+          source: 'OpenStreetMap',
+          count: data?.road_stops?.length || 0,
+          icon: Coffee,
+        },
+        {
           id: 'sk_roads',
           name: t('layers.skRoads'),
           source: 'SSC zjazdnost.sk + OSM',
@@ -2280,6 +2291,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                                 {/* SAR inline controls — AOI editor button */}
                                 {active && layer.id === 'energy_stations' && <EnergyFilterControls />}
                                 {active && layer.id === 'parcel_lockers' && <ParcelLockerFilterControls />}
+                                {active && layer.id === 'road_stops' && <RoadStopFilterControls />}
                                 {active && layer.id === 'road_corridor_trends' && (
                                   <RoadCorridorLayerControls viewBoundsRef={viewBoundsRef} />
                                 )}

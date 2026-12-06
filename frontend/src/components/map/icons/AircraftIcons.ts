@@ -722,6 +722,44 @@ export const PARCEL_LOCKER_ICONS: Record<string, string> = Object.fromEntries(
   ]),
 );
 
+// Road stops: rest areas, motorway services, WC, truck parking, emergency bays (OpenStreetMap).
+export const ROAD_STOP_COLORS: Record<string, string> = {
+  rest_area: '#15803d',
+  services: '#1d4ed8',
+  toilets: '#0e7490',
+  truck_parking: '#1e3a8a',
+  emergency_bay: '#ea580c',
+};
+const roadStopBadge = (color: string, glyph: string) =>
+  mapBadge(`<rect x="3" y="3" width="26" height="26" rx="6" fill="${color}" stroke="#ffffff" stroke-width="2"/>${glyph}`);
+export const ROAD_STOP_ICONS: Record<string, string> = {
+  // tree and bench
+  svgRoadStop_rest_area: roadStopBadge(
+    ROAD_STOP_COLORS.rest_area,
+    '<path d="M12 6.5 L17.5 15 H6.5 Z" fill="#ffffff"/><rect x="11" y="15" width="2" height="4" fill="#ffffff"/><path d="M15.5 20 H25 M17 20 V24 M23.5 20 V24 M15.5 17.5 H25" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>',
+  ),
+  // cup with steam
+  svgRoadStop_services: roadStopBadge(
+    ROAD_STOP_COLORS.services,
+    '<path d="M9 13 H20 V19 C20 22 17.8 24 14.5 24 C11.2 24 9 22 9 19 Z" fill="#ffffff"/><path d="M20 15 H22 C23.6 15 23.6 19 22 19 H20" fill="none" stroke="#ffffff" stroke-width="1.6"/><path d="M12 7 C11 8.5 13 9.5 12 11 M15.5 7 C14.5 8.5 16.5 9.5 15.5 11" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>',
+  ),
+  // man and woman
+  svgRoadStop_toilets: roadStopBadge(
+    ROAD_STOP_COLORS.toilets,
+    '<circle cx="11" cy="8.5" r="2" fill="#ffffff"/><rect x="9" y="11.5" width="4" height="7" rx="1" fill="#ffffff"/><rect x="9.3" y="18" width="1.5" height="6" fill="#ffffff"/><rect x="11.2" y="18" width="1.5" height="6" fill="#ffffff"/><path d="M16 6 V26" stroke="#ffffff" stroke-width="1"/><circle cx="21" cy="8.5" r="2" fill="#ffffff"/><path d="M21 11 L24.5 19.5 H17.5 Z" fill="#ffffff"/><rect x="19.3" y="19" width="1.5" height="5" fill="#ffffff"/><rect x="21.2" y="19" width="1.5" height="5" fill="#ffffff"/>',
+  ),
+  // lorry
+  svgRoadStop_truck_parking: roadStopBadge(
+    ROAD_STOP_COLORS.truck_parking,
+    '<rect x="6" y="9" width="13" height="10" rx="1" fill="#ffffff"/><path d="M19 12 H23 L26 15.5 V19 H19 Z" fill="#ffffff"/><circle cx="10" cy="21" r="2.2" fill="#ffffff" stroke="#1e3a8a" stroke-width="1"/><circle cx="22" cy="21" r="2.2" fill="#ffffff" stroke="#1e3a8a" stroke-width="1"/>',
+  ),
+  // car pulled into a bay off the lane
+  svgRoadStop_emergency_bay: roadStopBadge(
+    ROAD_STOP_COLORS.emergency_bay,
+    '<path d="M8 6 V26" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M13 7 V11 C13 13 15 13.5 17 13.5 H24 V19 H17 C15 19 13 19.5 13 21.5 V26" fill="none" stroke="#ffffff" stroke-width="2"/><rect x="17.5" y="14.8" width="5.5" height="3" rx="1" fill="#ffffff"/>',
+  ),
+};
+
 // Bratislava region transit (bus / tram / trolleybus) and the Pandora car.
 export const svgBus = mapBadge(
   '<rect x="3" y="3" width="26" height="26" rx="7" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><rect x="9" y="7" width="14" height="16.5" rx="2.6" fill="#ffffff"/><rect x="10.7" y="9.2" width="10.6" height="6.6" rx="1" fill="#2563eb"/><circle cx="12.2" cy="19.6" r="1.3" fill="#2563eb"/><circle cx="19.8" cy="19.6" r="1.3" fill="#2563eb"/><rect x="10" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/><rect x="19" y="23" width="3" height="2.6" rx="0.8" fill="#ffffff"/>',

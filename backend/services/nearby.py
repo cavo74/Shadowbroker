@@ -13,10 +13,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 PLACE_LAYERS = {"hospitals": "hospital", "pharmacies": "pharmacy", "fire_stations": "fire", "embassies": "embassy",
-                "energy_stations": "fuel", "parcel_lockers": "parcel", "sk_roads": "road"}
+                "energy_stations": "fuel", "parcel_lockers": "parcel", "road_stops": "stop", "sk_roads": "road"}
 # Layers holding several kinds: each item's own kind decides, and kinds not listed are left out.
 ITEM_KINDS = {
     "energy_stations": {"fuel": "fuel", "ev": "charger"},
+    "road_stops": {"rest_area": "rest", "services": "rest", "toilets": "wc", "truck_parking": "truckpark",
+                   "emergency_bay": "bay"},
     "sk_roads": {"speed_camera": "speedcam", "police": "police", "weather": "roadweather"},
 }
 # Reference points shown at any zoom, the nearest to the middle of the view.
@@ -66,11 +68,35 @@ def _places(data: dict[str, Any], lat: float, lon: float, radius_km: float,
     return out
 
 
+def road_stop_detail(it: dict[str, Any]) -> str:
+    """Short Slovak summary of a rest area, toilet or parking: fee, access, wheelchair, capacity."""
+    parts = []
+    if it.get("kind") == "services":
+        parts.append("areál so službami")
+    if it.get("kind") in ("rest_area", "services") and it.get("toilets") is not None:
+        parts.append("WC áno" if it["toilets"] else "bez WC")
+    if it.get("fee") is True:
+        parts.append(f"platené {it['fee_text']}".strip() if it.get("fee_text") else "platené")
+    elif it.get("fee") is False:
+        parts.append("zadarmo")
+    if it.get("customers_only"):
+        parts.append("len pre zákazníkov")
+    if it.get("wheelchair") is True:
+        parts.append("bezbariérové")
+    if it.get("changing_table") is True:
+        parts.append("prebaľovací pult")
+    if it.get("capacity"):
+        parts.append(f"{it['capacity']} miest")
+    return " · ".join(parts)
+
+
 def _place(kind: str, it: dict[str, Any], pt: tuple[float, float], d: float) -> dict[str, Any]:
     name = it.get("name") or it.get("title") or ""
     detail = it.get("description") or ""
     if kind == "base":
         detail = " · ".join(x for x in (it.get("operator"), it.get("country")) if x)
+    elif kind in ("rest", "wc", "truckpark", "bay"):
+        detail = road_stop_detail(it)
     elif kind == "parcel":
         detail = "mimo prevádzky" if it.get("active") is False else it.get("note") or ""
     elif kind == "volcano":

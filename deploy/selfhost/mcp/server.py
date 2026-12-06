@@ -246,7 +246,8 @@ server = MCPServer(
         "timetables and journeys in Slovakia and across Europe, and `bus_departures` for coaches and "
         "long-distance buses (set include_buses=true on train_connections for mixed journeys), "
         "`fuel_stations` for petrol stations and EV chargers in Slovakia (filter by fuel or connector), "
-        "`parcel_lockers` for parcel lockers (Packeta Z-BOX, SPS balíkovo, GLS, AlzaBox, BalíkoBOX, DPD) near a point "
+        "`parcel_lockers` for parcel lockers (Packeta Z-BOX, SPS balíkovo, GLS, AlzaBox, BalíkoBOX, DPD) near a point, "
+        "`road_stops` for rest areas, public toilets, truck parking and motorway emergency bays "
         "and `weather` for current conditions and the forecast anywhere, `my_car` for where the "
         "owner's own car is and its state (Pandora alarm, read-only)."
     ),
@@ -1480,6 +1481,64 @@ async def parcel_lockers(
     } for d, box in near[: max(1, min(50, int(limit)))]]
     return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
             "source": "Packeta, SPS, GLS (incl. AlzaBox) and OpenStreetMap"}
+
+
+# --------------------------------------------------------------------------- rest areas, WC, truck parking
+RoadStopKind = Literal["rest_area", "services", "toilets", "truck_parking", "emergency_bay"]
+_ROAD_STOP_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
+
+
+async def load_road_stops() -> list[dict[str, Any]]:
+    if _ROAD_STOP_CACHE["items"] and time.time() - _ROAD_STOP_CACHE["at"] < 3600:
+        return _ROAD_STOP_CACHE["items"]
+    data = await sb_command("get_layer_slice", {"layers": ["road_stops"]})
+    items = (data.get("layers") or {}).get("road_stops") or []
+    if items:
+        _ROAD_STOP_CACHE.update(at=time.time(), items=items)
+    return items
+
+
+@server.tool(annotations=READ_ONLY)
+async def road_stops(
+    lat: float,
+    lon: float,
+    radius_km: float = 10,
+    kinds: list[RoadStopKind] | None = None,
+    free_only: bool = False,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Rest areas (odpočívadlá), motorway services, public toilets (WC), truck parking and
+    motorway emergency bays (núdzové zálivy) in Slovakia, nearest first (OpenStreetMap).
+
+    kinds (any match): rest_area, services, toilets, truck_parking, emergency_bay.
+    free_only keeps places OSM marks as free of charge. Each result: kind, name, operator,
+    toilets (rest areas), fee / fee_text, customers_only, wheelchair, changing_table,
+    capacity (parking spaces), opening_hours, distance_km, bearing_deg. OSM coverage of
+    fees and accessibility is partial (null = unknown); there are no live free spaces.
+    """
+    items = await load_road_stops()
+    if not items:
+        return {"count": 0, "results": [], "note": "Road stop data is not loaded yet; try again in a few minutes."}
+    wanted = set(kinds or [])
+    radius = max(0.2, min(200.0, float(radius_km)))
+    near = []
+    for st in items:
+        if wanted and st.get("kind") not in wanted:
+            continue
+        if free_only and st.get("fee") is not False:
+            continue
+        d = haversine_km(lat, lon, st["lat"], st["lng"])
+        if d <= radius:
+            near.append((d, st))
+    near.sort(key=lambda pair: pair[0])
+    keys = ("kind", "name", "operator", "toilets", "fee", "fee_text", "customers_only", "wheelchair",
+            "changing_table", "capacity", "opening_hours")
+    results = [{**{k: (st.get(k) if st.get(k) not in ("",) else None) for k in keys},
+                "lat": st["lat"], "lon": st["lng"], "distance_km": round(d, 2),
+                "bearing_deg": round(bearing_deg(lat, lon, st["lat"], st["lng"]))}
+               for d, st in near[: max(1, min(50, int(limit)))]]
+    return {"center": {"lat": lat, "lon": lon}, "radius_km": radius, "count": len(near), "results": results,
+            "source": "OpenStreetMap"}
 
 
 async def tomtom_extra(lat: float, lon: float, radius_m: int) -> list[dict[str, Any]]:

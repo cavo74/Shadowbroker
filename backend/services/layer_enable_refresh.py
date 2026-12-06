@@ -27,6 +27,7 @@ _SLOW_LAYER_KEYS: frozenset[str] = frozenset(
         "airfields",
         "energy_stations",
         "parcel_lockers",
+        "road_stops",
         "fire_stations",
         "hospitals",
         "pharmacies",
@@ -169,6 +170,14 @@ def _slow_fetch(key: str) -> None:
         if not latest_data.get(key):
             fetch_public_services()
             logger.info("Public services loaded (layer %s enabled)", key)
+        return
+    if key == "road_stops":
+        from services.fetchers._store import latest_data
+        from services.fetchers.sk_road_stops import fetch_road_stops
+
+        if not latest_data.get("road_stops"):
+            fetch_road_stops()
+            logger.info("Road stops loaded (layer enabled)")
         return
     if key == "parcel_lockers":
         from services.fetchers._store import latest_data

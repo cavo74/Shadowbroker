@@ -94,6 +94,7 @@ from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
 from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
 from services.fetchers.sk_parcel_lockers import fetch_parcel_lockers  # noqa: F401
+from services.fetchers.sk_road_stops import fetch_road_stops  # noqa: F401
 from services.fetchers.sk_public_services import fetch_public_services  # noqa: F401
 from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
 from services.fetchers.radiation import fetch_radiation  # noqa: F401
@@ -977,6 +978,17 @@ def start_scheduler():
         hours=24,
         next_run_time=datetime.utcnow() + timedelta(seconds=180),
         id="parcel_lockers",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Rest areas, toilets, truck parking, emergency bays in Slovakia (OSM) — weekly cache, daily check
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_road_stops, "fetch_road_stops"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=240),
+        id="road_stops",
         max_instances=1,
         misfire_grace_time=3600,
     )

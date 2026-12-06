@@ -42,6 +42,7 @@ import type {
   RailStation,
   EnergyStation,
   ParcelLocker,
+  RoadStop,
   PublicService,
   RadiationStation,
   SkWeatherDistrict,
@@ -1548,6 +1549,32 @@ export function buildParcelLockersGeoJSON(lockers: ParcelLocker[] | undefined): 
           geometry: { type: 'Point' as const, coordinates: [l.lng, l.lat] },
         };
       }),
+  };
+}
+
+/** WC and emergency bays are many and small: drawn only zoomed in (minor). */
+const MINOR_ROAD_STOPS = new Set(['toilets', 'emergency_bay']);
+const ROAD_STOP_RANK: Record<string, number> = { services: 0, rest_area: 1, truck_parking: 2, toilets: 3, emergency_bay: 4 };
+
+export function buildRoadStopsGeoJSON(stops: RoadStop[] | undefined): FC {
+  if (!stops?.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: stops
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: s.id,
+          type: 'road_stop',
+          kind: s.kind,
+          name: s.named ? s.name : '',
+          icon: `svgRoadStop_${s.kind}`,
+          minor: MINOR_ROAD_STOPS.has(s.kind) ? 1 : 0,
+          rank: (ROAD_STOP_RANK[s.kind] ?? 5) * 10 + (s.named ? 0 : 1),
+        },
+        geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      })),
   };
 }
 

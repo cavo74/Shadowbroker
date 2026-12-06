@@ -725,6 +725,28 @@ export interface ParcelLocker {
   source: string;
 }
 
+export interface RoadStop {
+  id: string;
+  kind: 'rest_area' | 'services' | 'toilets' | 'truck_parking' | 'emergency_bay';
+  name: string;
+  /** false when the name is the generic default (e.g. "WC") */
+  named: boolean;
+  lat: number;
+  lng: number;
+  operator: string;
+  opening_hours: string;
+  fee: boolean | null;
+  /** fee value when OSM gives an amount, e.g. "0.3€" */
+  fee_text: string;
+  customers_only: boolean;
+  wheelchair: boolean | null;
+  changing_table: boolean | null;
+  /** rest areas: whether OSM marks toilets there */
+  toilets: boolean | null;
+  capacity: number | null;
+  source: string;
+}
+
 export interface RailStation {
   id: string;
   name: string;
@@ -1172,6 +1194,7 @@ export interface DashboardData {
   rail_stations?: RailStation[];
   energy_stations?: EnergyStation[];
   parcel_lockers?: ParcelLocker[];
+  road_stops?: RoadStop[];
   fire_stations?: PublicService[];
   hospitals?: PublicService[];
   pharmacies?: PublicService[];
@@ -1573,6 +1596,7 @@ export interface ActiveLayers {
   rail_stations: boolean;
   energy_stations: boolean;
   parcel_lockers: boolean;
+  road_stops: boolean;
   fire_stations: boolean;
   hospitals: boolean;
   pharmacies: boolean;

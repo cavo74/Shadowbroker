@@ -83,6 +83,10 @@ enum MapItem: Identifiable, Hashable {
         case "fuel": return "ČERPACIA STANICA"
         case "charger": return "NABÍJAČKA"
         case "parcel": return "VÝDAJNÝ BOX"
+        case "rest": return "ODPOČÍVADLO"
+        case "wc": return "WC"
+        case "truckpark": return "PARKOVISKO PRE KAMIÓNY"
+        case "bay": return "NÚDZOVÝ ZÁLIV"
         case "speedcam": return "RÝCHLOSTNÝ RADAR"
         case "police": return "POLÍCIA"
         case "roadweather": return "CESTNÁ METEOSTANICA"
@@ -140,6 +144,10 @@ enum MapItem: Identifiable, Hashable {
         case "fuel": return "fuelpump.fill"
         case "charger": return "bolt.car.fill"
         case "parcel": return "shippingbox.fill"
+        case "rest": return "cup.and.saucer.fill"
+        case "wc": return "toilet.fill"
+        case "truckpark": return "truck.box.fill"
+        case "bay": return "car.side.fill"
         case "speedcam": return "camera.fill"
         case "police": return "shield.fill"
         case "roadweather": return "thermometer.medium"
@@ -162,6 +170,10 @@ enum MapItem: Identifiable, Hashable {
             case "fuel": return Theme.amber
             case "charger": return Theme.cyan
             case "parcel": return p.detail == "mimo prevádzky" ? Theme.dim : Self.parcelColor(p.subtype)
+            case "rest": return Theme.green
+            case "wc": return Theme.cyan
+            case "truckpark": return Color(red: 0.35, green: 0.55, blue: 1)
+            case "bay": return Theme.orange
             case "speedcam": return Theme.red
             case "police": return Color(red: 0.35, green: 0.55, blue: 1)
             case "roadweather":
