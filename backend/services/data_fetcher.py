@@ -1323,6 +1323,18 @@ def start_scheduler():
         misfire_grace_time=300,
     )
 
+    # Volcanoes — daily, on its own. The startup batch shares two slow workers with
+    # heavier feeds and its turn often times out before it starts, leaving the layer empty.
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_volcanoes, "fetch_volcanoes"),
+        "interval",
+        hours=24,
+        id="volcanoes",
+        max_instances=1,
+        misfire_grace_time=3600,
+        next_run_time=datetime.utcnow() + timedelta(seconds=300),
+    )
+
     # VIIRS change detection — every 12 hours (monthly composites, no rush)
     _scheduler.add_job(
         lambda: _run_task_with_health(fetch_viirs_change_nodes, "fetch_viirs_change_nodes"),

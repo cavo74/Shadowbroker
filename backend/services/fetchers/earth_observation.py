@@ -446,9 +446,10 @@ def fetch_volcanoes():
         logger.info(f"Volcanoes: {len(volcanoes)} Holocene volcanoes loaded")
     except (ConnectionError, TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
         logger.error(f"Error fetching volcanoes: {e}")
-    with _data_lock:
-        latest_data["volcanoes"] = volcanoes
+    # Reference data: a failed fetch keeps the volcanoes already loaded.
     if volcanoes:
+        with _data_lock:
+            latest_data["volcanoes"] = volcanoes
         _mark_fresh("volcanoes")
 
 
