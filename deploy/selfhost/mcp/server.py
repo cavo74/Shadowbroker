@@ -1591,8 +1591,10 @@ async def my_car() -> dict[str, Any]:
     Each car: name, lat/lon, locked, alarm, engine_running, moving, speed_kmh,
     cabin/outside/engine temperature, 12 V battery voltage, fuel_pct, plug-in hybrid
     traction battery (battery_soc %, ev_range_km, charging, plugged_in), range_km and
-    mileage when the car reports them, online, and age_s (seconds since the last report). Resolve the
-    address yourself from the coordinates if the user asks where it is.
+    mileage when the car reports them, online, and age_s (seconds since the last report).
+    Body: doors_open (list: driver, passenger, back_left, back_right), trunk_open,
+    hood_open, handbrake, service_mode. Resolve the address yourself from the
+    coordinates if the user asks where it is. For trips and alarms use car_trips.
     """
     data = await sb_command("get_layer_slice", {"layers": ["pandora_vehicles"]})
     cars = (data.get("layers") or {}).get("pandora_vehicles") or []
@@ -1604,12 +1606,66 @@ async def my_car() -> dict[str, Any]:
             "name", "model", "lat", "lng", "locked", "alarm", "engine_running", "ignition", "moving", "speed_kmh",
             "heading", "cabin_temp", "outside_temp", "engine_temp", "voltage", "fuel_pct", "battery_soc", "ev_range_km",
             "range_km", "charging", "plugged_in", "mileage_km", "online",
+            "doors_open", "trunk_open", "hood_open", "handbrake", "service_mode",
+            "tire_pressure", "km_to_service", "days_to_service",
             "updated", "age_s")}
         row["lon"] = row.pop("lng")
         if c.get("updated"):
             row["age_s"] = max(0, int(time.time() - c["updated"]))
         out.append(row)
     return {"count": len(out), "cars": out, "source": "Pandora Online"}
+
+
+@server.tool(annotations=READ_ONLY)
+async def car_trips(days: int = 7, limit: int = 20) -> dict[str, Any]:
+    """The owner's car trips and security events from the Pandora alarm (read-only).
+
+    days: how far back (1-90, default 7). limit: most trips/events listed (default 20).
+    Totals for today, 7 and 30 days (trips, km, drive minutes). Each trip: start/end
+    (local time), minutes, km, max_kmh, from/to lat/lon, alarm. Each event: time
+    (local), kind (locked, unlocked, alarm, trunk, engine_start, engine_stop, refuel,
+    collision, failed_start, power_loss, power_dip, tire_pressure), lat/lon. "trunk"
+    means the trunk was opened while the car was armed. Resolve places yourself.
+    """
+    data = await sb_command("get_layer_slice", {"layers": ["pandora_vehicles"]})
+    cars = (data.get("layers") or {}).get("pandora_vehicles") or []
+    if not cars:
+        return {"count": 0, "cars": [], "note": "No Pandora data (not configured or not loaded yet)."}
+    days = max(1, min(90, int(days)))
+    limit = max(1, min(100, int(limit)))
+
+    def local(ts: Any) -> str | None:
+        return datetime.fromtimestamp(ts, FAMILY_TZ).strftime("%Y-%m-%d %H:%M") if ts else None
+
+    def totals(t: dict[str, Any]) -> dict[str, Any]:
+        return {"trips": t.get("trips"), "km": t.get("km"), "drive_min": round((t.get("drive_s") or 0) / 60)}
+
+    out = []
+    for car in cars:
+        # at least 30 days, so the month totals stay whole
+        resp = await http.get(f"{BACKEND_URL}/api/app/cars/{car['id']}/history",
+                              params={"days": max(days, 30)}, timeout=30)
+        if resp.status_code != 200:
+            out.append({"name": car.get("name"), "error": f"history HTTP {resp.status_code}"})
+            continue
+        h = resp.json()
+        since = time.time() - days * 86400
+        h["trips"] = [t for t in h.get("trips", []) if t["start"] >= since]
+        h["events"] = [e for e in h.get("events", []) if e["time"] >= since]
+        trips = [{
+            "start": local(t["start"]), "end": local(t.get("end")),
+            "minutes": round(((t.get("end") or t["start"]) - t["start"]) / 60),
+            "km": t.get("km"), "max_kmh": t.get("max_kmh"),
+            "from": t.get("from"), "to": t.get("to"), "alarm": t.get("alarm"),
+        } for t in h.get("trips", [])[:limit]]
+        events = [{"time": local(e["time"]), "kind": e["kind"], "at": e.get("at")} for e in h.get("events", [])[:limit]]
+        alarms = [local(e["time"]) for e in h.get("events", []) if e["kind"] in ("alarm", "collision", "power_loss")]
+        out.append({
+            "name": car.get("name"),
+            "today": totals(h.get("today") or {}), "week": totals(h.get("week") or {}), "month": totals(h.get("month") or {}),
+            "alarms": alarms, "trips": trips, "events": events,
+        })
+    return {"days": days, "cars": out, "source": "Pandora Online", "timezone": "Europe/Bratislava"}
 
 
 # --------------------------------------------------------------------------- family (OwnTracks)
