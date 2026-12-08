@@ -15,6 +15,8 @@ import functools
 import gc
 import itertools
 import logging
+import sys
+import traceback
 import threading
 import time
 
@@ -154,3 +156,49 @@ def start() -> None:
         return
     _started = True
     threading.Thread(target=_loop, name="mem-watch", daemon=True).start()
+
+
+# --- event-loop stall watch -------------------------------------------------
+
+_LOOP_STALL_S = 3.0
+_STACK_EVERY_S = 60.0
+_loop_beat = 0.0
+_loop_thread_id: int | None = None
+
+
+async def _beat() -> None:
+    import asyncio
+
+    global _loop_beat, _loop_thread_id
+    _loop_thread_id = threading.get_ident()
+    while True:
+        _loop_beat = time.monotonic()
+        await asyncio.sleep(0.5)
+
+
+def _stall_loop() -> None:
+    last_dump = 0.0
+    while True:
+        time.sleep(1.0)
+        try:
+            if not _loop_beat or _loop_thread_id is None:
+                continue
+            stalled = time.monotonic() - _loop_beat
+            if stalled < _LOOP_STALL_S or time.monotonic() - last_dump < _STACK_EVERY_S:
+                continue
+            frame = sys._current_frames().get(_loop_thread_id)
+            if frame is None:
+                continue
+            last_dump = time.monotonic()
+            stack = "".join(traceback.format_stack(frame)[-25:])
+            logger.warning("event loop stalled %.1fs; running: %s; loop stack:\n%s", stalled, _running(), stack)
+        except Exception:
+            logger.exception("event loop watch failed")
+
+
+def start_loop_watch() -> None:
+    """Call from inside the running event loop: logs the loop's stack when it stalls."""
+    import asyncio
+
+    asyncio.get_running_loop().create_task(_beat())
+    threading.Thread(target=_stall_loop, name="loop-watch", daemon=True).start()

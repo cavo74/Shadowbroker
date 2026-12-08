@@ -2761,6 +2761,10 @@ async def lifespan(app: FastAPI):
 
     validate_env(strict=not _MESH_ONLY)
 
+    from services import mem_watch
+
+    mem_watch.start_loop_watch()
+
     if _MESH_ONLY:
         logger.info("MESH_ONLY enabled â€” skipping global data fetchers/schedulers.")
     else:
