@@ -15,8 +15,10 @@ USER root
 COPY --chown=1001:0 backend/auth.py /app/auth.py
 COPY --chown=1001:0 backend/main.py /app/main.py
 COPY --chown=1001:0 backend/routers/data.py /app/routers/data.py
+COPY --chown=1001:0 backend/routers/sigint.py /app/routers/sigint.py
 COPY --chown=1001:0 backend/services/cctv_pipeline.py /app/services/cctv_pipeline.py
 COPY --chown=1001:0 backend/services/data_fetcher.py /app/services/data_fetcher.py
+COPY --chown=1001:0 backend/services/mem_watch.py /app/services/mem_watch.py
 COPY --chown=1001:0 backend/services/layer_enable_refresh.py /app/services/layer_enable_refresh.py
 COPY --chown=1001:0 backend/services/fetchers/_store.py /app/services/fetchers/_store.py
 COPY --chown=1001:0 backend/services/fetchers/slovakia.py /app/services/fetchers/slovakia.py
