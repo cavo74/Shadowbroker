@@ -109,6 +109,41 @@
       "name": "DW",
       "url": "https://rss.dw.com/xml/rss-en-world",
       "weight": 4
+    },
+    {
+      "name": "BleepingComputer",
+      "url": "https://www.bleepingcomputer.com/feed/",
+      "weight": 4
+    },
+    {
+      "name": "The Hacker News",
+      "url": "https://feeds.feedburner.com/TheHackersNews",
+      "weight": 3
+    },
+    {
+      "name": "Krebs on Security",
+      "url": "https://krebsonsecurity.com/feed/",
+      "weight": 4
+    },
+    {
+      "name": "The Record",
+      "url": "https://therecord.media/feed",
+      "weight": 4
+    },
+    {
+      "name": "DataBreaches.net",
+      "url": "https://databreaches.net/feed/",
+      "weight": 3
+    },
+    {
+      "name": "Have I Been Pwned",
+      "url": "https://feeds.feedburner.com/HaveIBeenPwnedLatestBreaches",
+      "weight": 4
+    },
+    {
+      "name": "SecurityWeek",
+      "url": "https://www.securityweek.com/feed/",
+      "weight": 3
     }
   ]
 }

@@ -86,6 +86,42 @@ import {
   svgCarrier,
   svgCctv,
   svgSatDish,
+  svgAirportLarge,
+  svgAirportMedium,
+  svgAirportSmall,
+  svgRoadClosure,
+  svgRoadWorks,
+  svgRoadDetour,
+  svgMeshRepeater,
+  svgRoadWet,
+  svgRoadSnow,
+  svgRoadIce,
+  svgRoadWeatherCold,
+  svgRoadWeatherWarm,
+  svgRoadWeather,
+  svgSpeedCamera,
+  svgPolice,
+  svgRailStation,
+  svgFuelPump,
+  svgBus,
+  svgTram,
+  svgTrolleybus,
+  svgCar,
+  svgBusStation,
+  svgEvCharger,
+  svgEvFast,
+  PARCEL_LOCKER_ICONS,
+  PARCEL_LOCKER_COLORS,
+  ROAD_STOP_ICONS,
+  ROAD_STOP_COLORS,
+  svgFireStation,
+  svgFireVolunteer,
+  svgHospital,
+  svgHospitalEr,
+  svgPharmacy,
+  svgEmbassy,
+  makeTrainBadge,
+  makeRadiationBadge,
   svgLoRaSat,
   svgScannerTower,
   svgWarning,
@@ -164,7 +200,7 @@ import {
   WEATHER_ICON_SPECS,
   CT_ICON_SPECS,
 } from '@/components/map/icons/AircraftIcons';
-import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/SatelliteIcons';
+import { makeSatSvg, makeISSSvg } from '@/components/map/icons/SatelliteIcons';
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
@@ -186,15 +222,38 @@ import {
 } from '@/components/map/MapMarkers';
 import type { DashboardData, Flight, KiwiSDR, MaplibreViewerProps, Scanner, Ship, SigintSignal } from '@/types/dashboard';
 import { useDataKeys } from '@/hooks/useDataStore';
+import { useTx } from '@/i18n';
+import { filterEnergyStations, useEnergyFilter } from '@/lib/energyFilter';
+import { filterParcelLockers, PARCEL_CARRIER_LABELS, useParcelCarriers } from '@/lib/parcelLockerFilter';
+import { filterRoadStops, useRoadStopKinds } from '@/lib/roadStopFilter';
+import EvAvailability from '@/components/EvAvailability';
+import { useTomTomChargers } from '@/components/map/hooks/useTomTomChargers';
+import { useBusStops } from '@/components/map/hooks/useBusStops';
+import StopDepartures from '@/components/StopDepartures';
+import { useStopRoute } from '@/components/map/hooks/useStopRoute';
+import { useFamilyTrack } from '@/components/map/hooks/useFamilyTrack';
+import { useCarHistory } from '@/components/map/hooks/useCarHistory';
+import AirportBoard from '@/components/AirportBoard';
+import PublicServiceDetails, { PUBLIC_SERVICE_COLORS } from '@/components/PublicServiceDetails';
+import RadiationDetails, { RADIATION_ICON_COLORS, radiationColor } from '@/components/RadiationDetails';
 import { emitViewState, onRequest as onMapControlRequest } from '@/lib/mapControlBus';
 import { useInterpolation } from '@/components/map/hooks/useInterpolation';
 import { useClusterLabels } from '@/components/map/hooks/useClusterLabels';
 import { spreadAlertItems } from '@/utils/alertSpread';
 import {
   applyTelegramAlertAvoidance,
+  meshcoreColor,
+  warningColor,
+  airfieldColor,
+  transitColor,
+  skRoadColor,
   telegramClusterKey,
   telegramClusterNearNewsAlert,
   telegramMapPinCoords,
+  buildFamilyGeoJSON,
+  buildPublicServicesGeoJSON,
+  buildRadiationGeoJSON,
+  FAMILY_STALE_S,
 } from '@/components/map/geoJSONBuilders';
 
 import { useViewportBounds } from '@/components/map/hooks/useViewportBounds';
@@ -326,6 +385,18 @@ function flightPayloadHasKnownRoute(entity: ReturnType<typeof findSelectedEntity
   );
 }
 
+function pointsGeoJSON(points: { name: string; lat: number; lng: number }[], type: string) {
+  if (!points.length) return null;
+  return {
+    type: 'FeatureCollection' as const,
+    features: points.map((pt) => ({
+      type: 'Feature' as const,
+      properties: { id: `${type}-${pt.lat}-${pt.lng}`, type, name: pt.name, lat: pt.lat, lng: pt.lng },
+      geometry: { type: 'Point' as const, coordinates: [pt.lng, pt.lat] },
+    })),
+  };
+}
+
 const MAP_EXTRA_DATA_KEYS = [
   'air_quality',
   'cctv',
@@ -341,6 +412,22 @@ const MAP_EXTRA_DATA_KEYS = [
   'gps_jamming',
   'internet_outages',
   'kiwisdr',
+  'meshcore_nodes',
+  'airfields',
+  'rail_stations',
+  'energy_stations',
+  'parcel_lockers',
+  'road_stops',
+  'sk_weather',
+  'radiation',
+  'weather',
+  'ba_transit',
+  'pandora_vehicles',
+  'family_members',
+  'fire_stations',
+  'hospitals',
+  'pharmacies',
+  'embassies',
   'military_bases',
   'power_plants',
   'psk_reporter',
@@ -350,6 +437,7 @@ const MAP_EXTRA_DATA_KEYS = [
   'satnogs_stations',
   'scanners',
   'sigint',
+  'sk_roads',
   'tinygs_satellites',
   'trains',
   'uap_sightings',
@@ -432,6 +520,7 @@ const MaplibreViewer = ({
   onSarAoiDropped,
   sarAoiListVersion,
 }: Omit<MaplibreViewerProps, 'data'>) => {
+  const tx = useTx();
   const coreData = useDataKeys([
     'tracked_flights',
     'commercial_flights',
@@ -552,6 +641,65 @@ const MaplibreViewer = ({
     mapRef,
     viewBoundsRef as React.MutableRefObject<ViewBounds | null> | undefined,
     backendViewportSyncEnabled,
+  );
+
+  // Fuel stations and chargers: OSM for the whole country, plus chargers only TomTom
+  // knows around the zoomed-in viewport.
+  const energyFilter = useEnergyFilter();
+  const tomtomChargers = useTomTomChargers(!!activeLayers.energy_stations, mapZoom, mapBounds);
+  const busStops = useBusStops(!!activeLayers.bus_stops, mapZoom, mapBounds);
+  const busStationsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stations, 'bus_station'), [busStops.stations]);
+  const busStopsGeoJSON = useMemo(() => pointsGeoJSON(busStops.stops, 'bus_stop'), [busStops.stops]);
+  const stopRoute = useStopRoute(
+    selectedEntity?.type === 'bus_stop' || selectedEntity?.type === 'bus_station' ? String(selectedEntity.id) : '',
+  );
+  const publicServicesGeoJSON = useMemo(
+    () =>
+      buildPublicServicesGeoJSON(
+        activeLayers.fire_stations ? data?.fire_stations : undefined,
+        activeLayers.hospitals ? data?.hospitals : undefined,
+        activeLayers.pharmacies ? data?.pharmacies : undefined,
+        activeLayers.embassies ? data?.embassies : undefined,
+      ),
+    [activeLayers.fire_stations, activeLayers.hospitals, activeLayers.pharmacies, activeLayers.embassies,
+      data?.fire_stations, data?.hospitals, data?.pharmacies, data?.embassies],
+  );
+  const radiationGeoJSON = useMemo(
+    () => (activeLayers.radiation ? buildRadiationGeoJSON(data?.radiation) : null),
+    [activeLayers.radiation, data?.radiation],
+  );
+  const familyGeoJSON = useMemo(
+    () => (activeLayers.family ? buildFamilyGeoJSON(data?.family_members) : null),
+    [activeLayers.family, data?.family_members],
+  );
+  const [familyTrackHours, setFamilyTrackHours] = useState(24);
+  const selectedFamily =
+    selectedEntity?.type === 'family_member'
+      ? data?.family_members?.find((m) => sameEntityId(m.id, selectedEntity.id))
+      : undefined;
+  const familyTrack = useFamilyTrack(selectedFamily?.user ?? null, familyTrackHours, selectedFamily?.color ?? '#22d3ee');
+  const selectedCarId =
+    selectedEntity?.type === 'pandora_vehicle'
+      ? data?.pandora_vehicles?.find((x) => sameEntityId(x.id, selectedEntity.id))?.id ?? null
+      : null;
+  const carHistory = useCarHistory(selectedCarId);
+  const allEnergyStations = useMemo(
+    () => (tomtomChargers.length ? [...(data?.energy_stations || []), ...tomtomChargers] : data?.energy_stations),
+    [data?.energy_stations, tomtomChargers],
+  );
+  const staticEnergyStations = useMemo(
+    () => (activeLayers.energy_stations ? filterEnergyStations(allEnergyStations, energyFilter) : undefined),
+    [activeLayers.energy_stations, allEnergyStations, energyFilter],
+  );
+  const parcelCarriers = useParcelCarriers();
+  const staticParcelLockers = useMemo(
+    () => (activeLayers.parcel_lockers ? filterParcelLockers(data?.parcel_lockers, parcelCarriers) : undefined),
+    [activeLayers.parcel_lockers, data?.parcel_lockers, parcelCarriers],
+  );
+  const roadStopKinds = useRoadStopKinds();
+  const staticRoadStops = useMemo(
+    () => (activeLayers.road_stops ? filterRoadStops(data?.road_stops, roadStopKinds) : undefined),
+    [activeLayers.road_stops, data?.road_stops, roadStopKinds],
   );
 
   useEffect(() => {
@@ -1091,6 +1239,38 @@ const MaplibreViewer = ({
     setTimeout(() => {
       loadImg('svgRadioTower', svgRadioTower);
       loadImg('svgSatDish', svgSatDish);
+      loadImg('svgAirportLarge', svgAirportLarge);
+      loadImg('svgAirportMedium', svgAirportMedium);
+      loadImg('svgAirportSmall', svgAirportSmall);
+      loadImg('svgRoadClosure', svgRoadClosure);
+      loadImg('svgRoadWorks', svgRoadWorks);
+      loadImg('svgRoadDetour', svgRoadDetour);
+      loadImg('svgMeshRepeater', svgMeshRepeater);
+      loadImg('svgRoadWet', svgRoadWet);
+      loadImg('svgRoadSnow', svgRoadSnow);
+      loadImg('svgRoadIce', svgRoadIce);
+      loadImg('svgRoadWeatherCold', svgRoadWeatherCold);
+      loadImg('svgRoadWeatherWarm', svgRoadWeatherWarm);
+      loadImg('svgRoadWeather', svgRoadWeather);
+      loadImg('svgSpeedCamera', svgSpeedCamera);
+      loadImg('svgPolice', svgPolice);
+      loadImg('svgRailStation', svgRailStation);
+      loadImg('svgFuelPump', svgFuelPump);
+      loadImg('svgBus', svgBus);
+      loadImg('svgTram', svgTram);
+      loadImg('svgTrolleybus', svgTrolleybus);
+      loadImg('svgCar', svgCar);
+      loadImg('svgBusStation', svgBusStation);
+      loadImg('svgEvCharger', svgEvCharger);
+      loadImg('svgEvFast', svgEvFast);
+      Object.entries(PARCEL_LOCKER_ICONS).forEach(([name, url]) => loadImg(name, url));
+      Object.entries(ROAD_STOP_ICONS).forEach(([name, url]) => loadImg(name, url));
+      loadImg('svgFireStation', svgFireStation);
+      loadImg('svgFireVolunteer', svgFireVolunteer);
+      loadImg('svgHospital', svgHospital);
+      loadImg('svgHospitalEr', svgHospitalEr);
+      loadImg('svgPharmacy', svgPharmacy);
+      loadImg('svgEmbassy', svgEmbassy);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
       loadImg('svgPlanePink', svgPlanePink);
@@ -1157,8 +1337,13 @@ const MaplibreViewer = ({
       // ISS special icon (larger, with built-in halo ring)
       loadImg('sat-iss', makeISSSvg());
       // Train icons
-      loadImg('train-amtrak', makeTrainSvg('#ffffff'));
-      loadImg('train-fin', makeTrainSvg('#ffffff'));
+      loadImg('train-amtrak', makeTrainBadge('#f97316'));
+      loadImg('train-fin', makeTrainBadge('#38bdf8'));
+      // Radiation stations: one trefoil per dose-rate colour, plain and anomalous
+      for (const [lvl, color] of RADIATION_ICON_COLORS) {
+        loadImg(`radiation-${lvl}`, makeRadiationBadge(color));
+        loadImg(`radiation-${lvl}-anomaly`, makeRadiationBadge(color, true));
+      }
       // Military base icons (square with X or circle)
       for (const spec of MILBASE_ICON_SPECS) {
         loadImg(
@@ -1197,7 +1382,10 @@ const MaplibreViewer = ({
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
     initializeMap(e.target);
     setMapReady(true);
-  }, [initializeMap, theme, basemapPalette]);
+    // Report the starting view too, not only after the first move (the Waze button needs the centre).
+    const c = e.target.getCenter();
+    onViewStateChange?.({ zoom: e.target.getZoom(), latitude: c.lat, longitude: c.lng });
+  }, [initializeMap, theme, basemapPalette, onViewStateChange]);
 
   const onMapStyleData = useCallback((e: { target: maplibregl.Map }) => {
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
@@ -1303,6 +1491,18 @@ const MaplibreViewer = ({
   const staticVolcanoes = activeLayers.volcanoes ? data?.volcanoes : undefined;
   const staticFishingActivity = activeLayers.fishing_activity ? data?.fishing_activity : undefined;
   const staticTrains = activeLayers.trains ? data?.trains : undefined;
+  const staticSkRoads = activeLayers.sk_roads ? data?.sk_roads : undefined;
+  const staticMeshcoreNodes = activeLayers.meshcore ? data?.meshcore_nodes : undefined;
+  const staticAirfields = activeLayers.airfields ? data?.airfields : undefined;
+  const staticRailStations = activeLayers.rail_stations ? data?.rail_stations : undefined;
+  const staticSkWeather = activeLayers.sk_weather ? data?.sk_weather : undefined;
+  const staticBaTransit = useMemo(() => {
+    if (!activeLayers.ba_transit && !activeLayers.sk_buses) return undefined;
+    return data?.ba_transit?.filter((v) =>
+      (v.category ?? 'mhd') === 'mhd' ? activeLayers.ba_transit : activeLayers.sk_buses,
+    );
+  }, [data?.ba_transit, activeLayers.ba_transit, activeLayers.sk_buses]);
+  const staticPandora = activeLayers.pandora ? data?.pandora_vehicles : undefined;
   const staticUapSightings = activeLayers.uap_sightings ? data?.uap_sightings : undefined;
   const staticWastewater = activeLayers.wastewater ? data?.wastewater : undefined;
   const staticCrowdthreat = activeLayers.crowdthreat ? data?.crowdthreat : undefined;
@@ -1450,6 +1650,16 @@ const MaplibreViewer = ({
       fishingActivity: staticFishingActivity,
       ships: data?.ships,
       trains: staticTrains,
+      skRoads: staticSkRoads,
+      meshcoreNodes: staticMeshcoreNodes,
+      airfields: staticAirfields,
+      railStations: staticRailStations,
+      energyStations: staticEnergyStations,
+      parcelLockers: staticParcelLockers,
+      roadStops: staticRoadStops,
+      skWeather: staticSkWeather,
+      baTransit: staticBaTransit,
+      pandoraVehicles: staticPandora,
       uapSightings: staticUapSightings,
       wastewater: staticWastewater,
       crowdthreat: staticCrowdthreat,
@@ -1475,6 +1685,16 @@ const MaplibreViewer = ({
       staticFishingActivity,
       data?.ships,
       staticTrains,
+      staticSkRoads,
+      staticMeshcoreNodes,
+      staticAirfields,
+      staticRailStations,
+      staticEnergyStations,
+      staticParcelLockers,
+      staticRoadStops,
+      staticSkWeather,
+      staticBaTransit,
+      staticPandora,
       staticUapSightings,
       staticWastewater,
       staticCrowdthreat,
@@ -1501,6 +1721,16 @@ const MaplibreViewer = ({
         volcanoes: activeLayers.volcanoes,
         fishing_activity: activeLayers.fishing_activity,
         trains: activeLayers.trains,
+        sk_roads: activeLayers.sk_roads,
+        meshcore: activeLayers.meshcore,
+        airfields: activeLayers.airfields,
+        rail_stations: activeLayers.rail_stations,
+        energy_stations: activeLayers.energy_stations,
+        parcel_lockers: activeLayers.parcel_lockers,
+        road_stops: activeLayers.road_stops,
+        sk_weather: activeLayers.sk_weather,
+        ba_transit: activeLayers.ba_transit || activeLayers.sk_buses,
+        pandora: activeLayers.pandora,
         uap_sightings: activeLayers.uap_sightings,
         wastewater: activeLayers.wastewater,
         crowdthreat: activeLayers.crowdthreat,
@@ -1526,6 +1756,17 @@ const MaplibreViewer = ({
       activeLayers.volcanoes,
       activeLayers.fishing_activity,
       activeLayers.trains,
+      activeLayers.sk_roads,
+      activeLayers.meshcore,
+      activeLayers.airfields,
+      activeLayers.rail_stations,
+      activeLayers.energy_stations,
+      activeLayers.parcel_lockers,
+      activeLayers.road_stops,
+      activeLayers.sk_weather,
+      activeLayers.ba_transit,
+      activeLayers.sk_buses,
+      activeLayers.pandora,
       activeLayers.uap_sightings,
       activeLayers.wastewater,
       activeLayers.crowdthreat,
@@ -1552,6 +1793,16 @@ const MaplibreViewer = ({
     volcanoesGeoJSON,
     fishingGeoJSON,
     trainsGeoJSON,
+    skRoadsGeoJSON,
+    meshcoreGeoJSON,
+    airfieldsGeoJSON,
+    railStationsGeoJSON,
+    energyStationsGeoJSON,
+    parcelLockersGeoJSON,
+    roadStopsGeoJSON,
+    skWeatherGeoJSON,
+    transitGeoJSON,
+    pandoraGeoJSON,
     uapSightingsGeoJSON,
     wastewaterGeoJSON,
     crowdthreatGeoJSON,
@@ -1866,6 +2117,33 @@ const MaplibreViewer = ({
     fishingGeoJSON && 'fishing-clusters',
     fishingGeoJSON && 'fishing-layer',
     trainsGeoJSON && 'trains-layer',
+    skRoadsGeoJSON && 'sk-roads-layer',
+    skRoadsGeoJSON && 'sk-roads-situations',
+    skRoadsGeoJSON && 'sk-roads-conditions',
+    skRoadsGeoJSON && 'sk-roads-weather',
+    skRoadsGeoJSON && 'sk-roads-osm',
+    meshcoreGeoJSON && 'meshcore-clusters',
+    meshcoreGeoJSON && 'meshcore-layer',
+    meshcoreGeoJSON && 'meshcore-repeaters',
+    airfieldsGeoJSON && 'airfields-large',
+    airfieldsGeoJSON && 'airfields-medium',
+    airfieldsGeoJSON && 'airfields-small',
+    railStationsGeoJSON && 'rail-stations-layer',
+    energyStationsGeoJSON && 'energy-stations-layer',
+    parcelLockersGeoJSON && 'parcel-lockers-layer',
+    roadStopsGeoJSON && 'road-stops-major',
+    roadStopsGeoJSON && 'road-stops-minor',
+    skWeatherGeoJSON && 'sk-weather-warn',
+    skWeatherGeoJSON && 'sk-weather-temp',
+    transitGeoJSON && 'transit-layer',
+    busStationsGeoJSON && 'bus-stations-layer',
+    busStopsGeoJSON && 'bus-stops-layer',
+    pandoraGeoJSON && 'pandora-layer',
+    familyGeoJSON && 'family-layer',
+    publicServicesGeoJSON && 'public-services-layer',
+    publicServicesGeoJSON && 'public-services-minor',
+    publicServicesGeoJSON && 'public-services-embassies',
+    radiationGeoJSON && 'radiation-layer',
     uapSightingsGeoJSON && 'uap-sightings-cluster-bg',
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
@@ -1958,6 +2236,23 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'meshtastic-source', meshtasticGeoJSON, 60);
   useImperativeSource(mapForHook, 'aprs-source', aprsGeoJSON, 60);
   useImperativeSource(mapForHook, 'trains', trainsGeoJSON, 60);
+  useImperativeSource(mapForHook, 'sk-roads-source', skRoadsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'meshcore-source', meshcoreGeoJSON, 120);
+  useImperativeSource(mapForHook, 'airfields-source', airfieldsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'rail-stations-source', railStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'energy-stations-source', energyStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'parcel-lockers-source', parcelLockersGeoJSON, 120);
+  useImperativeSource(mapForHook, 'road-stops-source', roadStopsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'sk-weather-source', skWeatherGeoJSON, 120);
+  useImperativeSource(mapForHook, 'transit-source', transitGeoJSON, 60);
+  useImperativeSource(mapForHook, 'pandora-source', pandoraGeoJSON, 30);
+  useImperativeSource(mapForHook, 'family-source', familyGeoJSON, 30);
+  useImperativeSource(mapForHook, 'public-services-source', publicServicesGeoJSON, 120);
+  useImperativeSource(mapForHook, 'radiation-source', radiationGeoJSON, 120);
+  useImperativeSource(mapForHook, 'family-track-source', familyTrack, 0);
+  useImperativeSource(mapForHook, 'bus-stations-source', busStationsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'bus-stops-source', busStopsGeoJSON, 120);
+  useImperativeSource(mapForHook, 'stop-route-source', stopRoute.geojson, 0);
   useImperativeSource(mapForHook, 'sar-aois', sarAoisGeoJSON, 120);
   useImperativeSource(mapForHook, 'sar-anomalies', sarAnomaliesGeoJSON, 120);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
@@ -2042,6 +2337,7 @@ const MaplibreViewer = ({
           onViewStateChange?.({
             zoom: currentViewState.zoom,
             latitude: currentViewState.latitude,
+            longitude: currentViewState.longitude,
           });
           updateBounds();
         }}
@@ -4742,9 +5038,675 @@ const MaplibreViewer = ({
             type="symbol"
             layout={{
               'icon-image': ['get', 'iconId'],
-              'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 4, 0.5, 8, 0.8, 12, 1.0],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 5, 0.4, 8, 0.6, 12, 0.85],
               'icon-allow-overlap': true,
             }}
+          />
+        </Source>
+
+        {/* Slovak roads — SSC closures/conditions/road weather + OSM speed cameras/police */}
+        <Source id="sk-roads-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="sk-roads-layer"
+            type="circle"
+            minzoom={5}
+            filter={['match', ['get', 'kind'], ['situation', 'condition', 'weather', 'speed_camera', 'police'], false, true]}
+            layout={{ 'circle-sort-key': ['get', 'sortKey'] }}
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': [
+                'interpolate', ['linear'], ['zoom'],
+                5, ['*', ['get', 'radius'], 0.6],
+                9, ['get', 'radius'],
+                13, ['*', ['get', 'radius'], 1.6],
+              ],
+              'circle-stroke-color': 'rgba(0,0,0,0.85)',
+              'circle-stroke-width': 1,
+              'circle-opacity': 0.9,
+            }}
+          />
+          {/* Closures, restrictions and detours as traffic-sign badges */}
+          <Layer
+            id="sk-roads-situations"
+            type="symbol"
+            minzoom={5}
+            filter={['==', ['get', 'kind'], 'situation']}
+            layout={{
+              'icon-image': [
+                'match', ['get', 'subtype'],
+                'closure', 'svgRoadClosure',
+                'detour', 'svgRoadDetour',
+                'svgRoadWorks',
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 9, 0.6, 13, 0.85],
+              'icon-allow-overlap': true,
+              'symbol-sort-key': ['match', ['get', 'subtype'], 'closure', 0, 'detour', 2, 1],
+            }}
+          />
+          {/* Road surface: wet (drop), snow (flake), ice (warning sign) */}
+          <Layer
+            id="sk-roads-conditions"
+            type="symbol"
+            minzoom={5}
+            filter={['==', ['get', 'kind'], 'condition']}
+            layout={{
+              'icon-image': [
+                'match', ['get', 'severity'],
+                'critical', 'svgRoadIce',
+                'warning', 'svgRoadSnow',
+                'svgRoadWet',
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.35, 9, 0.55, 13, 0.8],
+              'icon-allow-overlap': true,
+              'symbol-sort-key': ['match', ['get', 'severity'], 'critical', 0, 'warning', 1, 2],
+            }}
+          />
+          {/* Road weather stations */}
+          <Layer
+            id="sk-roads-weather"
+            type="symbol"
+            minzoom={6}
+            filter={['==', ['get', 'kind'], 'weather']}
+            layout={{
+              'icon-image': [
+                'case',
+                ['!', ['has', 'temp']], 'svgRoadWeather',
+                ['<=', ['get', 'temp'], 0], 'svgRoadWeatherCold',
+                'svgRoadWeatherWarm',
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 10, 0.55, 13, 0.75],
+              'icon-allow-overlap': true,
+            }}
+          />
+          {/* OpenStreetMap speed cameras and police stations (zoomed in only; ~1,100 points) */}
+          <Layer
+            id="sk-roads-osm"
+            type="symbol"
+            minzoom={8}
+            filter={['match', ['get', 'kind'], ['speed_camera', 'police'], true, false]}
+            layout={{
+              'icon-image': ['match', ['get', 'kind'], 'speed_camera', 'svgSpeedCamera', 'svgPolice'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 12, 0.6, 15, 0.75],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['match', ['get', 'kind'], 'speed_camera', 0, 1],
+            }}
+          />
+          <Layer
+            id="sk-roads-label"
+            type="symbol"
+            minzoom={8}
+            layout={{
+              'text-field': ['get', 'label'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.4],
+              'text-anchor': 'top',
+              'text-allow-overlap': false,
+            }}
+            paint={{
+              'text-color': '#67e8f9',
+              'text-halo-color': 'rgba(0,0,0,0.9)',
+              'text-halo-width': 1,
+            }}
+          />
+        </Source>
+
+        {/* MeshCore LoRa mesh nodes */}
+        <Source
+          id="meshcore-source"
+          type="geojson"
+          data={EMPTY_FC}
+          cluster={true}
+          clusterRadius={40}
+          clusterMaxZoom={9}
+        >
+          <Layer
+            id="meshcore-clusters"
+            type="circle"
+            filter={['has', 'point_count']}
+            paint={{
+              'circle-color': 'rgba(16,185,129,0.35)',
+              'circle-stroke-color': '#10b981',
+              'circle-stroke-width': 1,
+              'circle-radius': ['step', ['get', 'point_count'], 12, 20, 16, 100, 22],
+            }}
+          />
+          <Layer
+            id="meshcore-cluster-count"
+            type="symbol"
+            filter={['has', 'point_count']}
+            layout={{
+              'text-field': ['get', 'point_count_abbreviated'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+            }}
+            paint={{ 'text-color': '#d1fae5' }}
+          />
+          <Layer
+            id="meshcore-layer"
+            type="circle"
+            filter={['all', ['!', ['has', 'point_count']], ['!=', ['get', 'node_type'], 'repeater']]}
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 5, 14, 7],
+              'circle-stroke-color': '#022c22',
+              'circle-stroke-width': 1,
+            }}
+          />
+          <Layer
+            id="meshcore-repeaters"
+            type="symbol"
+            filter={['all', ['!', ['has', 'point_count']], ['==', ['get', 'node_type'], 'repeater']]}
+            layout={{
+              'icon-image': 'svgMeshRepeater',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 10, 0.6, 14, 0.8],
+              'icon-allow-overlap': true,
+            }}
+          />
+        </Source>
+
+        {/* Bratislava region buses, trams and trolleybuses (timetable positions) */}
+        <Source id="transit-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="transit-layer"
+            type="symbol"
+            minzoom={8}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.28, 12, 0.5, 15, 0.75],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'line']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 15, 12],
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+              'text-allow-overlap': true,
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#ffffff', 'text-halo-color': ['get', 'color'], 'text-halo-width': 1.6 }}
+          />
+        </Source>
+
+        {/* Route of the line picked in a stop popup (OpenStreetMap) */}
+        <Source id="stop-route-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="stop-route-line"
+            type="line"
+            filter={['==', ['get', 'kind'], 'path']}
+            layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+            paint={{
+              'line-color': ['get', 'color'],
+              'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 16, 6],
+              'line-opacity': 0.85,
+            }}
+          />
+          <Layer
+            id="stop-route-stops"
+            type="circle"
+            filter={['==', ['get', 'kind'], 'stop']}
+            paint={{
+              'circle-color': '#ffffff',
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 16, 5],
+              'circle-stroke-color': ['get', 'color'],
+              'circle-stroke-width': 2,
+            }}
+          />
+          <Layer
+            id="stop-route-labels"
+            type="symbol"
+            minzoom={13}
+            filter={['==', ['get', 'kind'], 'stop']}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10,
+              'text-offset': [0, 0.9],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Bus stops (from zoom 13) and bus stations (OpenStreetMap), below the vehicles */}
+        <Source id="bus-stops-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="bus-stops-layer"
+            type="circle"
+            minzoom={13}
+            paint={{
+              'circle-color': '#ffffff',
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 2.5, 16, 5],
+              'circle-stroke-color': '#1d4ed8',
+              'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 1, 16, 2],
+            }}
+          />
+          <Layer
+            id="bus-stops-labels"
+            type="symbol"
+            minzoom={15}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10,
+              'text-offset': [0, 0.9],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#bfdbfe', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+        <Source id="bus-stations-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="bus-stations-layer"
+            type="symbol"
+            minzoom={9}
+            layout={{
+              'icon-image': 'svgBusStation',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.35, 13, 0.6, 16, 0.8],
+              'icon-allow-overlap': false,
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.3],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#bfdbfe', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Own car from the Pandora alarm (read-only) */}
+        <Source id="pandora-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="pandora-layer"
+            type="symbol"
+            layout={{
+              'icon-image': 'svgCar',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 12, 0.8, 16, 1],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'text-field': ['step', ['zoom'], '', 9, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 11,
+              'text-offset': [0, 1.5],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#ddd6fe', 'text-halo-color': '#020617', 'text-halo-width': 1.4 }}
+          />
+        </Source>
+
+        {/* Family track (OwnTracks fixes of the member whose popup is open) */}
+        <Source id="family-track-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="family-track-line"
+            type="line"
+            filter={['==', ['get', 'kind'], 'line']}
+            layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+            paint={{
+              'line-color': ['get', 'color'],
+              'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 16, 4],
+              'line-opacity': 0.8,
+            }}
+          />
+          <Layer
+            id="family-track-fixes"
+            type="circle"
+            minzoom={11}
+            filter={['==', ['get', 'kind'], 'fix']}
+            paint={{
+              'circle-color': '#ffffff',
+              'circle-radius': 2.5,
+              'circle-stroke-color': ['get', 'color'],
+              'circle-stroke-width': 1.5,
+            }}
+          />
+          <Layer
+            id="family-track-times"
+            type="symbol"
+            minzoom={15}
+            filter={['==', ['get', 'kind'], 'fix']}
+            layout={{
+              'text-field': ['get', 'time'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10,
+              'text-offset': [0, 0.8],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Fire stations, hospitals, pharmacies, embassies (OpenStreetMap); volunteer brigades and pharmacies from zoom 11 */}
+        <Source id="public-services-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="public-services-minor"
+            type="symbol"
+            minzoom={11}
+            filter={['==', ['get', 'minor'], 1]}
+            layout={{
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.4, 15, 0.6],
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e5e7eb', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+          <Layer
+            id="public-services-layer"
+            type="symbol"
+            minzoom={6}
+            filter={['all', ['==', ['get', 'minor'], 0], ['!=', ['get', 'kind'], 'embassy']]}
+            layout={{
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 11, 0.55, 15, 0.7],
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#f1f5f9', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+          {/* Embassies from a continental view: Slovak missions across Europe are few */}
+          <Layer
+            id="public-services-embassies"
+            type="symbol"
+            minzoom={3}
+            filter={['==', ['get', 'kind'], 'embassy']}
+            layout={{
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.3, 6, 0.4, 11, 0.55, 15, 0.7],
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#f1f5f9', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Gamma dose rate stations: radiation trefoil coloured by µSv/h, red ring for an anomaly */}
+        <Source id="radiation-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="radiation-layer"
+            type="symbol"
+            layout={{
+              'icon-image': [
+                'concat',
+                'radiation-',
+                ['step', ['get', 'usv'], 'normal', 0.2, 'raised', 0.3, 'elevated', 1, 'high'],
+                ['case', ['==', ['get', 'anomaly'], 1], '-anomaly', ''],
+              ],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 2, ['case', ['==', ['get', 'anomaly'], 1], 0.42, 0.28],
+                6, ['case', ['==', ['get', 'anomaly'], 1], 0.55, 0.4], 10, 0.62],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'symbol-sort-key': ['get', 'rank'],
+            }}
+            paint={{ 'icon-opacity': ['case', ['==', ['get', 'volunteer'], 1], 0.75, 1] }}
+          />
+          <Layer
+            id="radiation-labels"
+            type="symbol"
+            minzoom={8}
+            layout={{
+              'text-field': ['get', 'label'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Family members (OwnTracks) */}
+        <Source id="family-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="family-layer"
+            type="circle"
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 8, 14, 12],
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': 2.5,
+              'circle-opacity': ['case', ['==', ['get', 'stale'], 1], 0.45, 1],
+              'circle-stroke-opacity': ['case', ['==', ['get', 'stale'], 1], 0.5, 1],
+            }}
+          />
+          <Layer
+            id="family-labels"
+            type="symbol"
+            layout={{
+              'text-field': ['get', 'tid'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 5, 8, 14, 11],
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            }}
+            paint={{ 'text-color': '#020617' }}
+          />
+          <Layer
+            id="family-names"
+            type="symbol"
+            minzoom={9}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 11,
+              'text-offset': [0, 1.5],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': ['get', 'color'], 'text-halo-color': '#020617', 'text-halo-width': 1.4 }}
+          />
+        </Source>
+
+        {/* Precipitation radar (RainViewer composite; free tiles stop at zoom 7 and are upscaled) */}
+        {activeLayers.weather_radar && data?.weather?.path && (
+          <Source
+            key={data.weather.path}
+            id="weather-radar-source"
+            type="raster"
+            tiles={[`${data.weather.host}${data.weather.path}/256/{z}/{x}/{y}/2/1_1.png`]}
+            tileSize={256}
+            maxzoom={7}
+            attribution="RainViewer"
+          >
+            <Layer id="weather-radar-layer" type="raster" paint={{ 'raster-opacity': 0.65, 'raster-fade-duration': 0 }} />
+          </Source>
+        )}
+
+        {/* Slovak district weather: temperature labels, SHMÚ warning halos */}
+        <Source id="sk-weather-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="sk-weather-warn"
+            type="circle"
+            minzoom={5}
+            filter={['>=', ['get', 'level'], 2]}
+            paint={{
+              'circle-color': ['get', 'warnColor'],
+              'circle-opacity': 0.28,
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 10, 10, 26],
+              'circle-stroke-color': ['get', 'warnColor'],
+              'circle-stroke-width': 1.5,
+            }}
+          />
+          <Layer
+            id="sk-weather-temp"
+            type="symbol"
+            minzoom={5}
+            layout={{
+              'text-field': ['step', ['zoom'], ['get', 'label'], 9, ['concat', ['get', 'label'], ' ', ['get', 'name']]],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 6, 10, 10, 13],
+              'text-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+            }}
+            paint={{ 'text-color': ['get', 'tempColor'], 'text-halo-color': '#020617', 'text-halo-width': 1.6 }}
+          />
+        </Source>
+
+        {/* Fuel stations and EV chargers (OpenStreetMap), filtered in the layer panel */}
+        <Source id="energy-stations-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="energy-stations-layer"
+            type="symbol"
+            minzoom={7}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.32, 11, 0.5, 14, 0.65],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#a7f3d0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Parcel lockers (SPS, GLS, OpenStreetMap), one colour per carrier, filtered in the layer panel */}
+        <Source id="parcel-lockers-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="parcel-lockers-layer"
+            type="symbol"
+            minzoom={9}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.3, 12, 0.48, 15, 0.62],
+              'icon-allow-overlap': ['step', ['zoom'], false, 14, true],
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 15, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Rest areas, motorway services and truck parking from zoom 7; WC and emergency bays from zoom 11 */}
+        <Source id="road-stops-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="road-stops-minor"
+            type="symbol"
+            minzoom={11}
+            filter={['==', ['get', 'minor'], 1]}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.38, 15, 0.58],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 15, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#e2e8f0', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+          <Layer
+            id="road-stops-major"
+            type="symbol"
+            minzoom={7}
+            filter={['==', ['get', 'minor'], 0]}
+            layout={{
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.34, 11, 0.5, 15, 0.65],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 12, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#bae6fd', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Rail stations (ŽSR GTFS) */}
+        <Source id="rail-stations-source" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="rail-stations-layer"
+            type="symbol"
+            minzoom={7}
+            layout={{
+              'icon-image': 'svgRailStation',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.35, 11, 0.55, 14, 0.7],
+              'icon-allow-overlap': false,
+              'symbol-sort-key': ['get', 'rank'],
+              'text-field': ['step', ['zoom'], '', 10, ['get', 'name']],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.2],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#fdba74', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
+          />
+        </Source>
+
+        {/* Airfields (OurAirports): big airports from far out, small strips when zoomed in */}
+        <Source id="airfields-source" type="geojson" data={EMPTY_FC}>
+          {(['large', 'medium', 'small'] as const).map((size) => (
+            <Layer
+              key={size}
+              id={`airfields-${size}`}
+              type="symbol"
+              minzoom={size === 'large' ? 2 : size === 'medium' ? 5 : 7}
+              filter={['==', ['get', 'size'], size]}
+              layout={{
+                'icon-image': size === 'large' ? 'svgAirportLarge' : size === 'medium' ? 'svgAirportMedium' : 'svgAirportSmall',
+                'icon-size': [
+                  'interpolate', ['linear'], ['zoom'],
+                  3, size === 'large' ? 0.45 : 0.35,
+                  10, size === 'small' ? 0.6 : 0.8,
+                ],
+                'icon-allow-overlap': true,
+                'icon-ignore-placement': true,
+              }}
+            />
+          ))}
+          <Layer
+            id="airfields-codes"
+            type="symbol"
+            minzoom={7}
+            layout={{
+              'text-field': ['get', 'code'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 1.3],
+              'text-anchor': 'top',
+              'text-allow-overlap': false,
+            }}
+            paint={{ 'text-color': '#bae6fd', 'text-halo-color': '#020617', 'text-halo-width': 1.2 }}
           />
         </Source>
 
@@ -4944,6 +5906,851 @@ const MaplibreViewer = ({
                     Status: <span className={train.status?.toLowerCase().includes('late') || train.status?.toLowerCase().includes('delay')
                       ? 'text-red-400' : 'text-green-400'}>{train.status || 'Active'}</span>
                   </div>
+                  {train.telemetry_quality === 'scheduled' && (
+                    <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('Position from the timetable, without delays.')}</div>
+                  )}
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Slovak road item popup */}
+        {selectedEntity?.type === 'sk_road' &&
+          (() => {
+            const item = data?.sk_roads?.find((r) => sameEntityId(r.id, selectedEntity.id));
+            if (!item) return null;
+            const kindLabel: Record<string, string> = {
+              situation: item.planned ? 'Plánovaná situácia' : 'Dopravná situácia',
+              condition: 'Zjazdnosť',
+              weather: 'Cestná meteostanica',
+              speed_camera: 'Rýchlostný radar',
+              police: 'Polícia',
+            };
+            const color = skRoadColor(item);
+            return (
+              <Popup
+                longitude={item.lng}
+                latitude={item.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+                maxWidth="320px"
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {item.title}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {kindLabel[item.kind] || item.kind} — {item.source}
+                  </div>
+                  {item.temperature_c != null && (
+                    <div className="map-popup-row">
+                      Teplota: <span className="text-white">{item.temperature_c} °C</span>
+                    </div>
+                  )}
+                  {item.description && (
+                    <div className="map-popup-row whitespace-pre-line text-white/90">{item.description}</div>
+                  )}
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* MeshCore node popup */}
+        {selectedEntity?.type === 'meshcore' &&
+          (() => {
+            const node = data?.meshcore_nodes?.find((n) => sameEntityId(n.id, selectedEntity.id));
+            if (!node) return null;
+            const color = meshcoreColor(node.node_type);
+            const lastSeen = node.last_advert ? new Date(node.last_advert) : null;
+            return (
+              <Popup
+                longitude={node.lng}
+                latitude={node.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {node.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    MeshCore {node.node_type}
+                  </div>
+                  {node.freq_mhz != null && (
+                    <div className="map-popup-row">
+                      Radio: <span className="text-white">
+                        {node.freq_mhz} MHz{node.bw_khz != null ? ` / BW ${node.bw_khz} kHz` : ''}
+                        {node.sf != null ? ` / SF${node.sf}` : ''}{node.cr != null ? ` / CR${node.cr}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {lastSeen && !Number.isNaN(lastSeen.getTime()) && (
+                    <div className="map-popup-row">
+                      Last advert: <span className="text-white">{lastSeen.toLocaleString()}</span>
+                    </div>
+                  )}
+                  <div className="map-popup-row">
+                    Key: <span className="text-white font-mono">{node.public_key.slice(0, 16)}…</span>
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Bus stop / station popup with timetable departures */}
+        {(selectedEntity?.type === 'bus_stop' || selectedEntity?.type === 'bus_station') &&
+          (() => {
+            const ex = (selectedEntity.extra || {}) as { name?: string; lat?: number; lng?: number };
+            if (ex.lat == null || ex.lng == null) return null;
+            const station = selectedEntity.type === 'bus_station';
+            return (
+              <Popup
+                longitude={ex.lng}
+                latitude={ex.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={10}
+                maxWidth="320px"
+              >
+                <div className="map-popup" style={{ borderColor: '#3b82f666', minWidth: 230 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: '#93c5fd' }}>{ex.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {station ? tx('Bus station') : tx('Stop')}
+                  </div>
+                  <StopDepartures lat={ex.lat} lng={ex.lng} name={ex.name || ''} onShowRoute={stopRoute.show} />
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Family member popup */}
+        {selectedFamily &&
+          (() => {
+            const m = selectedFamily;
+            const age = Math.max(0, Date.now() / 1000 - m.updated);
+            const ago = age < 90 ? tx('just now') : age < 5400 ? `${Math.round(age / 60)} min` : age < 172800
+              ? `${Math.round(age / 3600)} h` : `${Math.round(age / 86400)} d`;
+            const clock = (ts: number) =>
+              new Date(ts * 1000).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
+            const where = [
+              m.near_stop && `${tx('near stop')} ${m.near_stop}${m.near_stop_m != null ? ` (${m.near_stop_m} m)` : ''}`,
+              m.near_place,
+            ].filter(Boolean).join(', ');
+            return (
+              <Popup
+                longitude={m.lng}
+                latitude={m.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={16}
+              >
+                <div className="map-popup" style={{ borderColor: `${m.color}66`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: m.color }}>{m.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {m.zone
+                      ? `${m.zone}${m.since ? ` · ${tx('since')} ${clock(m.since)}` : ''}`
+                      : m.left_zone && m.since
+                        ? `${tx('Away')} · ${m.left_zone}: ${tx('left at')} ${clock(m.since)}`
+                        : tx('Away')}
+                    {m.speed_kmh != null && m.speed_kmh >= 5 ? ` · ${m.speed_kmh} km/h` : ''}
+                  </div>
+                  {where && <div className="map-popup-row text-white">{where}</div>}
+                  {m.battery != null && m.battery >= 0 && (
+                    <div className="map-popup-row">
+                      {tx('Battery:')} <span className={m.battery <= 15 ? 'text-red-400' : 'text-white'}>{m.battery} %</span>
+                      {m.charging && <span className="text-emerald-300"> · {tx('charging')}</span>}
+                    </div>
+                  )}
+                  {m.acc_m != null && (
+                    <div className="map-popup-row">
+                      {tx('Accuracy:')} <span className="text-white">±{m.acc_m} m</span>
+                    </div>
+                  )}
+                  <div className="map-popup-row flex gap-2 items-center">
+                    {tx('Track:')}
+                    {[6, 24, 72].map((h) => (
+                      <button key={h} onClick={() => setFamilyTrackHours(h)}
+                        className={h === familyTrackHours ? 'text-cyan-300 font-bold' : 'text-cyan-500 hover:text-cyan-300 underline'}>
+                        {h < 48 ? `${h} h` : `${h / 24} d`}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="map-popup-row">
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`} target="_blank"
+                      rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300 underline">{tx('Navigate')}</a>
+                  </div>
+                  <div className={`mt-1 text-[10px] ${age > FAMILY_STALE_S ? 'text-amber-400' : 'text-[var(--text-muted)]'}`}>
+                    OwnTracks · {tx('updated')} {ago}
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Pandora car popup */}
+        {selectedEntity?.type === 'pandora_vehicle' &&
+          (() => {
+            const v = data?.pandora_vehicles?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!v) return null;
+            const color = v.alarm ? '#f87171' : '#a78bfa';
+            const ago = v.age_s == null ? '' : v.age_s < 90 ? tx('just now') : v.age_s < 5400
+              ? `${Math.round(v.age_s / 60)} min` : `${Math.round(v.age_s / 3600)} h`;
+            const temp = (x: number | null) => (x == null ? null : `${Math.round(x)} °C`);
+            return (
+              <Popup
+                longitude={v.lng}
+                latitude={v.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={14}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 210, maxWidth: 320 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>{v.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {v.alarm && <span className="text-red-400 font-bold">{tx('ALARM')} · </span>}
+                    {v.locked ? tx('Locked') : tx('Unlocked')}
+                    {v.engine_running ? ` · ${tx('engine running')}` : v.ignition ? ` · ${tx('ignition on')}` : ''}
+                    {v.moving && v.speed_kmh != null ? ` · ${Math.round(v.speed_kmh)} km/h` : ''}
+                  </div>
+                  {(() => {
+                    const doorNames: Record<string, string> = {
+                      driver: tx('driver'), passenger: tx('passenger'),
+                      back_left: tx('rear left'), back_right: tx('rear right'),
+                    };
+                    const open = [
+                      ...(v.doors_open ?? []).map((d) => `${tx('door')} ${doorNames[d] ?? d}`),
+                      v.trunk_open ? tx('trunk') : null,
+                      v.hood_open ? tx('hood') : null,
+                    ].filter(Boolean);
+                    const ok = 'text-emerald-300', warn = 'text-amber-300 font-bold';
+                    return (
+                      <div className="map-popup-row">
+                        {open.length
+                          ? <span className={warn}>{tx('Open:')} {open.join(', ')}</span>
+                          : <span className={ok}>{tx('Doors, trunk and hood closed')}</span>}
+                        {v.handbrake ? <span className="text-[var(--text-secondary)]"> · {tx('handbrake')}</span> : null}
+                        {v.service_mode ? <span className={warn}> · {tx('service mode')}</span> : null}
+                      </div>
+                    );
+                  })()}
+                  {(v.cabin_temp != null || v.outside_temp != null || v.engine_temp != null) && (
+                    <div className="map-popup-row">
+                      {tx('Temperature:')}{' '}
+                      <span className="text-white">
+                        {[
+                          temp(v.cabin_temp) && `${tx('cabin')} ${temp(v.cabin_temp)}`,
+                          v.outside_temp ? `${tx('outside')} ${temp(v.outside_temp)}` : null,
+                          v.engine_temp ? `${tx('engine')} ${temp(v.engine_temp)}` : null,
+                        ].filter(Boolean).join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  {v.voltage != null && (
+                    <div className="map-popup-row">
+                      {tx('Battery:')} <span className="text-white">{v.voltage.toFixed(1)} V</span>
+                    </div>
+                  )}
+                  {v.battery_soc != null && (
+                    <div className="map-popup-row">
+                      {tx('Traction battery:')}{' '}
+                      <span className="text-white">{Math.round(v.battery_soc)} %</span>
+                      {v.ev_range_km != null && <span className="text-[var(--text-secondary)]"> · {tx('electric range')} {Math.round(v.ev_range_km)} km</span>}
+                      {v.charging ? <span className="text-emerald-300"> · {tx('charging')}</span>
+                        : v.plugged_in ? <span className="text-[var(--text-secondary)]"> · {tx('plugged in')}</span> : null}
+                    </div>
+                  )}
+                  {v.range_km != null && (
+                    <div className="map-popup-row">
+                      {tx('Range:')} <span className="text-white">{Math.round(v.range_km)} km</span>
+                    </div>
+                  )}
+                  {v.fuel_pct != null && v.fuel_pct > 0 && (
+                    <div className="map-popup-row">
+                      {tx('Fuel:')} <span className="text-white">{Math.round(v.fuel_pct)} %</span>
+                    </div>
+                  )}
+                  {v.mileage_km != null && v.mileage_km > 0 && (
+                    <div className="map-popup-row">
+                      {tx('Mileage:')} <span className="text-white">{Math.round(v.mileage_km).toLocaleString('sk-SK')} km</span>
+                    </div>
+                  )}
+                  {carHistory && (() => {
+                    const h = carHistory;
+                    const when = (t: number) => {
+                      const d = new Date(t * 1000);
+                      const now = new Date();
+                      const hm = d.toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
+                      if (d.toDateString() === now.toDateString()) return `${tx('today')} ${hm}`;
+                      const y = new Date(now); y.setDate(now.getDate() - 1);
+                      if (d.toDateString() === y.toDateString()) return `${tx('yesterday')} ${hm}`;
+                      return `${d.getDate()}. ${d.getMonth() + 1}. ${hm}`;
+                    };
+                    const mins = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
+                    const eventLabel: Record<string, [string, string]> = {
+                      locked: [tx('Locked'), 'text-emerald-300'],
+                      unlocked: [tx('Unlocked'), 'text-[var(--text-secondary)]'],
+                      alarm: [tx('ALARM'), 'text-red-400 font-bold'],
+                      engine_start: [tx('Engine started'), 'text-amber-300'],
+                      engine_stop: [tx('Engine stopped'), 'text-[var(--text-secondary)]'],
+                      refuel: [tx('Refuelled'), 'text-cyan-300'],
+                      collision: [tx('Collision'), 'text-red-400 font-bold'],
+                      failed_start: [tx('Failed start'), 'text-amber-300'],
+                      power_loss: [tx('Power cut'), 'text-red-400 font-bold'],
+                      power_dip: [tx('Voltage dip'), 'text-amber-300'],
+                      trunk: [tx('Trunk opened'), 'text-amber-300'],
+                      tire_pressure: [tx('Low tyre pressure'), 'text-amber-300'],
+                    };
+                    const alarms = h.events.filter((e) => ['alarm', 'collision', 'power_loss'].includes(e.kind));
+                    return (
+                      <div className="mt-1 pt-1 border-t border-gray-700/50">
+                        <div className="map-popup-row">
+                          {tx('Trips:')}{' '}
+                          <span className="text-white">
+                            {tx('today')} {Math.round(h.today.km)} km · 7 {tx('days')} {Math.round(h.week.km)} km · 30 {tx('days')} {Math.round(h.month.km)} km
+                          </span>
+                          <span className="text-[var(--text-secondary)]"> ({h.month.trips})</span>
+                        </div>
+                        {h.trips.slice(0, 3).map((t) => (
+                          <div key={t.start} className="map-popup-row text-[11px]">
+                            <span className="text-white">{when(t.start)}</span>
+                            <span className="text-[var(--text-secondary)]">
+                              {' · '}{t.km.toFixed(1)} km{t.end ? ` · ${mins(t.end - t.start)}` : ''}{t.max_kmh != null ? ` · max ${Math.round(t.max_kmh)} km/h` : ''}
+                            </span>
+                          </div>
+                        ))}
+                        {alarms.length > 0 && (
+                          <div className="map-popup-row text-red-400 font-bold">
+                            {tx('Alarms in 30 days:')} {alarms.length} · {tx('last')} {when(alarms[0].time)}
+                          </div>
+                        )}
+                        <div className="map-popup-row text-[11px]">
+                          {h.events.slice(0, 4).map((e, i) => {
+                            const [label, cls] = eventLabel[e.kind] ?? [e.kind, ''];
+                            return (
+                              <span key={`${e.time}-${i}`}>
+                                {i > 0 && <span className="text-[var(--text-muted)]"> · </span>}
+                                <span className={cls}>{label}</span>{' '}
+                                <span className="text-[var(--text-muted)]">{when(e.time)}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  <div className="map-popup-row">
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`} target="_blank"
+                      rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300 underline">{tx('Navigate to the car')}</a>
+                  </div>
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">
+                    Pandora Online{ago ? ` · ${tx('updated')} ${ago}` : ''}{!v.online ? ` · ${tx('offline')}` : ''}
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Transit vehicle popup */}
+        {selectedEntity?.type === 'transit_vehicle' &&
+          (() => {
+            const v = data?.ba_transit?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!v) return null;
+            const color = transitColor(v.kind);
+            const kindLabel = v.kind === 'tram' ? tx('Tram') : v.kind === 'trolleybus' ? tx('Trolleybus') : tx('Bus');
+            return (
+              <Popup
+                longitude={v.lng}
+                latitude={v.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {kindLabel} {v.line} → {v.headsign}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">{v.operator}</div>
+                  {v.status && <div className="map-popup-row"><span className="text-white">{v.status}</span></div>}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('Position from the timetable, without delays.')}</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Rail station popup: next departures from the timetable */}
+        {selectedEntity?.type === 'sk_weather' &&
+          (() => {
+            const d = data?.sk_weather?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!d) return null;
+            const color = d.max_level >= 2 ? warningColor(d.max_level) : '#7dd3fc';
+            const when = (iso: string | null) =>
+              iso ? new Date(iso).toLocaleString('sk-SK', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            return (
+              <Popup
+                longitude={d.lng}
+                latitude={d.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+                maxWidth="320px"
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 220 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {tx('District')} {d.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  {d.temp != null && (
+                    <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                      <span className="text-white text-sm font-bold">{Math.round(d.temp)} °C</span>
+                      {d.feels_like != null && ` · ${tx('feels like')} ${Math.round(d.feels_like)} °C`}
+                      {d.summary ? ` · ${d.summary}` : ''}
+                    </div>
+                  )}
+                  {d.wind_kmh != null && (
+                    <div className="map-popup-row">
+                      {tx('Wind:')} <span className="text-white">{Math.round(d.wind_kmh)} km/h</span>
+                      {d.gusts_kmh != null && <span className="text-[var(--text-secondary)]"> ({tx('gusts')} {Math.round(d.gusts_kmh)})</span>}
+                    </div>
+                  )}
+                  {!!d.precip_mm && (
+                    <div className="map-popup-row">
+                      {tx('Precipitation:')} <span className="text-white">{d.precip_mm} mm</span>
+                    </div>
+                  )}
+                  {!!d.snow_cm && (
+                    <div className="map-popup-row">
+                      {tx('Snow cover:')} <span className="text-white">{d.snow_cm} cm</span>
+                    </div>
+                  )}
+                  {d.warnings.length > 0 ? (
+                    <div className="mt-1 space-y-1">
+                      {d.warnings.map((w, i) => (
+                        <div key={`${w.event}-${i}`} className="border-l-2 pl-1.5" style={{ borderColor: warningColor(w.level) }}>
+                          <div className="font-bold" style={{ color: warningColor(w.level) }}>
+                            {w.event} ({w.level}. {tx('level')})
+                          </div>
+                          <div className="text-[10px] text-[var(--text-secondary)]">
+                            {when(w.onset)} – {when(w.expires)}
+                          </div>
+                          {w.description && <div className="text-[10px] text-white whitespace-pre-line">{w.description}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="map-popup-row">{tx('No weather warnings.')}</div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('Warnings SHMÚ (Meteoalarm), weather Open-Meteo')}</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'energy_station' &&
+          (() => {
+            const st = allEnergyStations?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            if (!st) return null;
+            const ev = st.kind === 'ev';
+            const color = ev ? '#22d3ee' : '#34d399';
+            const fuelNames: Record<string, string> = {
+              petrol: tx('Petrol'), diesel: tx('Diesel'), lpg: 'LPG', cng: 'CNG', adblue: 'AdBlue',
+            };
+            const socketNames: Record<string, string> = {
+              ccs: 'CCS', type2: 'Type 2', chademo: 'CHAdeMO', tesla: 'Tesla', schuko: tx('Household socket'),
+            };
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {st.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {ev ? tx('EV charging') : tx('Fuel station')}
+                    {st.brand && st.brand !== st.name ? ` · ${st.brand}` : ''}
+                  </div>
+                  {!ev && (
+                    <div className="map-popup-row">
+                      {tx('Fuels:')}{' '}
+                      <span className="text-white">{st.fuels.map((f) => fuelNames[f] || f).join(', ')}</span>
+                      {!st.fuels_listed && <span className="text-[var(--text-muted)]"> ({tx('assumed, not listed in OSM')})</span>}
+                    </div>
+                  )}
+                  {Object.keys(st.sockets || {}).length > 0 && (
+                    <div className="map-popup-row">
+                      {tx('Connectors:')}{' '}
+                      <span className="text-white">
+                        {Object.entries(st.sockets)
+                          .map(([k, n]) => (n > 0 ? `${socketNames[k] || k} ×${n}` : `${socketNames[k] || k} (?)`))
+                          .join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  {st.max_kw != null && (
+                    <div className="map-popup-row">
+                      {tx('Max power:')} <span className="text-white">{st.max_kw} kW</span>
+                    </div>
+                  )}
+                  {st.opening_hours && (
+                    <div className="map-popup-row">
+                      {tx('Opening hours:')} <span className="text-white">{st.opening_hours === '24/7' ? 'NONSTOP' : st.opening_hours}</span>
+                    </div>
+                  )}
+                  {st.address && (
+                    <div className="map-popup-row">
+                      {tx('Address:')} <span className="text-white">{st.address}</span>
+                    </div>
+                  )}
+                  {ev && st.customers_only && (
+                    <div className="map-popup-row text-amber-300">{tx('Customers only (e.g. shopping centre car park)')}</div>
+                  )}
+                  {ev && st.fee != null && (
+                    <div className="map-popup-row">
+                      {tx('Paid:')} <span className="text-white">{st.fee ? tx('yes') : tx('no')}</span>
+                    </div>
+                  )}
+                  {ev && <EvAvailability lat={st.lat} lng={st.lng} operator={st.brand || st.name} />}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">
+                    {st.source === 'TomTom' ? tx('Location and connectors: TomTom (missing in OpenStreetMap)')
+                      : ev ? tx('Location and connectors: OpenStreetMap') : tx('OpenStreetMap · no live prices')}
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'parcel_locker' &&
+          (() => {
+            const box = data?.parcel_lockers?.find((l) => sameEntityId(l.id, selectedEntity.id));
+            if (!box) return null;
+            const color = box.active === false ? PARCEL_LOCKER_COLORS.inactive
+              : PARCEL_LOCKER_COLORS[box.carrier] || PARCEL_LOCKER_COLORS.other;
+            const network = PARCEL_CARRIER_LABELS[box.carrier] ? box.network : box.network || tx('Parcel locker');
+            return (
+              <Popup
+                longitude={box.lng}
+                latitude={box.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}88`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: box.carrier === 'dpd' ? '#fca5a5' : color }}>
+                      {box.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">{network}</div>
+                  {box.active === false && (
+                    <div className="map-popup-row text-amber-300">{tx('Out of service (per the carrier)')}</div>
+                  )}
+                  {box.note && <div className="map-popup-row text-amber-300">{box.note}</div>}
+                  {box.address && (
+                    <div className="map-popup-row">
+                      {tx('Address:')} <span className="text-white">{box.address}</span>
+                    </div>
+                  )}
+                  {box.opening_hours && (
+                    <div className="map-popup-row">
+                      {tx('Opening hours:')}{' '}
+                      <span className="text-white">{box.opening_hours === '24/7' ? 'NONSTOP' : box.opening_hours}</span>
+                    </div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{box.source}</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'road_stop' &&
+          (() => {
+            const st = data?.road_stops?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            if (!st) return null;
+            const color = ROAD_STOP_COLORS[st.kind] || '#94a3b8';
+            const kindNames: Record<string, string> = {
+              rest_area: tx('Rest area'),
+              services: tx('Motorway services'),
+              toilets: tx('Public toilet'),
+              truck_parking: tx('Truck parking'),
+              emergency_bay: tx('Emergency bay'),
+            };
+            const yes = (v: boolean | null) => (v ? tx('yes') : tx('no'));
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}aa`, minWidth: 200 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: '#e0f2fe' }}>
+                      {st.named ? st.name : kindNames[st.kind]}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {kindNames[st.kind]}
+                    {st.operator && st.operator !== st.name ? ` · ${st.operator}` : ''}
+                  </div>
+                  {(st.kind === 'rest_area' || st.kind === 'services') && st.toilets != null && (
+                    <div className="map-popup-row">
+                      WC: <span className="text-white">{yes(st.toilets)}</span>
+                    </div>
+                  )}
+                  {st.fee != null && (
+                    <div className="map-popup-row">
+                      {tx('Paid:')} <span className="text-white">{st.fee ? st.fee_text || tx('yes') : tx('no')}</span>
+                    </div>
+                  )}
+                  {st.customers_only && <div className="map-popup-row text-amber-300">{tx('Customers only')}</div>}
+                  {st.wheelchair != null && (
+                    <div className="map-popup-row">
+                      {tx('Wheelchair accessible:')} <span className="text-white">{yes(st.wheelchair)}</span>
+                    </div>
+                  )}
+                  {st.changing_table && <div className="map-popup-row">{tx('Baby changing table')}</div>}
+                  {st.capacity != null && (
+                    <div className="map-popup-row">
+                      {tx('Spaces:')} <span className="text-white">{st.capacity}</span>
+                    </div>
+                  )}
+                  {st.opening_hours && (
+                    <div className="map-popup-row">
+                      {tx('Opening hours:')}{' '}
+                      <span className="text-white">{st.opening_hours === '24/7' ? 'NONSTOP' : st.opening_hours}</span>
+                    </div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">OpenStreetMap</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'rail_station' &&
+          (() => {
+            const st = data?.rail_stations?.find((s) => sameEntityId(s.id, selectedEntity.id));
+            if (!st) return null;
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: '#f9731666', minWidth: 220 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color: '#fb923c' }}>
+                      {st.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {tx('Rail station')} · {st.trains_today} {tx('trains today')}
+                  </div>
+                  {st.next_departures.length > 0 ? (
+                    <div className="mt-1 space-y-0.5">
+                      {st.next_departures.map((d, i) => (
+                        <div key={`${d.time}-${d.train}-${i}`} className="map-popup-row">
+                          <span className="text-white font-mono">{d.time}</span>{' '}
+                          <span className="text-orange-300">{d.train}</span>{' '}
+                          <span className="text-[var(--text-secondary)]">→ {d.to}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="map-popup-row">{tx('No departures in the next 3 hours.')}</div>
+                  )}
+                  <div className="mt-1 text-[10px] text-[var(--text-muted)]">{tx('From the timetable, without delays.')}</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {/* Airfield popup */}
+        {selectedEntity?.type === 'public_service' &&
+          (() => {
+            const all = [
+              ...(data?.fire_stations || []), ...(data?.hospitals || []),
+              ...(data?.pharmacies || []), ...(data?.embassies || []),
+            ];
+            const ps = all.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!ps) return null;
+            const color = PUBLIC_SERVICE_COLORS[ps.kind] || '#e5e7eb';
+            return (
+              <Popup
+                longitude={ps.lng}
+                latitude={ps.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 220, maxWidth: 320 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>{ps.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <PublicServiceDetails s={ps} />
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'radiation' &&
+          (() => {
+            const st = data?.radiation?.find((x) => sameEntityId(x.id, selectedEntity.id));
+            if (!st) return null;
+            const color = radiationColor(st.usv_h);
+            return (
+              <Popup
+                longitude={st.lng}
+                latitude={st.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={10}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66`, minWidth: 220, maxWidth: 320 }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>☢ {st.name}</div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <RadiationDetails s={st} />
+                </div>
+              </Popup>
+            );
+          })()}
+
+        {selectedEntity?.type === 'airfield' &&
+          (() => {
+            const apt = data?.airfields?.find((a) => sameEntityId(a.id, selectedEntity.id));
+            if (!apt) return null;
+            const color = airfieldColor(apt.size);
+            const sizeLabel =
+              apt.size === 'large' ? tx('Large airport') : apt.size === 'medium' ? tx('Medium airport') : tx('Small airfield');
+            const codes = [apt.icao, apt.iata].filter(Boolean).join(' / ');
+            return (
+              <Popup
+                longitude={apt.lng}
+                latitude={apt.lat}
+                closeButton={false}
+                closeOnClick={false}
+                onClose={() => onEntityClick?.(null)}
+                anchor="bottom"
+                offset={12}
+              >
+                <div className="map-popup" style={{ borderColor: `${color}66` }}>
+                  <div className="flex justify-between items-start mb-0.5">
+                    <div className="map-popup-title" style={{ color }}>
+                      {apt.name}
+                    </div>
+                    <button onClick={() => onEntityClick?.(null)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-2">✕</button>
+                  </div>
+                  <div className="map-popup-subtitle text-[#8899aa] border-b border-gray-700/50 pb-1">
+                    {sizeLabel}{codes ? ` · ${codes}` : ''}
+                  </div>
+                  {(apt.municipality || apt.country) && (
+                    <div className="map-popup-row">
+                      {tx('Location:')} <span className="text-white">{[apt.municipality, apt.country].filter(Boolean).join(', ')}</span>
+                    </div>
+                  )}
+                  {apt.elevation_m != null && (
+                    <div className="map-popup-row">
+                      {tx('Elevation:')} <span className="text-white">{apt.elevation_m} m</span>
+                    </div>
+                  )}
+                  {apt.runway_length_m != null && (
+                    <div className="map-popup-row">
+                      {tx('Longest runway:')}{' '}
+                      <span className="text-white">
+                        {apt.runway_length_m} m{apt.runway_surface ? ` · ${apt.runway_surface}` : ''}
+                        {apt.runway_lighted ? ` · ${tx('lighted')}` : ''}
+                        {apt.runway_count && apt.runway_count > 1 ? ` · ${apt.runway_count} ${tx('runways')}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  <div className="map-popup-row">
+                    {tx('Scheduled flights:')} <span className="text-white">{apt.scheduled_service ? tx('yes') : tx('no')}</span>
+                  </div>
+                  {apt.icao && apt.scheduled_service && <AirportBoard key={apt.icao} icao={apt.icao} name={apt.name} />}
+                  {apt.wikipedia && (
+                    <div className="map-popup-row">
+                      <a href={apt.wikipedia} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
+                        Wikipedia
+                      </a>
+                    </div>
+                  )}
                 </div>
               </Popup>
             );

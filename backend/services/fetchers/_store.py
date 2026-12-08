@@ -55,6 +55,23 @@ class DashboardData(TypedDict, total=False):
     air_quality: List[Dict[str, Any]]
     volcanoes: List[Dict[str, Any]]
     fishing_activity: List[Dict[str, Any]]
+    sk_roads: List[Dict[str, Any]]
+    meshcore_nodes: List[Dict[str, Any]]
+    airfields: List[Dict[str, Any]]
+    energy_stations: List[Dict[str, Any]]
+    parcel_lockers: List[Dict[str, Any]]
+    road_stops: List[Dict[str, Any]]
+    fire_stations: List[Dict[str, Any]]
+    hospitals: List[Dict[str, Any]]
+    pharmacies: List[Dict[str, Any]]
+    embassies: List[Dict[str, Any]]
+    sk_weather: List[Dict[str, Any]]
+    radiation: List[Dict[str, Any]]
+    rail_stations: List[Dict[str, Any]]
+    ba_transit: List[Dict[str, Any]]
+    pandora_vehicles: List[Dict[str, Any]]
+    family_members: List[Dict[str, Any]]
+    family_events: List[Dict[str, Any]]
     satnogs_stations: List[Dict[str, Any]]
     satnogs_observations: List[Dict[str, Any]]
     tinygs_satellites: List[Dict[str, Any]]
@@ -111,6 +128,23 @@ latest_data: DashboardData = {
     "air_quality": [],
     "volcanoes": [],
     "fishing_activity": [],
+    "sk_roads": [],
+    "meshcore_nodes": [],
+    "airfields": [],
+    "energy_stations": [],
+    "parcel_lockers": [],
+    "road_stops": [],
+    "fire_stations": [],
+    "hospitals": [],
+    "pharmacies": [],
+    "embassies": [],
+    "sk_weather": [],
+    "radiation": [],
+    "rail_stations": [],
+    "ba_transit": [],
+    "pandora_vehicles": [],
+    "family_members": [],
+    "family_events": [],
     "satnogs_stations": [],
     "satnogs_observations": [],
     "tinygs_satellites": [],
@@ -483,6 +517,24 @@ active_layers: dict[str, bool] = {
     "air_quality": True,
     "volcanoes": True,
     "fishing_activity": True,
+    "sk_roads": True,
+    "meshcore": True,
+    "airfields": False,
+    "energy_stations": False,
+    "parcel_lockers": False,
+    "road_stops": False,
+    "fire_stations": False,
+    "hospitals": False,
+    "pharmacies": False,
+    "embassies": False,
+    "sk_weather": False,
+    "radiation": False,
+    "weather_radar": False,
+    "rail_stations": False,
+    "ba_transit": False,
+    "sk_buses": False,
+    "pandora": False,
+    "family": False,
     "satnogs": True,
     "tinygs": True,
     "ukraine_alerts": True,
@@ -565,10 +617,18 @@ def effective_layers() -> dict[str, bool]:
     return {**active_layers, **overrides} if overrides else dict(active_layers)
 
 
+def app_layers() -> frozenset[str]:
+    """Layers the phone app needs whatever the dashboard shows (SB_APP_LAYERS, comma-separated)."""
+    import os
+
+    return frozenset(n.strip() for n in os.environ.get("SB_APP_LAYERS", "").split(",") if n.strip())
+
+
 def is_any_active(*layer_names: str) -> bool:
     """Return True if any of the given layer names is currently active."""
     overrides = get_layer_overrides()
+    always = app_layers()
     return any(
-        overrides.get(name, active_layers.get(name, True))
+        name in always or overrides.get(name, active_layers.get(name, True))
         for name in layer_names
     )

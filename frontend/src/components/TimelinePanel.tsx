@@ -37,6 +37,7 @@ import {
 } from '@/hooks/useTimeMachine';
 import type { DashboardData } from '@/types/dashboard';
 
+import { useTranslation } from '@/i18n';
 const SPEED_OPTIONS = [
   { label: 'FAST', value: 3, desc: '3 seconds between snapshots' },
   { label: 'NORMAL', value: 6, desc: '6 seconds between snapshots' },
@@ -75,6 +76,7 @@ function pct(value: number, min: number, max: number): number {
 }
 
 export default function TimelinePanel() {
+  const { t } = useTranslation();
   const tm = useTimeMachine();
   const [isMinimized, setIsMinimized] = useState(false);
   // short laptop screens: start collapsed so the intel feed below gets the room
@@ -238,7 +240,7 @@ export default function TimelinePanel() {
               isSnapshot ? 'text-amber-400' : 'text-cyan-400'
             }`}
           >
-            TIME MACHINE
+            {t('ui.timeline.title')}
           </span>
           <span
             className={`text-[10px] font-mono tracking-wider px-1.5 py-0.5 border ${
@@ -262,7 +264,7 @@ export default function TimelinePanel() {
             <div className="flex items-center justify-between gap-3 px-3 py-2 bg-amber-950/35 border border-amber-500/45 rounded-sm">
               <div className="min-w-0">
                 <div className="text-[12px] font-mono tracking-wider font-bold text-amber-300">
-                  VIEWING RECORDED SNAPSHOT
+                  {t('ui.timeline.viewingSnapshot')}
                 </div>
                 <div className="text-[11px] font-mono text-amber-200/70 truncate">
                   {formatFullTime(tm.currentUnixTs)}
@@ -274,7 +276,7 @@ export default function TimelinePanel() {
                 className="flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-mono tracking-wider font-bold text-emerald-300 bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-500/50 rounded-sm transition-colors"
               >
                 <RotateCcw size={13} />
-                LIVE
+                {t('ui.common.live')}
               </button>
             </div>
           )}
@@ -292,7 +294,7 @@ export default function TimelinePanel() {
                 onClick={takeSnapshot}
                 disabled={!tmEnabled || snapshotBusy}
                 className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono tracking-wider text-cyan-400 hover:text-cyan-300 bg-cyan-950/30 hover:bg-cyan-950/50 border border-cyan-900/30 rounded-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Capture current map state"
+                title={t('ui.timeline.capture')}
               >
                 <Camera size={10} />
                 {snapshotBusy ? 'SAVING...' : 'SNAP'}
@@ -307,7 +309,7 @@ export default function TimelinePanel() {
                 }`}
               >
                 <Settings2 size={10} />
-                CONFIGURE
+                {t('ui.timeline.configure')}
                 {configOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
               </button>
             </div>
@@ -316,7 +318,7 @@ export default function TimelinePanel() {
           {configOpen && (
             <div className="border border-cyan-900/30 bg-[rgba(5,5,10,0.95)] p-3 flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono tracking-wider text-[var(--text-secondary)]">SNAPSHOTS</span>
+                <span className="text-[11px] font-mono tracking-wider text-[var(--text-secondary)]">{t('ui.timeline.snapshots')}</span>
                 <button
                   type="button"
                   onClick={toggleTm}
@@ -333,7 +335,7 @@ export default function TimelinePanel() {
 
               <div>
                 <span className="text-[10px] font-mono tracking-wider text-[var(--text-muted)] block mb-2">
-                  CAPTURE FREQUENCY
+                  {t('ui.timeline.captureFrequency')}
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
                   {Object.entries(PRESET_META).map(([key, meta]) => {
@@ -395,12 +397,12 @@ export default function TimelinePanel() {
                     onChange={(e) => handleScrubChange(e.currentTarget.value)}
                     className="relative z-10 h-8 w-full bg-transparent cursor-pointer disabled:cursor-default"
                     style={{ accentColor: isSnapshot ? '#f59e0b' : '#22d3ee' }}
-                    aria-label="Snapshot playback position"
+                    aria-label={t('ui.timeline.playbackPosition')}
                   />
                 </div>
                 <div className="mt-1.5 flex items-center gap-2">
                   <span className="shrink-0 text-[10px] font-mono tracking-[0.24em] text-[var(--text-muted)] opacity-70">
-                    SNAPS
+                    {t('ui.timeline.snaps')}
                   </span>
                   <div className="relative h-2 flex-1 rounded-full bg-cyan-950/25">
                     {snapshotMarks.map((mark) => (
@@ -422,7 +424,7 @@ export default function TimelinePanel() {
                   onClick={stepBackward}
                   className="p-2 rounded-sm transition-colors text-cyan-300 hover:text-cyan-100 hover:bg-cyan-950/40 disabled:opacity-30"
                   disabled={!hasPlayableRange}
-                  title="Previous snapshot"
+                  title={t('ui.timeline.previous')}
                 >
                   <SkipBack size={18} />
                 </button>
@@ -451,7 +453,7 @@ export default function TimelinePanel() {
                   onClick={stepForward}
                   className="p-2 rounded-sm transition-colors text-cyan-300 hover:text-cyan-100 hover:bg-cyan-950/40 disabled:opacity-30"
                   disabled={!hasPlayableRange}
-                  title="Next snapshot"
+                  title={t('ui.timeline.next')}
                 >
                   <SkipForward size={18} />
                 </button>
@@ -460,17 +462,17 @@ export default function TimelinePanel() {
                   onClick={() => exitSnapshotMode()}
                   disabled={!isSnapshot}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-mono tracking-wider font-bold text-emerald-300 bg-emerald-950/30 hover:bg-emerald-900/40 border border-emerald-500/40 rounded-sm transition-colors disabled:opacity-40 disabled:hover:bg-emerald-950/30"
-                  title="Return to live feed"
+                  title={t('ui.timeline.returnLive')}
                 >
                   <RotateCcw size={13} />
-                  LIVE
+                  {t('ui.common.live')}
                 </button>
               </div>
 
               <div className="flex items-center justify-between gap-2 mt-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-mono tracking-wider text-[var(--text-muted)]">
                   <Gauge size={12} />
-                  PLAYBACK
+                  {t('ui.timeline.playback')}
                 </div>
                 <div className="flex gap-1">
                   {SPEED_OPTIONS.map((opt) => (
@@ -494,10 +496,10 @@ export default function TimelinePanel() {
           ) : tmEnabled ? (
             <div className="w-full border border-cyan-900/30 rounded-sm py-3 px-3 bg-cyan-950/10 text-center">
               <div className="text-[12px] font-mono text-cyan-500 tracking-wider mb-1">
-                WAITING FOR FIRST SNAPSHOT
+                {t('ui.timeline.waiting')}
               </div>
               <div className="text-[11px] font-mono text-[var(--text-muted)] leading-relaxed">
-                Recording is on. Playback controls will appear after the first capture.
+                {t('ui.timeline.recordingOn')}
               </div>
               <button
                 type="button"
@@ -512,21 +514,21 @@ export default function TimelinePanel() {
           ) : (
             <div className="w-full border border-cyan-900/30 rounded-xl py-2.5 px-3 bg-cyan-950/10 flex items-center gap-3">
               <div className="sb-prose flex-1 min-w-0 text-[12.5px] !leading-snug text-[#a9bbd2]">
-                Record map state and play it back later.
+                {t('ui.timeline.intro')}
               </div>
               <button
                 type="button"
                 onClick={toggleTm}
                 className="sb-btn-primary shrink-0 px-3 py-1.5 text-[11px] font-mono tracking-wider"
               >
-                ENABLE SNAPSHOTS
+                {t('ui.timeline.enable')}
               </button>
             </div>
           )}
 
           {tm.loading && (
             <div className="text-[11px] font-mono text-amber-500/70 tracking-wider text-center animate-pulse">
-              LOADING RECORDED FRAME...
+              {t('ui.timeline.loadingFrame')}
             </div>
           )}
           {tm.error && (
@@ -538,18 +540,18 @@ export default function TimelinePanel() {
           {isSnapshot && (
             <div className="border border-amber-900/20 bg-amber-950/10 px-3 py-2">
               <div className="text-[11px] font-mono tracking-wider text-amber-400/70 mb-1.5">
-                RECORDED LAYERS
+                {t('ui.timeline.recordedLayers')}
               </div>
               <div className="grid grid-cols-3 gap-x-2 gap-y-1">
-                <TelemetryDot label="FLIGHTS" dataKey="commercial_flights" />
-                <TelemetryDot label="MILITARY" dataKey="military_flights" />
-                <TelemetryDot label="SHIPS" dataKey="ships" />
-                <TelemetryDot label="SATS" dataKey="satellites" />
-                <TelemetryDot label="NEWS" dataKey="news" />
-                <TelemetryDot label="QUAKES" dataKey="earthquakes" />
+                <TelemetryDot label={t('ui.timeline.flights')} dataKey="commercial_flights" />
+                <TelemetryDot label={t('ui.timeline.military')} dataKey="military_flights" />
+                <TelemetryDot label={t('ui.timeline.ships')} dataKey="ships" />
+                <TelemetryDot label={t('ui.timeline.sats')} dataKey="satellites" />
+                <TelemetryDot label={t('ui.timeline.news')} dataKey="news" />
+                <TelemetryDot label={t('ui.timeline.quakes')} dataKey="earthquakes" />
                 <TelemetryDot label="GDELT" dataKey="gdelt" />
                 <TelemetryDot label="SIGINT" dataKey="sigint" />
-                <TelemetryDot label="FIRES" dataKey="firms_fires" />
+                <TelemetryDot label={t('ui.timeline.fires')} dataKey="firms_fires" />
               </div>
             </div>
           )}

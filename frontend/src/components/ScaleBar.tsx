@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useCallback, useRef } from 'react';
-import { Ruler, Trash2 } from 'lucide-react';
+import { Car, Ruler, Trash2 } from 'lucide-react';
+import WazeLiveMap from '@/components/WazeLiveMap';
 import { useTranslation } from '@/i18n';
 
 /**
@@ -36,6 +37,7 @@ interface MeasurePoint {
 interface ScaleBarProps {
   zoom: number;
   latitude: number;
+  longitude?: number;
   measureMode?: boolean;
   measurePoints?: MeasurePoint[];
   onToggleMeasure?: () => void;
@@ -45,6 +47,7 @@ interface ScaleBarProps {
 function ScaleBar({
   zoom,
   latitude,
+  longitude,
   measureMode,
   measurePoints,
   onToggleMeasure,
@@ -169,6 +172,17 @@ function ScaleBar({
         <Ruler size={10} />
         {measureMode ? 'MEASURING' : t('map.measure')}
       </button>
+
+      {/* Waze live map of the current view */}
+      {longitude != null && (
+        <WazeLiveMap
+          lat={latitude}
+          lon={longitude}
+          zoom={zoom}
+          label={<><Car size={10} />WAZE</>}
+          className="flex items-center gap-1 text-[11px] font-mono tracking-widest uppercase px-2 py-0.5 rounded border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-cyan-400 hover:border-cyan-500/50 hover:bg-cyan-950/20 transition-all"
+        />
+      )}
 
       {/* Clear measurements */}
       {measureMode && measurePoints && measurePoints.length > 0 && (
