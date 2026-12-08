@@ -210,6 +210,7 @@ if not _MESH_ONLY:
         get_latest_data,
         seed_startup_caches,
     )
+    from services.fetchers._store import get_latest_data_refs_snapshot, get_latest_data_subset
     from services.ais_stream import start_ais_stream, stop_ais_stream
     from services.carrier_tracker import start_carrier_tracker, stop_carrier_tracker
 else:
@@ -221,6 +222,12 @@ else:
         return None
 
     def get_latest_data():  # type: ignore[misc]
+        return {}
+
+    def get_latest_data_subset(*_keys):  # type: ignore[misc]
+        return {}
+
+    def get_latest_data_refs_snapshot():  # type: ignore[misc]
         return {}
 
     def seed_startup_caches(*_a, **_k):  # type: ignore[misc]
@@ -4104,7 +4111,7 @@ async def oracle_region_intel(
     """Get oracle intelligence summary for a geographic region."""
     from services.oracle_service import get_region_oracle_intel
 
-    news_items = get_latest_data().get("news", [])
+    news_items = get_latest_data_subset("news").get("news", [])
     return get_region_oracle_intel(lat, lng, news_items)
 
 
@@ -4118,7 +4125,7 @@ async def nearest_sdr(
     """Find the nearest KiwiSDR receivers to a given coordinate."""
     from services.sigint_bridge import find_nearest_kiwisdr
 
-    kiwisdr_data = get_latest_data().get("kiwisdr", [])
+    kiwisdr_data = get_latest_data_subset("kiwisdr").get("kiwisdr", [])
     return find_nearest_kiwisdr(lat, lng, kiwisdr_data)
 
 
@@ -4730,7 +4737,7 @@ async def mesh_messages(
 @limiter.limit("30/minute")
 async def mesh_channels(request: Request):
     """Get Meshtastic channel population stats â€” nodes per region/channel."""
-    stats = get_latest_data().get("mesh_channel_stats", {})
+    stats = get_latest_data_subset("mesh_channel_stats").get("mesh_channel_stats", {})
     return stats
 
 
@@ -6468,7 +6475,7 @@ async def oracle_predict(request: Request):
         pass
 
     # Get current market probability from live data
-    data = get_latest_data()
+    data = get_latest_data_subset("prediction_markets")
     markets = data.get("prediction_markets", [])
     matched = None
     for m in markets:
@@ -6546,7 +6553,7 @@ async def oracle_markets(request: Request):
     from collections import defaultdict
     from services.mesh.mesh_oracle import oracle_ledger
 
-    data = get_latest_data()
+    data = get_latest_data_subset("prediction_markets")
     markets = data.get("prediction_markets", [])
 
     # Get consensus for all active markets (bulk)
@@ -6610,7 +6617,7 @@ async def oracle_search(request: Request, q: str = "", limit: int = 20, offset: 
     kalshi_results = search_kalshi_direct(q, limit=provider_limit, offset=0)
 
     # Also search cached merged data so cross-provider consensus entries win.
-    data = get_latest_data()
+    data = get_latest_data_subset("prediction_markets")
     markets = data.get("prediction_markets", [])
     q_lower = q.lower()
     cached_matches = [m for m in markets if q_lower in m.get("title", "").lower()]
@@ -6666,7 +6673,7 @@ async def oracle_markets_more(
     category = (category or "NEWS").upper()
     offset = max(0, int(offset or 0))
     limit = max(1, min(int(limit or 10), 100))
-    data = get_latest_data()
+    data = get_latest_data_subset("prediction_markets")
     markets = data.get("prediction_markets", [])
     cat_markets = sorted(
         [m for m in markets if category == "ALL" or m.get("category") == category],
@@ -8171,7 +8178,7 @@ async def trust_vouches(request: Request, node_id: str = "", limit: int = 20):
 @app.get("/api/debug-latest", dependencies=[Depends(require_admin)])
 @limiter.limit("30/minute")
 async def debug_latest_data(request: Request):
-    return list(get_latest_data().keys())
+    return list(get_latest_data_refs_snapshot().keys())
 
 
 # â”€â”€ CCTV media proxy (bypass CORS for cross-origin video/image streams) â”€â”€â”€
@@ -8862,7 +8869,12 @@ async def health_check(request: Request):
     import time
     from services.fetchers._store import get_source_timestamps_snapshot
 
-    d = get_latest_data()
+    # Read-only: references, not get_latest_data(), whose deep copy of every
+    # layer ran on the event loop on each Docker health probe (every 15 s).
+    d = get_latest_data_subset_refs(
+        "last_updated", "commercial_flights", "military_flights", "ships", "satellites",
+        "earthquakes", "cctv", "news", "uavs", "firms_fires", "liveuamap", "gdelt",
+    )
     last = d.get("last_updated")
     return {
         "status": "ok",

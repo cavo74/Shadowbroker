@@ -30,6 +30,7 @@ load_dotenv()
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import datetime
+from services import mem_watch
 from services.cctv_pipeline import init_db
 
 # Shared state — all fetcher modules read/write through this
@@ -355,7 +356,7 @@ def _run_task_with_health_on_executor(
 ) -> None:
     """Run a scheduled job on the given pool so it cannot starve fast-tier workers."""
     task_name = name or getattr(func, "__name__", "task")
-    future = executor.submit(func)
+    future = executor.submit(mem_watch.tracked(task_name, func))
     start = time.perf_counter()
     try:
         future.result(timeout=_TASK_HARD_TIMEOUT_S)
@@ -398,7 +399,10 @@ def _run_tasks(label: str, funcs: list, *, max_concurrency: int | None = None):
     remaining_funcs = list(funcs)
     while remaining_funcs:
         batch, remaining_funcs = remaining_funcs[:max_concurrency], remaining_funcs[max_concurrency:]
-        futures = {executor.submit(func): (func.__name__, time.perf_counter()) for func in batch}
+        futures = {
+            executor.submit(mem_watch.tracked(func.__name__, func)): (func.__name__, time.perf_counter())
+            for func in batch
+        }
         _drain_task_futures(label, futures)
 
 
@@ -435,7 +439,8 @@ def _run_task_with_health(func, name: str | None = None):
     task_name = name or getattr(func, "__name__", "task")
     start = time.perf_counter()
     try:
-        func()
+        with mem_watch.track(task_name):
+            func()
         duration = time.perf_counter() - start
         from services.fetch_health import record_success
 
@@ -808,6 +813,7 @@ def _oracle_resolution_sweep():
 def start_scheduler():
     global _scheduler
     init_db()
+    mem_watch.start()
     _scheduler = BackgroundScheduler(daemon=True)
 
     # Fast tier — every 60 seconds
