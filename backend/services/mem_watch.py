@@ -23,7 +23,7 @@ import time
 logger = logging.getLogger(__name__)
 
 _INTERVAL_S = 30
-_STATUS_EVERY_S = 600
+_STATUS_EVERY_S = 300
 _CENSUS_EVERY_S = 1800
 _JUMP_MB = 80  # a rise within one interval worth naming the running work for
 _TASK_JUMP_MB = 150  # a rise across one task worth logging on its own
@@ -32,6 +32,9 @@ _NEAR_LIMIT = 0.8
 _active: dict[int, tuple[str, float]] = {}
 _active_lock = threading.Lock()
 _keys = itertools.count()
+# CPU seconds each named task used since the last status line (its own thread only).
+_cpu: collections.Counter = collections.Counter()
+_runs: collections.Counter = collections.Counter()
 _started = False
 
 
@@ -44,6 +47,17 @@ def rss_mb() -> float:
     except OSError:
         pass
     return 0.0
+
+
+_proc_cpu_last = 0.0
+
+
+def _proc_cpu_delta() -> float:
+    """CPU seconds the whole process used since the previous call."""
+    global _proc_cpu_last
+    now = time.process_time()
+    delta, _proc_cpu_last = now - _proc_cpu_last, now
+    return delta
 
 
 def _limit_mb() -> float | None:
@@ -62,13 +76,17 @@ def track(name: str):
     """Mark work as running, so a memory jump names it; log a large rise across it."""
     key = next(_keys)
     before = rss_mb()
+    cpu_before = time.thread_time()
     with _active_lock:
         _active[key] = (name, time.monotonic())
     try:
         yield
     finally:
+        cpu = time.thread_time() - cpu_before
         with _active_lock:
             _active.pop(key, None)
+            _cpu[name] += cpu
+            _runs[name] += 1
         rise = rss_mb() - before
         if rise >= _TASK_JUMP_MB:
             logger.warning("memory: rss rose %.0f MB while %s ran (other work may share it)", rise, name)
@@ -90,6 +108,17 @@ def _running() -> str:
     with _active_lock:
         items = sorted(_active.values(), key=lambda item: item[1])
     return ", ".join(f"{name} ({now - start:.0f}s)" for name, start in items) or "nothing tracked"
+
+
+def _take_cpu(top: int = 10) -> str:
+    with _active_lock:
+        items = _cpu.most_common(top)
+        runs = dict(_runs)
+        total = sum(_cpu.values())
+        _cpu.clear()
+        _runs.clear()
+    listed = ", ".join(f"{name}={sec:.0f}s/{runs.get(name, 0)}x" for name, sec in items)
+    return f"tasks used {total:.0f} CPU s: {listed}"
 
 
 def _layer_sizes(top: int = 12) -> str:
@@ -139,6 +168,7 @@ def _loop() -> None:
                                rss, share, rise, _INTERVAL_S, _running())
             elif now - last_status >= _STATUS_EVERY_S:
                 logger.info("memory: rss %.0f MB%s; %s; running: %s", rss, share, _extra_counts(), _running())
+                logger.info("cpu: process %.0f s in %.0f s; %s", _proc_cpu_delta(), now - last_status if last_status else 0, _take_cpu())
             else:
                 continue
             last_status = now
