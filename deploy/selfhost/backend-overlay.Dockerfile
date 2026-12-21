@@ -45,6 +45,8 @@ COPY --chown=1001:0 backend/services/telegram_translate.py /app/services/telegra
 COPY --chown=1001:0 backend/services/nearby.py /app/services/nearby.py
 COPY --chown=1001:0 backend/services/app_weather.py /app/services/app_weather.py
 COPY --chown=1001:0 backend/services/app_push.py /app/services/app_push.py
+COPY --chown=1001:0 backend/services/car_alerts.py /app/services/car_alerts.py
+COPY --chown=1001:0 backend/services/openclaw_channel.py /app/services/openclaw_channel.py
 COPY --chown=1001:0 backend/services/fetchers/news.py /app/services/fetchers/news.py
 COPY --chown=1001:0 backend/config/news_feeds.json /app/config/news_feeds.json
 RUN python -c "import compileall, sys; sys.exit(not compileall.compile_dir('/app/services', quiet=1) or not compileall.compile_dir('/app/routers', quiet=1) or not compileall.compile_file('/app/auth.py', quiet=1) or not compileall.compile_file('/app/main.py', quiet=1))"

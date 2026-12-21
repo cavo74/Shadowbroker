@@ -251,7 +251,8 @@ server = MCPServer(
         "and `weather` for current conditions and the forecast anywhere, `my_car` for where the "
         "owner's own car is and its state (Pandora alarm, read-only), and `watch_charger` to push "
         "a phone notification (ntfy) when a busy EV charger frees up (`charger_watches` lists them, "
-        "`cancel_charger_watch` stops them)."
+        "`cancel_charger_watch` stops them), `car_alerts` / `set_car_alert` for the car's phone "
+        "notifications (moving without the owner, alarm, left unlocked, weak 12 V battery, charging, offline)."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -1793,6 +1794,48 @@ async def cancel_charger_watch(watch_id: str = "") -> dict[str, Any]:
     ids = [watch_id] if watch_id else [w["id"] for w in watches.snapshot()]
     cancelled = [w["name"] for w in (watches.remove(i) for i in ids) if w]
     return {"cancelled": cancelled, "count": len(cancelled)}
+
+
+# --------------------------------------------------------------------------- car alerts (ntfy)
+CarAlertRule = Literal["moving_without_me", "alarm", "unlocked_away", "low_12v", "charging", "offline",
+                       "quiet_hours", "people"]
+
+
+@server.tool(annotations=READ_ONLY)
+async def car_alerts() -> dict[str, Any]:
+    """The owner's car notification rules (pushed to the phone through ntfy), their
+    settings, notifications waiting for the end of the quiet hours and the last ones sent.
+
+    Rules: moving_without_me (the car drives off while none of the owner's people,
+    from OwnTracks, is near it; distance_m), alarm (alarm, door/trunk/hood opened while
+    locked, collision, unit power loss, tyre pressure), unlocked_away (unlocked for
+    `minutes` while the phone is more than distance_m away; also after 15 min without a
+    phone fix), low_12v (12 V battery below `volts` for 10 min, once a day), charging
+    (finished, stopped early while plugged in, or reached target_soc), offline (no
+    report for `minutes`). Urgent ones (moving, alarm) ignore the quiet hours.
+    """
+    return await sb_command("car_alerts_get", {})
+
+
+@server.tool(annotations=WRITE)
+async def set_car_alert(
+    rule: CarAlertRule,
+    enabled: bool | None = None,
+    threshold: float | None = None,
+    quiet_hours: str | None = None,
+    people: list[str] | None = None,
+) -> dict[str, Any]:
+    """Change one car notification rule: switch it on or off, or set its threshold
+    (moving_without_me: metres, unlocked_away: minutes, low_12v: volts, charging:
+    target battery % or 0 to clear, offline: minutes). rule="quiet_hours" with
+    quiet_hours like "22:00-07:00" ("" switches them off); rule="people" with OwnTracks
+    user names whose phones count as "with the car". Returns the new settings.
+    """
+    args: dict[str, Any] = {"rule": rule}
+    for key, value in (("enabled", enabled), ("threshold", threshold), ("quiet_hours", quiet_hours), ("people", people)):
+        if value is not None:
+            args[key] = value
+    return await sb_command("car_alerts_set", args)
 
 
 # --------------------------------------------------------------------------- own car (Pandora)

@@ -76,6 +76,9 @@ READ_COMMANDS = frozenset({
     "timemachine_list",
     "timemachine_config",
     "get_layers",
+    # The owner's car notification settings (car_alerts); they touch nothing but ntfy pushes.
+    "car_alerts_get",
+    "car_alerts_set",
     # SAR layer reads
     "sar_status",
     "sar_anomalies_recent",
@@ -751,6 +754,26 @@ def _dispatch_command(cmd: str, args: dict[str, Any], access_tier: str = "full")
         from services.telemetry import get_telemetry_summary
         summary = get_telemetry_summary()
         return {"ok": True, "data": summary, "version": summary.get("version")}
+
+    if cmd == "car_alerts_get":
+        from services import car_alerts
+        return {"ok": True, "data": car_alerts.status()}
+
+    if cmd == "car_alerts_set":
+        from services import car_alerts
+        people = args.get("people")
+        threshold = args.get("threshold")
+        try:
+            data = car_alerts.update(
+                str(args.get("rule") or ""),
+                enabled=args.get("enabled") if isinstance(args.get("enabled"), bool) else None,
+                threshold=float(threshold) if isinstance(threshold, (int, float)) else None,
+                quiet_hours=args.get("quiet_hours") if isinstance(args.get("quiet_hours"), str) else None,
+                people=people if isinstance(people, list) else None,
+            )
+        except ValueError as e:
+            return {"ok": False, "detail": str(e)}
+        return {"ok": True, "data": data}
 
     if cmd == "get_fetch_health":
         from services.fetch_health import get_agent_health_snapshot

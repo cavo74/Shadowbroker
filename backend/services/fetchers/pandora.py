@@ -214,6 +214,9 @@ def fetch_pandora() -> None:
         logger.warning("Pandora: update failed: %s", type(e).__name__ if "access_token" in str(e) else e)
     finally:
         _lock.release()
+    from services import car_alerts
+
+    car_alerts.run_after_pandora()
 
 
 def _utc(local: Any, received: Any) -> int | None:
