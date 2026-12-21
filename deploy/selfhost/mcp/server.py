@@ -249,7 +249,9 @@ server = MCPServer(
         "`parcel_lockers` for parcel lockers (Packeta Z-BOX, SPS balíkovo, GLS, AlzaBox, BalíkoBOX, DPD) near a point, "
         "`road_stops` for rest areas, public toilets, truck parking and motorway emergency bays "
         "and `weather` for current conditions and the forecast anywhere, `my_car` for where the "
-        "owner's own car is and its state (Pandora alarm, read-only)."
+        "owner's own car is and its state (Pandora alarm, read-only), and `watch_charger` to push "
+        "a phone notification (ntfy) when a busy EV charger frees up (`charger_watches` lists them, "
+        "`cancel_charger_watch` stops them)."
     ),
     auth_server_provider=oauth,
     auth=AuthSettings(
@@ -1579,6 +1581,218 @@ async def charger_live(lat: float, lon: float, operator: str = "") -> dict[str, 
         "not_found": "operator does not share live status",
         "no_data": "operator does not share live status",
     }.get(status or "", "availability lookup failed")
+
+
+# --------------------------------------------------------------------------- charger watch (ntfy)
+# A watch polls one charger's live availability in a background thread and pushes an
+# ntfy notification when a matching connector frees up, so the owner hears about it
+# without keeping a Claude conversation open. Watches survive restarts (MCP_WATCH_FILE).
+
+NTFY_URL = os.environ.get("NTFY_URL", "https://ntfy.sh").rstrip("/")
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
+NTFY_TOKEN = os.environ.get("NTFY_TOKEN", "").strip()
+WATCH_FILE = Path(os.environ.get("MCP_WATCH_FILE", str(STATE_FILE.parent / "charger_watches.json")))
+WATCH_POLL_S = 60          # backend caches TomTom answers for 3 minutes, so this is plenty
+WATCH_MAX_MINUTES = 8 * 60
+WATCH_MAX_ACTIVE = 10
+WATCH_MAX_FAILURES = 15    # consecutive failed lookups before giving up
+ConnectorGroup = Literal["any", "type2", "ccs", "chademo", "tesla", "type1"]
+WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
+
+
+def free_points(connectors: list[dict[str, Any]], connector: str) -> tuple[int, int]:
+    """(available, total) for one connector group, or for all of them with 'any'."""
+    rows = [c for c in connectors if connector == "any" or c.get("group") == connector]
+    return sum(int(c.get("available") or 0) for c in rows), sum(int(c.get("total") or 0) for c in rows)
+
+
+def ntfy_send(title: str, message: str, lat: float, lon: float, priority: int = 4, tags: str = "electric_plug") -> bool:
+    if not NTFY_TOPIC:
+        log.warning("charger watch: NTFY_TOPIC is not set, notification dropped: %s", title)
+        return False
+    nav = f"https://maps.apple.com/?daddr={lat:.6f},{lon:.6f}"
+    payload = {
+        "topic": NTFY_TOPIC, "title": title, "message": message, "priority": priority,
+        "tags": [tags], "click": nav,
+        "actions": [{"action": "view", "label": "Navigovať", "url": nav, "clear": True}],
+    }
+    headers = {"Authorization": f"Bearer {NTFY_TOKEN}"} if NTFY_TOKEN else {}
+    try:
+        resp = httpx.post(NTFY_URL, json=payload, headers=headers, timeout=15)
+        if resp.status_code >= 300:
+            log.warning("charger watch: ntfy returned %s: %s", resp.status_code, resp.text[:200])
+        return resp.status_code < 300
+    except httpx.HTTPError:
+        log.exception("charger watch: ntfy request failed")
+        return False
+
+
+class ChargerWatches:
+    def __init__(self, path: Path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.items: dict[str, dict[str, Any]] = {}
+        self.thread: threading.Thread | None = None
+        try:
+            self.items = json.loads(path.read_text())
+        except FileNotFoundError:
+            pass
+        except Exception:
+            log.exception("could not read %s", path)
+
+    def save(self) -> None:  # caller holds the lock
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.items))
+        tmp.replace(self.path)
+
+    def ensure_thread(self) -> None:
+        with self.lock:
+            if self.thread and self.thread.is_alive():
+                return
+            self.thread = threading.Thread(target=self.run, name="charger-watch", daemon=True)
+            self.thread.start()
+
+    def add(self, watch: dict[str, Any]) -> None:
+        with self.lock:
+            self.items[watch["id"]] = watch
+            self.save()
+        self.ensure_thread()
+
+    def remove(self, watch_id: str) -> dict[str, Any] | None:
+        with self.lock:
+            gone = self.items.pop(watch_id, None)
+            self.save()
+            return gone
+
+    def snapshot(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [dict(w) for w in self.items.values()]
+
+    def run(self) -> None:
+        client = httpx.Client(timeout=20)
+        while True:
+            time.sleep(WATCH_POLL_S)
+            if not self.snapshot():
+                continue
+            for watch in self.snapshot():
+                try:
+                    self.check(client, watch)
+                except Exception:
+                    log.exception("charger watch %s failed", watch.get("id"))
+
+    def check(self, client: httpx.Client, watch: dict[str, Any]) -> None:
+        name, lat, lon = watch["name"], watch["lat"], watch["lon"]
+        label = "konektor" if watch["connector"] == "any" else watch["connector"].upper().replace("TYPE", "Type ")
+        if time.time() > watch["expires_at"]:
+            self.remove(watch["id"])
+            ntfy_send(f"{name}: stále obsadené", f"Sledovanie ({label}) skončilo po {watch['max_minutes']} min, "
+                      "nič sa neuvoľnilo.", lat, lon, priority=3, tags="hourglass")
+            return
+        info: dict[str, Any] = {}
+        try:
+            resp = client.get(f"{BACKEND_URL}/api/energy/availability",
+                              params={"lat": lat, "lng": lon, "operator": watch["operator"][:80]})
+            info = resp.json() if resp.status_code == 200 else {}
+        except (httpx.HTTPError, ValueError):
+            pass
+        if info.get("status") != "ok":
+            with self.lock:
+                live = self.items.get(watch["id"])
+                if live is None:
+                    return
+                live["failures"] = live.get("failures", 0) + 1
+                failures = live["failures"]
+                self.save()
+            if failures >= WATCH_MAX_FAILURES:
+                self.remove(watch["id"])
+                ntfy_send(f"{name}: sledovanie zlyhalo", "Živý stav nabíjačky sa nedá zistiť, sledovanie končím.",
+                          lat, lon, priority=3, tags="warning")
+            return
+        free, total = free_points(info.get("connectors") or [], watch["connector"])
+        with self.lock:
+            live = self.items.get(watch["id"])
+            if live is None:  # cancelled meanwhile
+                return
+            live.update(failures=0, last_check=int(time.time()), last_free=free, last_total=total)
+            self.save()
+        if free > 0:
+            self.remove(watch["id"])
+            ntfy_send(f"{name}: voľný {label} ({free}/{total})",
+                      f"Uvoľnilo sa miesto na nabíjanie ({datetime.now(LOCAL_TZ):%H:%M}). Ťukni pre navigáciu.",
+                      lat, lon)
+
+
+watches = ChargerWatches(WATCH_FILE)
+if watches.items:
+    watches.ensure_thread()
+
+
+@server.tool(annotations=WRITE)
+async def watch_charger(
+    lat: float,
+    lon: float,
+    name: str = "",
+    operator: str = "",
+    connector: ConnectorGroup = "type2",
+    max_minutes: int = 120,
+) -> dict[str, Any]:
+    """Watch one EV charger and push a phone notification (ntfy) when a point frees up.
+
+    Use when the owner asks to be told when a charger becomes free. Find the charger
+    first with `fuel_stations` and pass its lat/lon, its brand as operator and a short
+    name (e.g. "Promenáda ejoin"). connector: the group the car needs (plug-in hybrids
+    charge on type2 only); "any" counts every connector. The server
+    checks about once a minute (live data may lag up to 3 minutes), notifies once and
+    stops; it also notifies when max_minutes pass with nothing free. If a point is free
+    already, no watch is created and the result says so.
+    """
+    if not NTFY_TOPIC:
+        return {"error": "Notifications are not configured on the server (NTFY_TOPIC)."}
+    if len(watches.snapshot()) >= WATCH_MAX_ACTIVE:
+        return {"error": f"Already {WATCH_MAX_ACTIVE} active watches; cancel one first."}
+    label = (name or operator or f"{lat:.4f}, {lon:.4f}").strip()[:60]
+    live = await charger_live(lat, lon, operator or name)
+    if not isinstance(live, dict):
+        return {"error": f"Cannot watch this charger: {live}."}
+    free, total = free_points(live.get("connectors") or [], connector)
+    if total == 0:
+        groups = sorted({c.get("group") for c in live.get("connectors") or []})
+        return {"error": f"This charger reports no {connector} points (it has: {', '.join(groups) or 'none'})."}
+    if free > 0:
+        return {"status": "free_now", "name": label, "free": free, "total": total, "availability": live}
+    minutes = max(5, min(WATCH_MAX_MINUTES, int(max_minutes)))
+    watch = {
+        "id": secrets.token_hex(4), "name": label, "lat": lat, "lon": lon, "operator": operator or name,
+        "connector": connector, "max_minutes": minutes, "created_at": int(time.time()),
+        "expires_at": int(time.time()) + minutes * 60, "last_free": free, "last_total": total, "failures": 0,
+    }
+    watches.add(watch)
+    return {"status": "watching", "watch_id": watch["id"], "name": label, "connector": connector,
+            "free": free, "total": total, "until": datetime.fromtimestamp(watch["expires_at"], LOCAL_TZ).strftime("%H:%M"),
+            "note": "A phone notification (ntfy) will arrive when a point frees up."}
+
+
+@server.tool(annotations=READ_ONLY)
+async def charger_watches() -> dict[str, Any]:
+    """Active charger watches: id, name, connector, last seen free/total points, until when."""
+    out = []
+    for w in watches.snapshot():
+        out.append({
+            "watch_id": w["id"], "name": w["name"], "connector": w["connector"],
+            "free": w.get("last_free"), "total": w.get("last_total"),
+            "last_check": datetime.fromtimestamp(w["last_check"], LOCAL_TZ).strftime("%H:%M") if w.get("last_check") else None,
+            "until": datetime.fromtimestamp(w["expires_at"], LOCAL_TZ).strftime("%H:%M"),
+        })
+    return {"count": len(out), "watches": out}
+
+
+@server.tool(annotations=WRITE)
+async def cancel_charger_watch(watch_id: str = "") -> dict[str, Any]:
+    """Stop a charger watch by id; with no id, stop all of them."""
+    ids = [watch_id] if watch_id else [w["id"] for w in watches.snapshot()]
+    cancelled = [w["name"] for w in (watches.remove(i) for i in ids) if w]
+    return {"cancelled": cancelled, "count": len(cancelled)}
 
 
 # --------------------------------------------------------------------------- own car (Pandora)

@@ -29,6 +29,7 @@ services:
       MCP_PUBLIC_URL: https://${SB_DOMAIN}
       SB_BACKEND_URL: http://backend:8000
       MCP_CONSENT_GATE: ${MCP_CONSENT_GATE}   # openssl rand -hex 32
+      NTFY_TOPIC: ${NTFY_TOPIC}               # optional, enables watch_charger
     volumes:
       - backend_data:/sbdata:ro
       - mcp_state:/state
@@ -47,3 +48,23 @@ volumes:
 
 Connect: claude.ai → Settings → Connectors → Add custom connector →
 `https://<domain>/mcp`; Claude Code: `claude mcp add --transport http shadowbroker https://<domain>/mcp`.
+
+## Charger watch (ntfy)
+
+`watch_charger` watches one EV charger's live availability (TomTom, through the
+backend's `/api/energy/availability`) and pushes an [ntfy](https://ntfy.sh)
+notification when a point of the requested connector group frees up; it also
+notifies when the watch times out (default 120 min, at most 8 h) or the live
+status stays unavailable. `charger_watches` lists active watches and
+`cancel_charger_watch` stops them. A background thread polls once a minute;
+watches are kept in `/state/charger_watches.json` and survive restarts.
+
+Environment:
+
+- `NTFY_TOPIC` (required for the feature): a long random topic name, e.g.
+  `sb-ev-$(openssl rand -hex 12)`. Anyone who knows it can read and post to it
+  on the public server, so treat it as a secret.
+- `NTFY_URL` (default `https://ntfy.sh`): set it to a self-hosted ntfy server.
+- `NTFY_TOKEN` (optional): access token for a protected topic.
+
+Subscribe to the topic in the ntfy app (iOS / Android) on the same server.
