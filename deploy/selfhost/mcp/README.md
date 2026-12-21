@@ -68,3 +68,12 @@ Environment:
 - `NTFY_TOKEN` (optional): access token for a protected topic.
 
 Subscribe to the topic in the ntfy app (iOS / Android) on the same server.
+
+## Car alerts (ntfy)
+
+`car_alerts` and `set_car_alert` read and change the backend's car notification
+rules (`backend/services/car_alerts.py`, run after every Pandora update): moving
+without the owner (OwnTracks people in `CAR_ALERTS_PEOPLE`), alarm and opening
+while locked, left unlocked while away, weak 12 V battery, charging and offline.
+The backend needs the same `NTFY_TOPIC` (and optionally `NTFY_URL`,
+`NTFY_TOKEN`) in its environment; settings persist in `data/car_alerts.json`.
