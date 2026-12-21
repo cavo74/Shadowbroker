@@ -53,7 +53,7 @@ describe('FilterPanel layer-off handling', () => {
     );
 
     fireEvent.click(screen.getByText('FILTERS.TITLE'));
-    expect(screen.getAllByText('LAYER OFF')).toHaveLength(1);
+    expect(screen.getAllByText('ui.filters.layerOff')).toHaveLength(1);
 
     fireEvent.click(screen.getByText('TRACKED AIRCRAFT'));
     expect(screen.getByRole('status').textContent).toContain(
@@ -107,7 +107,7 @@ describe('FilterPanel layer-off handling', () => {
 
     fireEvent.click(screen.getByText('FILTERS.TITLE'));
     // Jets is still on, so the section itself is not flagged.
-    expect(screen.queryByText('LAYER OFF')).toBeNull();
+    expect(screen.queryByText('ui.filters.layerOff')).toBeNull();
 
     fireEvent.click(screen.getByText('PRIVATE / JETS'));
     expect(screen.getByRole('status').textContent).toContain(
@@ -121,7 +121,7 @@ describe('FilterPanel layer-off handling', () => {
   it('does not flag anything when layer state is not supplied', () => {
     render(<FilterPanel activeFilters={{}} setActiveFilters={vi.fn()} />);
     openSection('TRACKED AIRCRAFT');
-    expect(screen.queryByText('LAYER OFF')).toBeNull();
+    expect(screen.queryByText('ui.filters.layerOff')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
   });
 });

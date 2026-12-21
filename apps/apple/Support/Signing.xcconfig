@@ -1,0 +1,2 @@
+// Signing team for running on a device; Local.xcconfig is gitignored.
+#include? "Local.xcconfig"

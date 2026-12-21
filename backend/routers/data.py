@@ -6,11 +6,11 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
-from fastapi import APIRouter, Request, Response, Query, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from limiter import limiter
-from auth import require_admin, require_local_operator
+from auth import require_admin, require_layer_control, require_local_operator
 from services.data_fetcher import update_all_data
 import orjson
 import json as json_mod
@@ -136,6 +136,7 @@ _FAST_BBOX_HEAVY_KEYS: tuple[str, ...] = (
     "gps_jamming",
     "sigint",
     "trains",
+    "ba_transit",
 )
 _SLOW_BBOX_HEAVY_KEYS: tuple[str, ...] = (
     "gdelt",
@@ -144,6 +145,14 @@ _SLOW_BBOX_HEAVY_KEYS: tuple[str, ...] = (
     "scanners",
     "psk_reporter",
 )
+
+
+def _transit_payload(d: dict, active_layers: dict) -> list:
+    """Timetable vehicles for the transit layers that are on: city (MHD) and/or regional buses."""
+    cats = {c for c, layer in (("mhd", "ba_transit"), ("regional", "sk_buses")) if active_layers.get(layer, False)}
+    if not cats:
+        return []
+    return [v for v in (d.get("ba_transit") or []) if v.get("category", "mhd") in cats]
 
 
 def _has_full_bbox(s, w, n, e) -> bool:
@@ -578,7 +587,7 @@ async def get_layers(request: Request):
     return {"layers": dict(active_layers), "overrides": get_layer_overrides()}
 
 
-@router.post("/api/layers", dependencies=[Depends(require_local_operator)])
+@router.post("/api/layers", dependencies=[Depends(require_layer_control)])
 @limiter.limit("30/minute")
 async def update_layers(update: LayerUpdate, request: Request):
     """Receive frontend layer toggle state. Starts/stops streams accordingly."""
@@ -730,7 +739,7 @@ async def bootstrap_critical(request: Request):
             "private_jets", "tracked_flights", "ships", "uavs", "liveuamap", "gps_jamming",
             "satellites", "satellite_source", "satellite_analysis", "sigint", "sigint_totals",
             "trains", "news", "gdelt", "airports", "threat_level", "trending_markets",
-            "correlations", "fimi", "crowdthreat",
+            "correlations", "fimi", "crowdthreat", "ba_transit", "pandora_vehicles", "family_members",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -753,6 +762,9 @@ async def bootstrap_critical(request: Request):
             "sigint": sigint_items if (active_layers.get("sigint_meshtastic", True) or active_layers.get("sigint_aprs", True)) else [],
             "sigint_totals": _sigint_totals_for_items(sigint_items),
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
+            "ba_transit": _transit_payload(d, active_layers),
+            "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
+            "family_members": (d.get("family_members") or []) if active_layers.get("family", False) else [],
             "news": d.get("news") or [],
             "gdelt": (d.get("gdelt") or []) if active_layers.get("global_incidents", True) else [],
             "airports": d.get("airports") or [],
@@ -858,6 +870,9 @@ def _try_build_fast_delta(
         "satellite_analysis",
         "sigint",
         "trains",
+        "ba_transit",
+        "pandora_vehicles",
+        "family_members",
     )
     d = get_latest_data_subset_refs(*non_delta_keys, "satellite_source", "sigint_totals")
     full_layers: dict[str, Any] = {}
@@ -890,6 +905,12 @@ def _try_build_fast_delta(
             full_layers["sigint_totals"] = _sigint_totals_for_items(items)
         elif key == "trains":
             full_layers[key] = (d.get("trains") or []) if active_layers.get("trains", True) else []
+        elif key == "ba_transit":
+            full_layers[key] = _transit_payload(d, active_layers)
+        elif key == "pandora_vehicles":
+            full_layers[key] = (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else []
+        elif key == "family_members":
+            full_layers[key] = (d.get("family_members") or []) if active_layers.get("family", False) else []
 
     if full_layers and _has_full_bbox(s, w, n, e):
         _apply_bbox_to_payload(full_layers, _FAST_BBOX_HEAVY_KEYS, s, w, n, e)
@@ -958,7 +979,7 @@ async def live_data_fast(
             "last_updated", "commercial_flights", "military_flights", "private_flights",
             "private_jets", "tracked_flights", "ships", "cctv", "uavs", "liveuamap",
             "gps_jamming", "satellites", "satellite_source", "satellite_analysis",
-            "sigint", "sigint_totals", "trains",
+            "sigint", "sigint_totals", "trains", "ba_transit", "pandora_vehicles", "family_members",
         )
         freshness = get_source_timestamps_snapshot()
         ships_enabled = any(active_layers.get(key, True) for key in (
@@ -984,6 +1005,9 @@ async def live_data_fast(
             "sigint_totals": sigint_totals,
             "cctv_total": cctv_total,
             "trains": (d.get("trains") or []) if active_layers.get("trains", True) else [],
+            "ba_transit": _transit_payload(d, active_layers),
+            "pandora_vehicles": (d.get("pandora_vehicles") or []) if active_layers.get("pandora", False) else [],
+            "family_members": (d.get("family_members") or []) if active_layers.get("family", False) else [],
             "freshness": freshness,
         }
         if initial:
@@ -1031,7 +1055,7 @@ async def live_data_slow(
             "fishing_activity", "psk_reporter", "correlations", "uap_sightings", "wastewater",
             "crowdthreat", "threat_level", "trending_markets", "road_corridor_trends",
             "malware_threats", "cyber_threats", "scm_suppliers", "telegram_osint", "gt_risk",
-            "sar_scenes", "sar_anomalies", "sar_aoi_coverage",
+            "sar_scenes", "sar_anomalies", "sar_aoi_coverage", "sk_roads", "meshcore_nodes", "airfields", "rail_stations", "energy_stations", "parcel_lockers", "road_stops", "fire_stations", "hospitals", "pharmacies", "embassies", "sk_weather", "radiation",
         )
         freshness = get_source_timestamps_snapshot()
         payload = {
@@ -1068,6 +1092,17 @@ async def live_data_slow(
             "air_quality": (d.get("air_quality") or []) if active_layers.get("air_quality", True) else [],
             "volcanoes": (d.get("volcanoes") or []) if active_layers.get("volcanoes", True) else [],
             "fishing_activity": (d.get("fishing_activity") or []) if active_layers.get("fishing_activity", True) else [],
+            "sk_roads": (d.get("sk_roads") or []) if active_layers.get("sk_roads", True) else [],
+            "meshcore_nodes": (d.get("meshcore_nodes") or []) if active_layers.get("meshcore", True) else [],
+            "airfields": (d.get("airfields") or []) if active_layers.get("airfields", False) else [],
+            "energy_stations": (d.get("energy_stations") or []) if active_layers.get("energy_stations", False) else [],
+            "parcel_lockers": (d.get("parcel_lockers") or []) if active_layers.get("parcel_lockers", False) else [],
+            "road_stops": (d.get("road_stops") or []) if active_layers.get("road_stops", False) else [],
+            **{k: ((d.get(k) or []) if active_layers.get(k, False) else [])
+               for k in ("fire_stations", "hospitals", "pharmacies", "embassies")},
+            "sk_weather": (d.get("sk_weather") or []) if active_layers.get("sk_weather", False) else [],
+            "radiation": (d.get("radiation") or []) if active_layers.get("radiation", False) else [],
+            "rail_stations": (d.get("rail_stations") or []) if active_layers.get("rail_stations", False) else [],
             "correlations": (d.get("correlations") or []) if active_layers.get("correlations", True) else [],
             "uap_sightings": (d.get("uap_sightings") or []) if active_layers.get("uap_sightings", True) else [],
             "wastewater": (d.get("wastewater") or []) if active_layers.get("wastewater", True) else [],
@@ -1151,6 +1186,408 @@ def _overflight_max_hours() -> int:
     except (TypeError, ValueError):
         raw = 72
     return max(1, raw)
+
+
+@router.get("/api/energy/availability")
+@limiter.limit("30/minute")
+async def energy_availability(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+    operator: str = Query("", max_length=80),
+):
+    """Live availability of the EV charger at a point (TomTom); see ev_availability."""
+    from services.fetchers.ev_availability import charger_availability
+
+    return await asyncio.to_thread(charger_availability, lat, lng, operator)
+
+
+@router.get("/api/airports/board")
+@limiter.limit("30/minute")
+async def airport_board(
+    request: Request,  # noqa: ARG001
+    icao: str = Query(..., min_length=4, max_length=4, pattern=r"^[A-Za-z0-9]{4}$"),
+    hours: float = Query(4, gt=0, le=10),
+):
+    """Departures and arrivals with delays (AeroDataBox, cached 15 min, fetched on request)."""
+    from services.fetchers.airport_boards import BoardError, board
+
+    try:
+        return await asyncio.to_thread(board, icao, hours)
+    except BoardError as e:
+        return JSONResponse({"detail": str(e)}, status_code=503)
+
+
+@router.get("/api/trip/check")
+@limiter.limit("10/minute")
+async def route_check(
+    request: Request,  # noqa: ARG001
+    origin: str = Query(..., min_length=2, max_length=200),
+    destination: str = Query(..., min_length=2, max_length=200),
+    depart_at: str = Query("", max_length=40, pattern=r"^(now|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)?)?$"),
+    alternatives: int = Query(2, ge=0, le=3),
+):
+    """Car routes with live traffic (TomTom) and the incidents and Slovak road reports on each."""
+    from services.fetchers.route_check import RouteError, check
+
+    try:
+        return await asyncio.to_thread(check, origin, destination, depart_at, alternatives)
+    except RouteError as e:
+        return JSONResponse({"detail": str(e)}, status_code=503)
+
+
+@router.get("/api/nearby")
+@limiter.limit("60/minute")
+async def nearby_endpoint(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    radius_km: float = Query(30, gt=0, le=300),
+    limit: int = Query(50, ge=1, le=200),
+):
+    """Nearest places and the alerts around a point (phone and CarPlay apps)."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import nearby
+
+    with _data_lock:
+        snapshot = {k: list(latest_data.get(k) or []) for k in
+                    ("hospitals", "pharmacies", "fire_stations", "embassies", "energy_stations", "parcel_lockers", "road_stops", "sk_roads", "radiation", "earthquakes")}
+    return await asyncio.to_thread(nearby, snapshot, lat, lon, radius_km, limit)
+
+
+@router.get("/api/map/items")
+@limiter.limit("120/minute")
+async def map_items(
+    request: Request,  # noqa: ARG001
+    s: float = Query(..., ge=-90, le=90),
+    w: float = Query(..., ge=-180, le=180),
+    n: float = Query(..., ge=-90, le=90),
+    e: float = Query(..., ge=-180, le=180),
+    limit: int = Query(400, ge=1, le=1000),
+):
+    """Alerts and (zoomed in) places inside the visible map box, for the phone app."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import in_bbox
+
+    with _data_lock:
+        snapshot = {k: list(latest_data.get(k) or []) for k in
+                    ("hospitals", "pharmacies", "fire_stations", "embassies", "energy_stations", "parcel_lockers", "road_stops", "sk_roads", "radiation", "earthquakes",
+                     "news", "liveuamap", "weather_alerts", "military_flights", "private_jets", "commercial_flights",
+                     "trains", "ships", "ba_transit", "firms_fires", "gps_jamming", "military_bases", "volcanoes")}
+    return await asyncio.to_thread(in_bbox, snapshot, s, w, n, e, limit)
+
+
+@router.get("/api/app/frontline")
+@limiter.limit("30/minute")
+async def app_frontline(request: Request):  # noqa: ARG001
+    """Occupied areas in Ukraine (DeepState) as thinned rings for the phone app's map."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import frontline
+
+    with _data_lock:
+        geojson = latest_data.get("frontlines")
+    return {"areas": frontline(geojson)}
+
+
+@router.get("/api/app/brief")
+@limiter.limit("60/minute")
+async def app_brief(request: Request):  # noqa: ARG001
+    """World situation for the phone app's overview: threat level and geomagnetic activity."""
+    from services.fetchers._store import _data_lock, latest_data
+
+    with _data_lock:
+        threat = latest_data.get("threat_level")
+        space = latest_data.get("space_weather")
+    threat = threat if isinstance(threat, dict) else {}
+    space = space if isinstance(space, dict) else {}
+    return {
+        "threat": {
+            "score": threat.get("score"),
+            "level": threat.get("level") or "UNKNOWN",
+            "drivers": [str(d) for d in (threat.get("drivers") or [])][:5],
+        },
+        "kp_index": space.get("kp_index"),
+        "kp_text": space.get("kp_text"),
+    }
+
+
+@router.get("/api/app/cars")
+@limiter.limit("60/minute")
+async def app_cars(request: Request):  # noqa: ARG001
+    """The owner's cars from Pandora Online (position and state), for the phone app."""
+    from services.fetchers._store import _data_lock, latest_data
+
+    with _data_lock:
+        cars = list(latest_data.get("pandora_vehicles") or [])
+    return {"cars": cars}
+
+
+@router.get("/api/app/cars/{car_id}/history")
+@limiter.limit("30/minute")
+async def app_car_history(request: Request, car_id: str, days: int = Query(30, ge=1, le=90)):  # noqa: ARG001
+    """The car's trips and events (locking, alarms, trunk) from Pandora's event feed."""
+    from services.fetchers.pandora import history
+
+    try:
+        result = await asyncio.to_thread(history, car_id, days)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail="Pandora is not answering") from e
+    if result is None:
+        raise HTTPException(status_code=404, detail="No such car")
+    return result
+
+
+@router.get("/api/app/family")
+@limiter.limit("60/minute")
+async def app_family(request: Request):  # noqa: ARG001
+    """Family members' last positions (OwnTracks), for the phone app."""
+    from services.fetchers._store import _data_lock, latest_data
+
+    import time as _time
+
+    with _data_lock:
+        members = list(latest_data.get("family_members") or [])
+        events = list(latest_data.get("family_events") or [])
+    since = _time.time() - 48 * 3600
+    recent = sorted((e for e in events if (e.get("tst") or 0) >= since), key=lambda e: -(e.get("tst") or 0))
+    return {"members": members, "events": recent[:40]}
+
+
+@router.get("/api/app/weather")
+@limiter.limit("60/minute")
+async def app_weather(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+):
+    """Weather at a point (now, 12 hours, 3 days) and the Slovak district's SHMÚ warnings."""
+    from services.app_weather import weather_at
+
+    try:
+        return await asyncio.to_thread(weather_at, lat, lon)
+    except ConnectionError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+
+class PushRegistration(BaseModel):
+    token: str = Field(..., min_length=32, max_length=200, pattern=r"^[0-9a-fA-F]+$")
+    env: str = Field("production", pattern=r"^(production|development)$")
+    prefs: dict = Field(default_factory=dict)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lon: float | None = Field(None, ge=-180, le=180)
+
+
+@router.post("/api/app/push/register")
+@limiter.limit("30/minute")
+async def app_push_register(request: Request, body: PushRegistration):  # noqa: ARG001
+    """The phone app's APNs device token, its preferences and last position."""
+    from services import app_push
+
+    await asyncio.to_thread(app_push.register, body.token, body.env, body.prefs, body.lat, body.lon)
+    return {"ok": True, "push_configured": app_push.configured()}
+
+
+@router.delete("/api/app/push/register")
+@limiter.limit("30/minute")
+async def app_push_unregister(request: Request, token: str = Query(..., max_length=200)):  # noqa: ARG001
+    from services import app_push
+
+    await asyncio.to_thread(app_push.unregister, token)
+    return {"ok": True}
+
+
+@router.get("/api/news/latest")
+@limiter.limit("60/minute")
+async def news_latest(request: Request, limit: int = Query(30, ge=1, le=100)):  # noqa: ARG001
+    """Latest headlines for the phone app (title, source, link, risk score)."""
+    from services.fetchers._store import _data_lock, latest_data
+    from services.nearby import latest_news
+
+    with _data_lock:
+        items = list(latest_data.get("news") or [])
+    return {"news": latest_news(items, limit)}
+
+
+@router.post("/api/owntracks")
+@limiter.limit("300/minute")
+async def owntracks_post(request: Request):
+    """Location from a family member's OwnTracks app (HTTP mode, Basic auth per member)."""
+    import base64
+    import binascii
+
+    from services.fetchers import family
+
+    unauthorized = JSONResponse({"detail": "unauthorized"}, status_code=401,
+                                headers={"WWW-Authenticate": 'Basic realm="owntracks"'})
+    header = request.headers.get("authorization") or ""
+    if not header.lower().startswith("basic "):
+        return unauthorized
+    try:
+        user, _, password = base64.b64decode(header[6:].strip()).decode("utf-8").partition(":")
+    except (binascii.Error, UnicodeDecodeError):
+        return unauthorized
+    who = await asyncio.to_thread(family.check_password, user, password)
+    if who is None:
+        return unauthorized
+    body = await request.body()
+    if len(body) > 64_000:
+        return JSONResponse({"detail": "too large"}, status_code=413)
+    try:
+        msg = json_mod.loads(body or b"{}")
+    except ValueError:
+        return JSONResponse({"detail": "bad json"}, status_code=400)
+    stored = 0
+    for item in msg if isinstance(msg, list) else [msg]:
+        if isinstance(item, dict) and await asyncio.to_thread(family.record, who["user"], item):
+            stored += 1
+    if stored:
+        await asyncio.to_thread(family.publish)
+    return JSONResponse(await asyncio.to_thread(family.friends_for, who["user"]))
+
+
+@router.get("/api/family/track")
+@limiter.limit("60/minute")
+async def family_track(
+    request: Request,  # noqa: ARG001
+    member: str = Query(..., max_length=40),
+    hours: float = Query(24, gt=0, le=168),
+):
+    """A family member's path over the last hours, as GeoJSON."""
+    import time as _time
+
+    from services.fetchers import family
+
+    m = family.find_member(member)
+    if m is None:
+        return JSONResponse({"detail": "unknown member"}, status_code=404)
+    now = _time.time()
+    return await asyncio.to_thread(family.track_geojson, m["user"], now - hours * 3600, now)
+
+
+@router.get("/api/family/history")
+@limiter.limit("60/minute")
+async def family_history(
+    request: Request,  # noqa: ARG001
+    member: str = Query(..., max_length=40),
+    since: float = Query(..., ge=0),
+    until: float = Query(..., ge=0),
+):
+    """Where a family member stayed between two Unix times, with zone arrivals and departures."""
+    from services.fetchers import family
+
+    m = family.find_member(member)
+    if m is None:
+        return JSONResponse({"detail": "unknown member",
+                             "members": [x["name"] for x in family.config()["members"]]}, status_code=404)
+    result = await asyncio.to_thread(family.history, m["user"], since, until)
+    return {"member": m["name"], **result}
+
+
+@router.get("/api/transit/stops")
+@limiter.limit("120/minute")
+async def transit_stops(
+    request: Request,  # noqa: ARG001
+    s: float = Query(..., ge=47.0, le=50.5),
+    w: float = Query(..., ge=16.0, le=23.5),
+    n: float = Query(..., ge=47.0, le=50.5),
+    e: float = Query(..., ge=16.0, le=23.5),
+    stops: bool = Query(False),
+):
+    """Bus stations, and with ``stops`` the bus/tram stops, inside a box (OpenStreetMap)."""
+    from services.fetchers.sk_bus_stops import in_bbox
+
+    return await asyncio.to_thread(in_bbox, s, w, n, e, stops)
+
+
+@router.get("/api/transit/stops/search")
+@limiter.limit("60/minute")
+async def transit_stop_search(
+    request: Request,  # noqa: ARG001
+    q: str = Query(..., min_length=2, max_length=80),
+    town: str = Query("", max_length=80),
+    limit: int = Query(8, ge=1, le=30),
+):
+    """Bus/tram stops by name (OpenStreetMap), optionally within a town."""
+    from services.fetchers.sk_bus_stops import find_stops
+
+    return {"stops": await asyncio.to_thread(find_stops, q, town, limit)}
+
+
+@router.get("/api/transit/departures")
+@limiter.limit("60/minute")
+async def transit_departures(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+    name: str = Query("", max_length=120),
+    window: int = Query(90, ge=15, le=1440),
+    day: bool = Query(False),
+    limit: int = Query(12, ge=1, le=3000),
+):
+    """Timetable departures at a stop from the loaded bus/tram feeds: the next ``window``
+    minutes, or with ``day`` the whole of today's service."""
+    from services.fetchers.ba_transit import departures, ensure_feeds_loaded
+
+    complete = ensure_feeds_loaded()
+    deps = await asyncio.to_thread(departures, lat, lng, name, limit, None, window, day)
+    return {"departures": deps, "loading": not complete}
+
+
+@router.get("/api/trains/timetable")
+@limiter.limit("60/minute")
+async def train_timetable(
+    request: Request,  # noqa: ARG001
+    id: str = Query(..., max_length=120),  # noqa: A002
+):
+    """Stops and scheduled times of a Slovak train from the trains layer."""
+    from services.fetchers.sk_rail import get_timetable, trip_timetable
+
+    tt = get_timetable()
+    found = trip_timetable(tt, id) if tt is not None else None
+    if found is None:
+        raise HTTPException(status_code=404, detail="Cestovný poriadok je len pre slovenské vlaky.")
+    return found
+
+
+@router.get("/api/transit/lines")
+@limiter.limit("60/minute")
+async def transit_lines(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+):
+    """City transport lines stopping near a point (OpenStreetMap route relations)."""
+    from services.fetchers.osm_transit_lines import lines_at
+
+    return await asyncio.to_thread(lines_at, lat, lng)
+
+
+@router.get("/api/transit/route")
+@limiter.limit("30/minute")
+async def transit_route(
+    request: Request,  # noqa: ARG001
+    ids: str = Query(..., max_length=200, pattern=r"^\d+(,\d+){0,11}$"),
+):
+    """The path and stops of OSM route relations, as GeoJSON."""
+    from services.fetchers.osm_transit_lines import route_shape
+
+    return await asyncio.to_thread(route_shape, [int(x) for x in ids.split(",")])
+
+
+@router.get("/api/energy/tomtom-chargers")
+@limiter.limit("60/minute")
+async def energy_tomtom_chargers(
+    request: Request,  # noqa: ARG001
+    lat: float = Query(..., ge=47.0, le=50.5),
+    lng: float = Query(..., ge=16.0, le=23.5),
+    radius: int = Query(3000, ge=500, le=10000),
+):
+    """EV chargers TomTom knows near a point that OpenStreetMap lacks (zoomed-in map only)."""
+    from services.fetchers._store import latest_data
+    from services.fetchers.ev_availability import missing_chargers
+
+    osm = list(latest_data.get("energy_stations") or [])
+    return await asyncio.to_thread(missing_chargers, lat, lng, radius, osm)
 
 
 @router.post("/api/satellites/overflights")

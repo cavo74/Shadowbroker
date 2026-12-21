@@ -251,6 +251,9 @@ def fetch_news():
                     'blockade', 'escalation', 'casualties', 'airspace',
                     'mobilization', 'proxy', 'insurgent', 'coup',
                     'assassination', 'bioweapon', 'chemical',
+                    # Cyber: breaches, leaks and ransomware from the security feeds.
+                    'hacked', 'breach', 'ransomware', 'leaked', 'data leak',
+                    'zero-day', 'actively exploited', 'credentials', 'passwords',
                 ]
                 text = (title + " " + summary).lower()
 

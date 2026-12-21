@@ -28,7 +28,7 @@ function buildCsp(nonce: string, strictScripts = false): string {
     "object-src 'none'",
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
-    "frame-src 'self' https://video.ibm.com https://ustream.tv https://www.ustream.tv https://t.me",
+    "frame-src 'self' https://video.ibm.com https://ustream.tv https://www.ustream.tv https://t.me https://embed.waze.com",
     "media-src 'self' blob:",
     "frame-ancestors 'none'",
     "base-uri 'self'",

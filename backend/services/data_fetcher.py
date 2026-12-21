@@ -30,6 +30,7 @@ load_dotenv()
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import datetime
+from services import mem_watch
 from services.cctv_pipeline import init_db
 
 # Shared state — all fetcher modules read/write through this
@@ -92,6 +93,17 @@ from services.fetchers.geo import (  # noqa: F401
 from services.fetchers.prediction_markets import fetch_prediction_markets  # noqa: F401
 from services.fetchers.sigint import fetch_sigint  # noqa: F401
 from services.fetchers.trains import fetch_trains  # noqa: F401
+from services.fetchers.sk_energy import fetch_energy_stations  # noqa: F401
+from services.fetchers.sk_parcel_lockers import fetch_parcel_lockers  # noqa: F401
+from services.fetchers.sk_road_stops import fetch_road_stops  # noqa: F401
+from services.fetchers.sk_public_services import fetch_public_services  # noqa: F401
+from services.fetchers.sk_weather import fetch_sk_weather  # noqa: F401
+from services.fetchers.radiation import fetch_radiation  # noqa: F401
+from services.fetchers.slovakia import fetch_airfields, fetch_meshcore_nodes, fetch_sk_roads  # noqa: F401
+from services.fetchers.sk_rail import fetch_rail_stations  # noqa: F401
+from services.fetchers.ba_transit import fetch_ba_transit  # noqa: F401
+from services.fetchers.pandora import fetch_pandora  # noqa: F401
+from services.fetchers.family import fetch_family  # noqa: F401
 from services.fetchers.ukraine_alerts import fetch_ukraine_air_raid_alerts  # noqa: F401
 from services.fetchers.meshtastic_map import (
     fetch_meshtastic_nodes,
@@ -344,7 +356,7 @@ def _run_task_with_health_on_executor(
 ) -> None:
     """Run a scheduled job on the given pool so it cannot starve fast-tier workers."""
     task_name = name or getattr(func, "__name__", "task")
-    future = executor.submit(func)
+    future = executor.submit(mem_watch.tracked(task_name, func))
     start = time.perf_counter()
     try:
         future.result(timeout=_TASK_HARD_TIMEOUT_S)
@@ -387,7 +399,10 @@ def _run_tasks(label: str, funcs: list, *, max_concurrency: int | None = None):
     remaining_funcs = list(funcs)
     while remaining_funcs:
         batch, remaining_funcs = remaining_funcs[:max_concurrency], remaining_funcs[max_concurrency:]
-        futures = {executor.submit(func): (func.__name__, time.perf_counter()) for func in batch}
+        futures = {
+            executor.submit(mem_watch.tracked(func.__name__, func)): (func.__name__, time.perf_counter())
+            for func in batch
+        }
         _drain_task_futures(label, futures)
 
 
@@ -424,7 +439,8 @@ def _run_task_with_health(func, name: str | None = None):
     task_name = name or getattr(func, "__name__", "task")
     start = time.perf_counter()
     try:
-        func()
+        with mem_watch.track(task_name):
+            func()
         duration = time.perf_counter() - start
         from services.fetch_health import record_success
 
@@ -797,6 +813,7 @@ def _oracle_resolution_sweep():
 def start_scheduler():
     global _scheduler
     init_db()
+    mem_watch.start()
     _scheduler = BackgroundScheduler(daemon=True)
 
     # Fast tier — every 60 seconds
@@ -870,6 +887,162 @@ def start_scheduler():
         id="weather_alerts",
         max_instances=1,
         misfire_grace_time=60,
+    )
+
+    # Slovakia road situations/conditions (SSC) + OSM speed cameras — every 10 minutes
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_sk_roads, "fetch_sk_roads"),
+        "interval",
+        minutes=10,
+        next_run_time=datetime.utcnow() + timedelta(seconds=45),
+        id="sk_roads",
+        max_instances=1,
+        misfire_grace_time=120,
+    )
+
+    # MeshCore mesh nodes (public map API, ~20 MB gzip) — every 60 minutes
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_meshcore_nodes, "fetch_meshcore_nodes"),
+        "interval",
+        minutes=60,
+        next_run_time=datetime.utcnow() + timedelta(seconds=75),
+        id="meshcore_nodes",
+        max_instances=1,
+        misfire_grace_time=600,
+    )
+
+    # Airfields (OurAirports CSV, ~13 MB) — daily; also read by the agent channel
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_airfields, "fetch_airfields"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=90),
+        id="airfields",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Slovak rail stations + next departures from the ŽSR GTFS timetable — every 2 minutes
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_rail_stations, "fetch_rail_stations"),
+        "interval",
+        minutes=2,
+        next_run_time=datetime.utcnow() + timedelta(seconds=30),
+        id="rail_stations",
+        max_instances=1,
+        misfire_grace_time=120,
+    )
+
+    # Slovak buses, trams and trolleybuses from open GTFS timetables — every minute (layer on only)
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_ba_transit, "fetch_ba_transit"),
+        "interval",
+        minutes=1,
+        next_run_time=datetime.utcnow() + timedelta(seconds=40),
+        id="ba_transit",
+        max_instances=1,
+        misfire_grace_time=60,
+    )
+
+    # Own car from the Pandora alarm (read-only) — every 30 s when credentials are set; also read by MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_pandora, "fetch_pandora"),
+        "interval",
+        seconds=30,
+        next_run_time=datetime.utcnow() + timedelta(seconds=20),
+        id="pandora",
+        max_instances=1,
+        misfire_grace_time=30,
+    )
+
+    # Family locations (OwnTracks pushes them); refreshes ages and loads the layer after a restart
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_family, "fetch_family"),
+        "interval",
+        seconds=60,
+        next_run_time=datetime.utcnow() + timedelta(seconds=15),
+        id="family",
+        max_instances=1,
+        misfire_grace_time=60,
+    )
+
+    # Fuel stations and EV chargers in Slovakia (OSM) — daily; also read by MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_energy_stations, "fetch_energy_stations"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=150),
+        id="energy_stations",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Parcel lockers in Slovakia (SPS, GLS, OSM) — daily
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_parcel_lockers, "fetch_parcel_lockers"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=180),
+        id="parcel_lockers",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Rest areas, toilets, truck parking, emergency bays in Slovakia (OSM) — weekly cache, daily check
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_road_stops, "fetch_road_stops"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=240),
+        id="road_stops",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Fire stations, hospitals, pharmacies, embassies in Slovakia (OSM) — weekly cache, daily check; also read by MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_public_services, "fetch_public_services"),
+        "interval",
+        hours=24,
+        next_run_time=datetime.utcnow() + timedelta(seconds=210),
+        id="public_services",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    # Gamma dose rates (SHMÚ, BfS, Safecast) — every 30 minutes, also for the MCP
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_radiation, "fetch_radiation"),
+        "interval",
+        minutes=30,
+        next_run_time=datetime.utcnow() + timedelta(seconds=90),
+        id="radiation",
+        max_instances=1,
+        misfire_grace_time=600,
+    )
+
+    # Push notifications to the phone app (APNs) — every 2 minutes, idle without a key
+    from services.app_push import check_and_push
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(check_and_push, "app_push"),
+        "interval",
+        minutes=2,
+        next_run_time=datetime.utcnow() + timedelta(seconds=180),
+        id="app_push",
+        max_instances=1,
+        misfire_grace_time=120,
+    )
+
+    # Slovak district weather and SHMÚ warnings — every 10 minutes while the layer is on
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_sk_weather, "fetch_sk_weather"),
+        "interval",
+        minutes=10,
+        next_run_time=datetime.utcnow() + timedelta(seconds=60),
+        id="sk_weather",
+        max_instances=1,
+        misfire_grace_time=600,
     )
 
     # Ukraine air raid alerts — every 2 minutes (time-critical)
@@ -1154,6 +1327,18 @@ def start_scheduler():
         id="oracle_sweep",
         max_instances=1,
         misfire_grace_time=300,
+    )
+
+    # Volcanoes — daily, on its own. The startup batch shares two slow workers with
+    # heavier feeds and its turn often times out before it starts, leaving the layer empty.
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_volcanoes, "fetch_volcanoes"),
+        "interval",
+        hours=24,
+        id="volcanoes",
+        max_instances=1,
+        misfire_grace_time=3600,
+        next_run_time=datetime.utcnow() + timedelta(seconds=300),
     )
 
     # VIIRS change detection — every 12 hours (monthly composites, no rush)

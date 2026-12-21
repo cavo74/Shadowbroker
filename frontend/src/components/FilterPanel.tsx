@@ -405,7 +405,7 @@ const FilterPanel = React.memo(function FilterPanel({
                         )}
                         {layerOff && (
                           <span className="text-[10px] text-amber-400/80 tracking-widest">
-                            LAYER OFF
+                            {t('ui.filters.layerOff')}
                           </span>
                         )}
                       </div>

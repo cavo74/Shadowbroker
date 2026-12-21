@@ -753,71 +753,103 @@ class MichiganDOTIngestor(BaseCCTVIngestor):
 
 
 class WindyWebcamsIngestor(BaseCCTVIngestor):
-    """Windy Webcams API v3 — global cameras. Requires WINDY_API_KEY env var."""
+    """Windy Webcams API v3. Requires WINDY_API_KEY env var.
+
+    The free tier caps every query at offset 1000, so a plain global listing
+    returns only the first 1000 webcams worldwide (a few dozen per country).
+    ``WINDY_WEBCAM_COUNTRIES`` (comma-separated ISO codes, default ``SK``)
+    fetches every webcam of those countries first; the global listing then
+    fills up to ``WINDY_WEBCAM_GLOBAL_MAX`` (default 1000). Set the country
+    list to an empty string to keep the old global-only behaviour.
+    """
 
     BASE = "https://api.windy.com/webcams/api/v3/webcams"
+    PAGE_SIZE = 50
+    OFFSET_CAP = 1000  # free tier: no results past offset 1000 per query
+
+    @staticmethod
+    def priority_countries() -> List[str]:
+        raw = os.environ.get("WINDY_WEBCAM_COUNTRIES", "SK")
+        return [c.strip().upper() for c in raw.split(",") if re.fullmatch(r"\s*[A-Za-z]{2}\s*", c)]
+
+    @staticmethod
+    def _to_camera(wc: Dict[str, Any]) -> Dict[str, Any] | None:
+        loc = wc.get("location") or {}
+        try:
+            lat = float(loc.get("latitude"))
+            lon = float(loc.get("longitude"))
+        except (TypeError, ValueError):
+            return None
+        current = (wc.get("images") or {}).get("current") or {}
+        img_url = current.get("preview") or current.get("thumbnail") or ""
+        if not img_url or wc.get("webcamId") is None:
+            return None
+        city = loc.get("city") or loc.get("country") or "Global"
+        return {
+            "id": f"WINDY-{wc['webcamId']}",
+            "source_agency": f"Windy: {city}"[:60],
+            "lat": lat,
+            "lon": lon,
+            "direction_facing": (wc.get("title") or "Webcam")[:120],
+            "media_url": img_url,
+            "media_type": "image",
+            "refresh_rate_seconds": 600,
+        }
+
+    def _fetch_query(self, api_key: str, extra: Dict[str, str], max_cameras: int) -> List[Dict[str, Any]]:
+        cameras: List[Dict[str, Any]] = []
+        offset = 0
+        cap = min(max_cameras, self.OFFSET_CAP)
+        while offset < cap:
+            try:
+                resp = requests.get(
+                    self.BASE,
+                    params={
+                        "limit": self.PAGE_SIZE,
+                        "offset": offset,
+                        "include": "location,images",
+                        **extra,
+                    },
+                    headers={"X-WINDY-API-KEY": api_key, "Accept": "application/json"},
+                    timeout=20,
+                )
+                if resp.status_code != 200:
+                    logger.warning(f"Windy webcams HTTP {resp.status_code} for {extra or 'global'} at offset {offset}")
+                    break
+                webcams = resp.json().get("webcams", [])
+            except Exception as e:
+                logger.warning(f"Windy webcams fetch error for {extra or 'global'} at offset {offset}: {e}")
+                break
+            if not webcams:
+                break
+            for wc in webcams:
+                cam = self._to_camera(wc)
+                if cam:
+                    cameras.append(cam)
+            if len(webcams) < self.PAGE_SIZE:
+                break
+            offset += self.PAGE_SIZE
+        return cameras
 
     def fetch_data(self) -> List[Dict[str, Any]]:
         api_key = os.environ.get("WINDY_API_KEY", "")
         if not api_key:
             return []
+        try:
+            global_max = int(os.environ.get("WINDY_WEBCAM_GLOBAL_MAX", "1000"))
+        except ValueError:
+            global_max = 1000
 
-        cameras = []
-        offset = 0
-        limit = 50
-        max_cameras = 1000  # Free tier offset cap
-
-        while offset < max_cameras:
-            try:
-                resp = requests.get(
-                    self.BASE,
-                    params={"limit": limit, "offset": offset, "include": "location,images"},
-                    headers={
-                        "X-WINDY-API-KEY": api_key,
-                        "Accept": "application/json",
-                    },
-                    timeout=20,
-                )
-                if resp.status_code != 200:
-                    break
-                data = resp.json()
-                webcams = data.get("webcams", [])
-                if not webcams:
-                    break
-
-                for wc in webcams:
-                    loc = wc.get("location", {})
-                    lat = loc.get("latitude")
-                    lon = loc.get("longitude")
-                    if lat is None or lon is None:
-                        continue
-                    try:
-                        lat, lon = float(lat), float(lon)
-                    except (ValueError, TypeError):
-                        continue
-
-                    images = wc.get("images", {})
-                    current = images.get("current", {})
-                    img_url = current.get("preview") or current.get("thumbnail") or ""
-
-                    city = loc.get("city") or loc.get("country") or "Global"
-                    cameras.append(
-                        {
-                            "id": f"WINDY-{wc.get('webcamId', offset)}",
-                            "source_agency": f"Windy: {city}"[:60],
-                            "lat": lat,
-                            "lon": lon,
-                            "direction_facing": (wc.get("title") or "Webcam")[:120],
-                            "media_url": img_url,
-                            "media_type": "image",
-                            "refresh_rate_seconds": 600,
-                        }
-                    )
-                offset += limit
-            except Exception as e:
-                logger.warning(f"Windy webcams fetch error at offset {offset}: {e}")
-                break
-        return cameras
+        merged: Dict[str, Dict[str, Any]] = {}
+        for country in self.priority_countries():
+            for cam in self._fetch_query(api_key, {"countries": country}, self.OFFSET_CAP):
+                merged.setdefault(cam["id"], cam)
+        focused = len(merged)
+        if global_max > 0:
+            for cam in self._fetch_query(api_key, {}, global_max):
+                merged.setdefault(cam["id"], cam)
+        logger.info(f"Windy webcams: {len(merged)} total ({focused} from priority countries)")
+        return list(merged.values())
 
 
 class ColoradoDOTIngestor(BaseCCTVIngestor):

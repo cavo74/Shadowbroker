@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from '@/lib/motion';
 import { X, ExternalLink, Radar, Check, Zap, Globe } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
+import { useTx } from '@/i18n';
 
 export const SAR_CHOICE_KEY = 'shadowbroker_sar_mode_choice';
 export type SarChoice = 'a_only' | 'b_active' | null;
@@ -64,6 +65,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
   onClose,
   onChoiceMade,
 }: SarModeChooserModalProps) {
+  const tx = useTx();
   const [view, setView] = useState<'chooser' | 'signup'>('chooser');
   const [earthdataToken, setEarthdataToken] = useState('');
   const [earthdataUser, setEarthdataUser] = useState('');
@@ -92,7 +94,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
 
   const submitModeB = async () => {
     if (earthdataToken.trim().length < 8) {
-      setError('Earthdata token looks too short. Paste the full token string.');
+      setError(tx('Earthdata token looks too short. Paste the full token string.'));
       return;
     }
     setSubmitting(true);
@@ -143,7 +145,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
       setError(
         e instanceof Error
           ? e.message
-          : 'Failed to activate Mode B. Check the backend logs.',
+          : tx('Failed to activate Mode B. Check the backend logs.'),
       );
     } finally {
       setSubmitting(false);
@@ -194,14 +196,12 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-cyan-500/30 bg-zinc-950/95 px-5 py-3">
             <div className="flex items-center gap-2">
               <Radar size={18} className="text-cyan-400" />
-              <span className="text-sm font-semibold tracking-wide">
-                SAR GROUND-CHANGE LAYER
-              </span>
+              <span className="text-sm font-semibold tracking-wide">{tx('SAR GROUND-CHANGE LAYER')}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={tx('Close')}
               className="rounded p-1 text-cyan-300 hover:bg-cyan-500/10"
             >
               <X size={16} />
@@ -210,32 +210,22 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
 
           {view === 'chooser' && (
             <div className="p-5 space-y-5">
-              <div className="text-sm text-cyan-200/90">
-                SAR (synthetic aperture radar) detects ground changes through cloud
-                cover, at night, anywhere on Earth. ShadowBroker offers two modes —
-                both free. Pick one.
-              </div>
+              <div className="text-sm text-cyan-200/90">{tx('SAR (synthetic aperture radar) detects ground changes through cloud cover, at night, anywhere on Earth. ShadowBroker offers two modes — both free. Pick one.')}</div>
 
               {/* Mode A */}
               <div className="rounded border border-cyan-400/30 bg-cyan-500/5 p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Globe size={14} className="text-cyan-300" />
-                  <span className="text-sm font-semibold text-cyan-200">
-                    MODE A — Catalog only (default)
-                  </span>
+                  <span className="text-sm font-semibold text-cyan-200">{tx('MODE A — Catalog only (default)')}</span>
                 </div>
-                <div className="text-xs text-cyan-200/70 mb-3">
-                  Free Sentinel-1 scene metadata from Alaska Satellite Facility. No
-                  account, no downloads, no credentials. Tells you when radar
-                  passes happened over your AOIs and when the next pass is coming.
-                </div>
+                <div className="text-xs text-cyan-200/70 mb-3">{tx('Free Sentinel-1 scene metadata from Alaska Satellite Facility. No account, no downloads, no credentials. Tells you when radar passes happened over your AOIs and when the next pass is coming.')}</div>
                 <button
                   type="button"
                   onClick={pickAOnly}
                   className="w-full rounded border border-cyan-400/60 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20 transition"
                 >
                   <Check size={12} className="inline mr-1" />
-                  Mode A is fine — don&apos;t ask again
+                  {tx("Mode A is fine — don't ask again")}
                 </button>
               </div>
 
@@ -243,24 +233,18 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
               <div className="rounded border border-amber-400/40 bg-amber-500/5 p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Zap size={14} className="text-amber-300" />
-                  <span className="text-sm font-semibold text-amber-200">
-                    MODE B — Full ground-change alerts
-                  </span>
+                  <span className="text-sm font-semibold text-amber-200">{tx('MODE B — Full ground-change alerts')}</span>
                 </div>
-                <div className="text-xs text-amber-200/80 mb-3">
-                  Adds pre-computed anomalies from NASA OPERA, Copernicus EGMS,
-                  GFM, EMS, and UNOSAT. Requires a free NASA Earthdata account
-                  (~1 minute).
-                </div>
+                <div className="text-xs text-amber-200/80 mb-3">{tx('Adds pre-computed anomalies from NASA OPERA, Copernicus EGMS, GFM, EMS, and UNOSAT. Requires a free NASA Earthdata account (~1 minute).')}</div>
                 <ul className="text-xs text-amber-100/80 space-y-1 mb-3">
                   {MODE_B_EXTRAS.map((x) => (
                     <li key={x.title} className="flex gap-2">
                       <span className="text-amber-400 mt-0.5">+</span>
                       <span>
                         <span className="font-semibold text-amber-200">
-                          {x.title}:
+                          {tx(x.title)}:
                         </span>{' '}
-                        <span className="text-amber-100/70">{x.desc}</span>
+                        <span className="text-amber-100/70">{tx(x.desc)}</span>
                       </span>
                     </li>
                   ))}
@@ -269,9 +253,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                   type="button"
                   onClick={() => setView('signup')}
                   className="w-full rounded border border-amber-400/60 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/20 transition"
-                >
-                  Set up Mode B (free, ~1 min) →
-                </button>
+                >{tx('Set up Mode B (free, ~1 min) →')}</button>
               </div>
             </div>
           )}
@@ -282,12 +264,10 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                 type="button"
                 onClick={() => setView('chooser')}
                 className="text-xs text-cyan-400/80 hover:text-cyan-300"
-              >
-                ← back
-              </button>
+              >{tx('← back')}</button>
 
               <div className="text-sm font-semibold text-amber-200">
-                Activate Mode B
+                {tx('Activate Mode B')}
               </div>
 
               <ol className="space-y-3">
@@ -302,9 +282,9 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                       </span>
                       <div className="flex-1 text-xs">
                         <div className="font-semibold text-amber-100">
-                          {s.label}
+                          {tx(s.label)}
                         </div>
-                        <div className="text-amber-100/70 mt-0.5">{s.why}</div>
+                        <div className="text-amber-100/70 mt-0.5">{tx(s.why)}</div>
                         {s.url && (
                           <a
                             href={s.url}
@@ -326,9 +306,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                 <label
                   htmlFor="sar-earthdata-user"
                   className="block text-xs text-amber-200/80"
-                >
-                  Earthdata username (optional)
-                </label>
+                >{tx('Earthdata username (optional)')}</label>
                 <input
                   id="sar-earthdata-user"
                   name="sar-earthdata-user"
@@ -349,9 +327,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                 <label
                   htmlFor="sar-earthdata-token"
                   className="block text-xs text-amber-200/80 mt-2"
-                >
-                  Earthdata user token (required)
-                </label>
+                >{tx('Earthdata user token (required)')}</label>
                 <input
                   id="sar-earthdata-token"
                   name="sar-earthdata-token"
@@ -368,10 +344,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                   data-form-type="other"
                   className="w-full rounded border border-amber-400/30 bg-zinc-900 px-3 py-2 text-xs text-amber-100 placeholder:text-amber-100/30 focus:border-amber-400/70 focus:outline-none font-mono tracking-tight"
                 />
-                <div className="text-[10px] text-amber-100/50">
-                  Stored locally on this node only. Never shared. Revoke anytime
-                  in Settings → SAR.
-                </div>
+                <div className="text-[10px] text-amber-100/50">{tx('Stored locally on this node only. Never shared. Revoke anytime in Settings → SAR.')}</div>
               </div>
 
               {error && (
@@ -386,7 +359,7 @@ const SarModeChooserModal = React.memo(function SarModeChooserModal({
                 disabled={submitting || earthdataToken.trim().length < 8}
                 className="w-full rounded border border-amber-400/60 bg-amber-500/20 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition"
               >
-                {submitting ? 'Activating…' : 'Activate Mode B'}
+                {submitting ? tx('Activating…') : tx('Activate Mode B')}
               </button>
             </div>
           )}

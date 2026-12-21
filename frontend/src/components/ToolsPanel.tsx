@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Wrench, Radar, ScanSearch, Target, AlertTriangle, Brain, Minus } from 'lucide-react';
 
+import { useTranslation } from '@/i18n';
 export type ToolId = 'shodan' | 'recon' | 'scm' | 'cyber' | 'ai';
 
 const TOOLS: { id: ToolId; name: string; Icon: typeof Radar; tint: string }[] = [
@@ -19,6 +20,7 @@ const TOOLS: { id: ToolId; name: string; Icon: typeof Radar; tint: string }[] = 
  * mounted while hidden so its polling, results and map overlays carry on as before.
  */
 export default function ToolsPanel({ panels }: { panels: Record<ToolId, React.ReactNode> }) {
+  const { t } = useTranslation();
   const [active, setActive] = useState<ToolId | null>(null);
   const current = TOOLS.find((tool) => tool.id === active);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -35,8 +37,8 @@ export default function ToolsPanel({ panels }: { panels: Record<ToolId, React.Re
         className={`flex items-center gap-2 px-3 py-2 bg-[rgba(var(--sb-accent-rgb),0.035)] ${active ? 'border-b border-[var(--border-primary)]' : ''}`}
       >
         <Wrench size={15} className="text-cyan-400 shrink-0" />
-        <span className="sb-title text-cyan-300">TOOLS</span>
-        <div role="tablist" aria-label="Operator tools" className="ml-auto flex items-center gap-1">
+        <span className="sb-title text-cyan-300">{t('ui.tools.title')}</span>
+        <div role="tablist" aria-label={t('ui.tools.operatorTools')} className="ml-auto flex items-center gap-1">
           {TOOLS.map(({ id, name, Icon, tint }) => {
             const on = active === id;
             return (

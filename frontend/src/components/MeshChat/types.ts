@@ -106,7 +106,7 @@ export interface GateReplyContext {
   nodeId: string;
 }
 
-export type Tab = 'infonet' | 'meshtastic' | 'dms';
+export type Tab = 'infonet' | 'meshtastic' | 'meshcore' | 'dms';
 export type DMView = 'contacts' | 'inbox' | 'chat' | 'muted';
 export type DmTransportMode = 'reticulum' | 'relay' | 'ready' | 'hidden' | 'degraded' | 'blocked';
 

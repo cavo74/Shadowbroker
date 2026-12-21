@@ -8,6 +8,7 @@ import en from '@/i18n/translations/en.json';
 import zhCN from '@/i18n/translations/zh-CN.json';
 import fr from '@/i18n/translations/fr.json';
 import fa from '@/i18n/translations/fa.json';
+import sk from '@/i18n/translations/sk.json';
 
 type Dict = Record<string, unknown>;
 
@@ -16,6 +17,7 @@ const LOCALES: Array<[string, Dict]> = [
   ['zh-CN', zhCN as unknown as Dict],
   ['fr', fr as unknown as Dict],
   ['fa', fa as unknown as Dict],
+  ['sk', sk as unknown as Dict],
 ];
 
 function resolve(dict: Dict, path: string): string | undefined {

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from '@/lib/motion';
 import { X, ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
 import ExternalImage from '@/components/ExternalImage';
-import { useTranslation } from '@/i18n';
+import { useTranslation, useTx } from '@/i18n';
 
 // ─── Inline SVG legend icons (small, crisp, no external deps) ───
 const plane = (fill: string, size = 16) =>
@@ -311,6 +311,7 @@ const MapLegend = React.memo(function MapLegend({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const tx = useTx();
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
@@ -354,9 +355,7 @@ const MapLegend = React.memo(function MapLegend({
                   <h2 className="sb-modal-title">
                     {t('legend.title').toUpperCase()}
                   </h2>
-                  <span className="text-[10.5px] text-[var(--text-muted)] font-mono tracking-widest">
-                    ICON REFERENCE KEY
-                  </span>
+                  <span className="text-[10.5px] text-[var(--text-muted)] font-mono tracking-widest">{tx("ICON REFERENCE KEY")}</span>
                 </div>
               </div>
               <button
@@ -384,7 +383,7 @@ const MapLegend = React.memo(function MapLegend({
                       <span
                         className={`text-[11px] font-mono tracking-[0.14em] font-bold px-2 py-0.5 border rounded-md ${cat.color}`}
                       >
-                        {cat.name}
+                        {tx(cat.name)}
                       </span>
                       {isCollapsed ? (
                         <ChevronDown size={12} className="text-[var(--text-muted)]" />
@@ -411,7 +410,7 @@ const MapLegend = React.memo(function MapLegend({
                               >
                                 <IconImg svg={item.svg} />
                                 <span className="sb-prose text-[13px] text-[#c3d2e6]">
-                                  {item.label}
+                                  {tx(item.label)}
                                 </span>
                               </div>
                             ))}
@@ -427,9 +426,8 @@ const MapLegend = React.memo(function MapLegend({
             {/* Footer */}
             <div className="p-3 border-t border-[var(--border-primary)]/80 flex-shrink-0">
               <div className="text-[10.5px] text-[var(--text-muted)] font-mono text-center tracking-wider">
-                {LEGEND.reduce((sum, c) => sum + c.items.length, 0)} ICON DEFINITIONS ACROSS{' '}
-                {LEGEND.length} CATEGORIES
-              </div>
+                {LEGEND.reduce((sum, c) => sum + c.items.length, 0)}{' '}{tx("ICON DEFINITIONS ACROSS")}{' '}
+                {LEGEND.length}{' '}{tx("CATEGORIES")}</div>
             </div>
           </motion.div>
         </>

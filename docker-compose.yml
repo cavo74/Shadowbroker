@@ -132,6 +132,9 @@ services:
       # instead — the UI persists OPENCLAW_HMAC_SECRET to data/openclaw.env on the
       # backend_data volume so host-side agents can HMAC-auth after container restarts.
       - OPENCLAW_HMAC_SECRET=${OPENCLAW_HMAC_SECRET:-}
+      # glibc gives each of the backend's ~60 threads its own malloc arena by
+      # default (8 per core); fragmentation then pushes RSS past the memory limit.
+      - MALLOC_ARENA_MAX=${MALLOC_ARENA_MAX:-2}
     volumes:
       - backend_data:/app/data
     restart: unless-stopped

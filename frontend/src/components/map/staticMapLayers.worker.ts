@@ -17,6 +17,16 @@ import {
   buildSatnogsStationsGeoJSON,
   buildScannerGeoJSON,
   buildTrainsGeoJSON,
+  buildSkRoadsGeoJSON,
+  buildMeshcoreGeoJSON,
+  buildAirfieldsGeoJSON,
+  buildRailStationsGeoJSON,
+  buildEnergyStationsGeoJSON,
+  buildParcelLockersGeoJSON,
+  buildRoadStopsGeoJSON,
+  buildSkWeatherGeoJSON,
+  buildTransitGeoJSON,
+  buildPandoraGeoJSON,
   buildVIIRSChangeNodesGeoJSON,
   buildVolcanoesGeoJSON,
   buildUapSightingsGeoJSON,
@@ -42,6 +52,16 @@ import type {
   Scanner,
   Ship,
   Train,
+  SkRoadItem,
+  MeshCoreNode,
+  Airfield,
+  RailStation,
+  EnergyStation,
+  ParcelLocker,
+  RoadStop,
+  SkWeatherDistrict,
+  TransitVehicle,
+  PandoraVehicle,
   UAPSighting,
   WastewaterPlant,
   VIIRSChangeNode,
@@ -72,6 +92,16 @@ export type StaticMapLayersDataPayload = {
   fishingActivity?: FishingEvent[];
   ships?: Ship[];
   trains?: Train[];
+  skRoads?: SkRoadItem[];
+  meshcoreNodes?: MeshCoreNode[];
+  airfields?: Airfield[];
+  railStations?: RailStation[];
+  energyStations?: EnergyStation[];
+  parcelLockers?: ParcelLocker[];
+  roadStops?: RoadStop[];
+  skWeather?: SkWeatherDistrict[];
+  baTransit?: TransitVehicle[];
+  pandoraVehicles?: PandoraVehicle[];
   uapSightings?: UAPSighting[];
   wastewater?: WastewaterPlant[];
   crowdthreat?: CrowdThreatItem[];
@@ -107,6 +137,16 @@ export type StaticMapLayersBuildPayload = {
     volcanoes: boolean;
     fishing_activity: boolean;
     trains: boolean;
+    sk_roads: boolean;
+    meshcore: boolean;
+    airfields: boolean;
+    rail_stations: boolean;
+    energy_stations: boolean;
+    parcel_lockers: boolean;
+    road_stops: boolean;
+    sk_weather: boolean;
+    ba_transit: boolean;
+    pandora: boolean;
     uap_sightings: boolean;
     wastewater: boolean;
     crowdthreat: boolean;
@@ -133,6 +173,16 @@ export type StaticMapLayersResult = {
   volcanoesGeoJSON: FC;
   fishingGeoJSON: FC;
   trainsGeoJSON: FC;
+  skRoadsGeoJSON: FC;
+  meshcoreGeoJSON: FC;
+  airfieldsGeoJSON: FC;
+  railStationsGeoJSON: FC;
+  energyStationsGeoJSON: FC;
+  parcelLockersGeoJSON: FC;
+  roadStopsGeoJSON: FC;
+  skWeatherGeoJSON: FC;
+  transitGeoJSON: FC;
+  pandoraGeoJSON: FC;
   uapSightingsGeoJSON: FC;
   wastewaterGeoJSON: FC;
   crowdthreatGeoJSON: FC;
@@ -207,6 +257,16 @@ function buildStaticLayers(payload: StaticMapLayersBuildPayload): StaticMapLayer
       ? buildFishingActivityGeoJSON(staticData.fishingActivity, staticData.ships)
       : null,
     trainsGeoJSON: payload.activeLayers.trains ? buildTrainsGeoJSON(staticData.trains) : null,
+    skRoadsGeoJSON: payload.activeLayers.sk_roads ? buildSkRoadsGeoJSON(staticData.skRoads) : null,
+    meshcoreGeoJSON: payload.activeLayers.meshcore ? buildMeshcoreGeoJSON(staticData.meshcoreNodes) : null,
+    airfieldsGeoJSON: payload.activeLayers.airfields ? buildAirfieldsGeoJSON(staticData.airfields) : null,
+    railStationsGeoJSON: payload.activeLayers.rail_stations ? buildRailStationsGeoJSON(staticData.railStations) : null,
+    energyStationsGeoJSON: payload.activeLayers.energy_stations ? buildEnergyStationsGeoJSON(staticData.energyStations) : null,
+    parcelLockersGeoJSON: payload.activeLayers.parcel_lockers ? buildParcelLockersGeoJSON(staticData.parcelLockers) : null,
+    roadStopsGeoJSON: payload.activeLayers.road_stops ? buildRoadStopsGeoJSON(staticData.roadStops) : null,
+    skWeatherGeoJSON: payload.activeLayers.sk_weather ? buildSkWeatherGeoJSON(staticData.skWeather) : null,
+    transitGeoJSON: payload.activeLayers.ba_transit ? buildTransitGeoJSON(staticData.baTransit) : null,
+    pandoraGeoJSON: payload.activeLayers.pandora ? buildPandoraGeoJSON(staticData.pandoraVehicles) : null,
     uapSightingsGeoJSON: payload.activeLayers.uap_sightings ? buildUapSightingsGeoJSON(staticData.uapSightings) : null,
     wastewaterGeoJSON: payload.activeLayers.wastewater ? buildWastewaterGeoJSON(staticData.wastewater) : null,
     crowdthreatGeoJSON: payload.activeLayers.crowdthreat ? buildCrowdThreatGeoJSON(staticData.crowdthreat, inView) : null,
